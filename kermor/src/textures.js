@@ -76,48 +76,6 @@
   }
 
   const recettes = {
-    // tôle peinte en vert d'eau, écaillée, coulures de rouille
-    tole: () => peindre((x, y) => {
-      const g = lire(B.a, x, y), fin = lire(B.b, x * 2, y * 2), coul = lire(B.a, x * 3 + 90, y * 0.25);
-      const ec = pas(0.53, 0.57, g * 0.75 + fin * 0.25);
-      const peint = mix3([58, 88, 82], [84, 112, 100], fin);
-      const rouille = mix3([74, 34, 18], [138, 70, 32], lire(B.c, x * 2, y * 2));
-      let k = mix3(peint, rouille, ec);
-      k = mix3(k, [52, 30, 20], pas(0.55, 0.75, coul) * 0.65);
-      const sal = 0.72 + 0.28 * lire(B.c, x, y + 200);
-      return [k[0] * sal, k[1] * sal, k[2] * sal, 0.6 - ec * 0.22 + fin * 0.2, mix(0.46, 0.94, ec)];
-    }, 1.0),
-    rouille: () => peindre((x, y) => {
-      const g = lire(B.a, x, y), f = lire(B.b, x * 3, y * 3);
-      const k = mix3([44, 24, 16], [128, 66, 34], pas(0.3, 0.7, g * 0.6 + f * 0.4));
-      return [k[0], k[1], k[2], g * 0.5 + f * 0.5, 0.75 + f * 0.25];
-    }, 1.8),
-    // carrelage de service, joints noircis
-    carreaux: () => peindre((x, y) => {
-      const T = 64, gx = x % T, gy = y % T, bord = Math.min(gx, gy, T - gx, T - gy);
-      const id = ((x / T) | 0) * 7 + ((y / T) | 0) * 13, joint = 1 - pas(1.2, 3.2, bord);
-      const g = lire(B.a, x, y), casse = lire(B.c, id * 37, id * 91) > 0.66 ? 0.55 : 1;
-      let k = mix3([150, 160, 142], [176, 184, 164], lire(B.c, id * 11, id * 5));
-      k = k.map((v) => v * casse);
-      k = mix3(k, [46, 58, 42], pas(0.42, 0.72, g) * 0.75);
-      k = mix3(k, [22, 26, 22], joint);
-      return [k[0], k[1], k[2], (1 - joint) * 0.8 + lire(B.b, x, y) * 0.1, mix(0.18 + pas(0.4, 0.7, g) * 0.5, 0.95, joint)];
-    }, 1.5),
-    damier: () => peindre((x, y) => {
-      const T = 128, gx = x % T, gy = y % T, bord = Math.min(gx, gy, T - gx, T - gy);
-      const pair = (((x / T) | 0) + ((y / T) | 0)) & 1, joint = 1 - pas(0.8, 2.4, bord);
-      const g = lire(B.a, x, y), f = lire(B.b, x * 2, y * 2);
-      let k = pair ? [156, 150, 128] : [30, 70, 68];
-      k = mix3(k, [38, 40, 30], pas(0.4, 0.7, g) * 0.7 + f * 0.12);
-      k = mix3(k, [16, 18, 16], joint);
-      return [k[0], k[1], k[2], (1 - joint) * 0.7 + f * 0.12, mix(0.14, 0.8, pas(0.42, 0.62, g)) + joint * 0.2];
-    }, 0.9),
-    beton: () => peindre((x, y) => {
-      const g = lire(B.a, x, y), f = lire(B.b, x * 2, y * 2), c = lire(B.c, x * 4, y * 4);
-      const v = 58 + g * 46 + f * 22, mouille = pas(0.45, 0.65, lire(B.a, x + 130, y + 70));
-      const k = mix3([v, v * 0.99, v * 0.92], [v * 0.42, v * 0.52, v * 0.46], mouille);
-      return [k[0], k[1], k[2], f * 0.6 + c * 0.35, mix(0.92, 0.22, mouille)];
-    }, 1.3),
     bois: () => peindre((x, y) => {
       const pl = (y / 85) | 0, jo = 1 - pas(0.5, 2.5, Math.min(y % 85, 85 - (y % 85)));
       const v = lire(B.b, x * 0.35 + pl * 140, y * 3 + pl * 60), n = 0.5 + 0.5 * Math.sin(v * 34);
@@ -153,13 +111,6 @@
       k = mix3(k, [190, 158, 120], pas(0.68, 0.78, p) * 0.7);
       return [k[0], k[1], k[2], p * 0.9, 0.3 + f * 0.3];
     }, 2),
-    roche: () => peindre((x, y) => {
-      const g = lire(B.a, x, y), f = lire(B.b, x * 2, y * 2), cr = Math.abs(lire(B.a, x + 60, y + 220) - 0.5);
-      const v = 34 + g * 50 + f * 26, algue = pas(0.52, 0.7, f);
-      let k = mix3([v * 0.95, v, v], [v * 0.5, v * 0.95, v * 0.7], algue * 0.8);
-      k = mix3([12, 16, 18], k, pas(0, 0.04, cr));
-      return [k[0], k[1], k[2], g * 0.7 + f * 0.4 - (1 - pas(0, 0.05, cr)) * 0.3, 0.5 + f * 0.4];
-    }, 2.6),
     porcelaine: () => peindre((x, y) => {
       const g = lire(B.a, x, y), cr = Math.abs(lire(B.b, x, y) - 0.5), cr2 = Math.abs(lire(B.a, x + 200, y + 50) - 0.48);
       const fel = Math.max(1 - pas(0.002, 0.012, cr), 1 - pas(0.001, 0.007, cr2));
@@ -169,7 +120,7 @@
     }, 0.8),
   };
 
-  const cache = {}, MOUILLE = { tole: 0.9, carreaux: 1, beton: 0.8, damier: 0.7 };
+  const cache = {}, MOUILLE = { tole: 0.9, carreaux: 1, beton: 0.8, damier: 0.7, plancher: 0.4, ecaille: 0.7, peinture: 0.8 };
   function mat(nom, rx, ry, extra) {
     const cle = nom + rx + '/' + ry + JSON.stringify(extra || {});
     if (cache[cle]) return cache[cle];
@@ -181,20 +132,23 @@
     };
     const m = new THREE.MeshStandardMaterial(Object.assign({
       map: dup(t.map), roughnessMap: dup(t.roughnessMap), normalMap: dup(t.normalMap), metalness: 0, roughness: 1,
-    }, extra));
+    }, t.photo ? { normalScale: new THREE.Vector2(1, -1), color: TEINTES[nom] || 0xffffff } : {}, extra));
+    if (t.photo) m.aoMap = m.roughnessMap;
     if (MOUILLE[nom]) Nuances.mouiller(m, MOUILLE[nom]);
     return (cache[cle] = m);
   }
 
-  const jeux = {};
+  const jeux = {}, TEINTES = { ecaille: 0xb4b8a8 }; // la peinture écaillée est trop blanche telle quelle
+  // Matière photographiée : couleur, relief, et rugosité / métal / creux réunis.
+  const photo = (n) => { const im = (c) => Modeles.image('m_' + n + c); return { map: im('tc'), normalMap: im('tn'), roughnessMap: im('to'), photo: true }; };
   // Prépare les textures une à une pour garder la page vivante.
   async function preparer(progres) {
     B.a = fbm(11, 4, 6);
     B.b = fbm(29, 8, 6);
     B.c = fbm(53, 32, 4);
-    const noms = Object.keys(recettes);
+    const noms = [...Object.keys(recettes), 'tole', 'rouille', 'carreaux', 'damier', 'beton', 'roche', 'plancher', 'ecaille', 'peinture'];
     for (let i = 0; i < noms.length; i++) {
-      jeux[noms[i]] = recettes[noms[i]]();
+      jeux[noms[i]] = Modeles.a('m_' + noms[i]) ? photo(noms[i]) : recettes[noms[i]]();
       progres((i + 1) / noms.length);
       await new Promise((r) => setTimeout(r, 0));
     }

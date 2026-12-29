@@ -8,7 +8,7 @@ const avance = (s, sec, dt = 0.05) => {
   for (let t = 0; t < sec && !s.fin; t += dt) ev.push(...K.step(s, dt));
   return ev;
 };
-const calme = { galerie: 0, lison: 0, coquette: 0, gelee: 0, eau: 0 };
+const calme = { galerie: 0, vive: 0, lison: 0, coquette: 0, gelee: 0, eau: 0 };
 const partie = (niveaux, graine = 3) => K.create({ nuit: 5, graine, niveaux: { ...calme, ...niveaux } });
 
 let n = 0;
@@ -63,8 +63,8 @@ test('jamais deux fois de suite le même scaphandrier, et tous finissent par sor
     l.forEach((nom, i) => { sorties++; sortis.add(nom); assert.notStrictEqual(nom, l[i - 1]); });
   }
   assert.ok(sorties > 200, String(sorties));
-  assert.strictEqual(premiers.size, 4);
-  assert.strictEqual(sortis.size, 4);
+  assert.strictEqual(premiers.size, 3);
+  assert.strictEqual(sortis.size, 3);
 });
 
 test('le premier sorti change d’une partie à l’autre', () => {
@@ -161,7 +161,7 @@ test('rallumer une seconde remet la patience de Lison à zéro', () => {
   jusqua(s, 'lison', 'seuil');
   K.bascule(s, 'lampe');
   avance(s, 5);
-  K.bascule(s, 'moniteur');
+  assert.ok(K.asseoir(s, 0, true));
   avance(s, 0.2);
   assert.strictEqual(s.lison.calme, 0);
 });
@@ -170,7 +170,7 @@ test('le moniteur allumé compte comme une lumière', () => {
   const s = partie({ lison: 20 });
   jusqua(s, 'lison', 'seuil');
   K.bascule(s, 'lampe');
-  K.bascule(s, 'moniteur');
+  K.asseoir(s, 0, true);
   avance(s, 10);
   assert.strictEqual(s.fin.par, 'lison');
 });
@@ -178,7 +178,7 @@ test('le moniteur allumé compte comme une lumière', () => {
 test('Coquette ne lâche la grille que sous une vapeur maintenue', () => {
   const s = partie({ coquette: 20 });
   jusqua(s, 'coquette', 'grille');
-  const purge = (sec) => { const ev = []; for (let t = 0; t < sec; t += 0.05) { K.purger(s, true); ev.push(...K.step(s, 0.05)); } K.purger(s, false); return ev; };
+  const purge = (sec) => { const ev = []; for (let t = 0; t < sec; t += 0.05) { K.tenir(s, 0, { vapeur: true }); ev.push(...K.step(s, 0.05)); } K.tenir(s, 0, { vapeur: false }); return ev; };
   assert.ok(!purge(1).some((e) => e.type === 'coquetteFuit'));
   assert.ok(purge(3).some((e) => e.type === 'coquetteFuit'));
   assert.notStrictEqual(K.ou(s, 'coquette'), 'grille');
@@ -187,19 +187,21 @@ test('Coquette ne lâche la grille que sous une vapeur maintenue', () => {
 test('la réserve de vapeur se vide, se bloque, puis remonte', () => {
   const s = partie({});
   let vide = false;
-  for (let t = 0; t < 8; t += 0.05) { K.purger(s, true); vide = K.step(s, 0.05).some((e) => e.type === 'pressionVide') || vide; }
+  for (let t = 0; t < 8; t += 0.05) { K.tenir(s, 0, { vapeur: true }); vide = K.step(s, 0.05).some((e) => e.type === 'pressionVide') || vide; }
   assert.ok(vide);
-  assert.strictEqual(K.purger(s, true), false);
+  K.tenir(s, 0, { vapeur: true });
+  assert.strictEqual(s.vapeur, false);
   avance(s, 5);
-  assert.strictEqual(K.purger(s, true), true);
+  K.tenir(s, 0, { vapeur: true });
+  assert.strictEqual(s.vapeur, true);
 });
 
 test('Dame Gelée ne prend que ceux qui la regardent', () => {
   const a = partie({ gelee: 20 });
-  a.regard = 60;
   avance(a, 239);
   assert.strictEqual(a.fin, null);
   const b = partie({ gelee: 20 });
+  b.joueurs[0].face = true;
   avance(b, 230);
   assert.strictEqual(b.fin.par, 'gelee');
 });
@@ -228,39 +230,161 @@ test('batterie vide : tout s’éteint, la vitre se fend, la mer entre', () => {
   assert.strictEqual(K.bascule(s, 'lampe'), false);
 });
 
-// Joueur simulé : regarde autour de lui avec un délai de réaction et des erreurs.
+const enCourse = (s) => { while (!s.vive.course) { assert.ok(!s.fin); s.batterie = 100; s.eau = 10; K.step(s, 0.05); } return s; };
+
+test('La Vive prévient, court plus vite que les autres, et entre si c’est ouvert', () => {
+  const s = partie({ vive: 20 });
+  const ev = [];
+  while (!s.vive.course) ev.push(...K.step(s, 0.05));
+  assert.strictEqual(ev.filter((e) => e.type === 'viveBouge').length, K.VIVE.crans - 1);
+  assert.ok(ev.some((e) => e.type === 'viveSort' && e.duree >= 5));
+  assert.strictEqual(K.ou(s, 'vive'), 'galerie');
+  const lieux = avance(s, 9).filter((e) => e.type === 'vivePasse').map((e) => e.lieu);
+  assert.deepStrictEqual(lieux, ['hall', 'atelier', 'babord', 'porte']);
+  assert.strictEqual(s.fin.par, 'vive');
+});
+
+test('l’écoutille fermée l’arrête net, contre un peu plus d’eau à chaque fois', () => {
+  const s = enCourse(partie({ vive: 20 }));
+  s.ecoutille = true;
+  let gerbe = 0;
+  for (let i = 0; i < 2; i++) {
+    enCourse(s);
+    const avant = s.eau, ev = avance(s, 9);
+    assert.ok(ev.some((e) => e.type === 'viveCogne') && !s.fin);
+    assert.ok(s.eau - avant > gerbe);
+    gerbe = s.eau - avant;
+  }
+});
+
+test('regarder la galerie retient La Vive, sauf si l’image est noire', () => {
+  const sorties = (cam, k) => { let n = 0; for (let g = 1; g <= 12; g++) { const s = partie({ vive: 9 }, g); s.ecoutille = true; K.asseoir(s, 0, cam); while (s.t < 230) { s.batterie = 100; s.eau = 10; s.signal = { k, panne: false, proch: 99 }; n += K.step(s, 0.05).filter((e) => e.type === 'viveSort').length; } } return n; };
+  const libre = sorties(false, 1), vue = sorties(true, 1), noire = sorties(true, 0);
+  assert.ok(vue < libre * 0.5, vue + ' / ' + libre);
+  assert.ok(noire > vue * 1.5, noire + ' / ' + vue);
+});
+
+test('les caméras s’éteignent peu à peu, une touche les rétablit', () => {
+  const s = partie({});
+  s.signal.proch = 1;
+  const ev = avance(s, 8);
+  assert.ok(ev.some((e) => e.type === 'signalFaiblit') && s.signal.k < 0.6 && s.signal.k > 0);
+  assert.ok(avance(s, 8).some((e) => e.type === 'signalPerdu'));
+  assert.strictEqual(s.signal.k, 0);
+  assert.strictEqual(K.retablir(s), true);
+  assert.strictEqual(s.signal.k, 1);
+  assert.strictEqual(K.retablir(s), false);
+  assert.ok(s.signal.proch > 15);
+});
+
+test('rien ne bouge avant la cloche', () => {
+  const s = K.create({ nuit: 6, graine: 4, attente: true });
+  assert.deepStrictEqual(avance(s, 60), []);
+  assert.strictEqual(s.t, 0);
+  assert.ok(K.bascule(s, 'ecoutille'));
+  assert.ok(K.sonner(s) && !K.sonner(s));
+  avance(s, 1);
+  assert.ok(s.t > 0.9);
+});
+
+test('une seule place au moniteur', () => {
+  const s = K.create({ joueurs: [{ id: 'a' }, { id: 'b' }] });
+  assert.ok(K.asseoir(s, 'a', true) && !K.asseoir(s, 'b', true));
+  K.asseoir(s, 'a', false);
+  assert.ok(K.asseoir(s, 'b', true) && s.moniteur);
+  K.retirer(s, 'b');
+  assert.strictEqual(s.moniteur, false);
+});
+
+test('à plusieurs, on relève celui qui tombe ; tous à terre, c’est perdu', () => {
+  const s = K.create({ nuit: 5, graine: 3, niveaux: { ...calme, vive: 20 }, joueurs: [{ id: 'a' }, { id: 'b' }] });
+  K.joueur(s, 'a').x = -2; K.joueur(s, 'b').x = 2;
+  enCourse(s);
+  const e = avance(s, 9).find((x) => x.type === 'attaque');
+  assert.ok(e.survie && e.id === 'a' && !s.fin && !K.joueur(s, 'a').debout);
+  K.tenir(s, 'b', { aide: 'a' });
+  assert.ok(avance(s, K.RELEVE + 0.2).some((x) => x.type === 'releve' && x.id === 'a'));
+  assert.ok(K.joueur(s, 'a').debout);
+  avance(s, 230);
+  assert.deepStrictEqual(s.fin, { gagne: false, par: 'vive' });
+  assert.strictEqual(K.debout(s).length, 0);
+});
+
+test('un gardien qui quitte la partie ne la bloque pas', () => {
+  const s = K.create({ joueurs: [{ id: 'a' }, { id: 'b' }] });
+  K.joueur(s, 'a').debout = false;
+  K.retirer(s, 'b');
+  avance(s, 0.2);
+  assert.ok(s.fin && !s.fin.gagne);
+});
+
+test('la photo de la partie se transmet telle quelle', () => {
+  const s = partie({ galerie: 9, vive: 9 });
+  avance(s, 20);
+  const p = JSON.parse(JSON.stringify(K.photo(s)));
+  assert.strictEqual(p.rnd, undefined);
+  assert.deepStrictEqual(p.joueurs, s.joueurs);
+  assert.strictEqual(K.maree(p), K.maree(s));
+});
+
+// Gardien simulé : il marche d'un appareil à l'autre, avec un délai de réaction
+// et des oublis. Mêmes distances que dans la cabine du jeu.
+const PLACES = { moniteur: [0.18, -1.05], roue: [-2.1, 0.75], tableau: [2.15, -1.35], ordinateur: [0.75, 2.6], pompe: [-2.3, 2.55], vanne: [2.95, 2.75] };
 function joueur(nuit, graine, reflexe, oubli) {
-  const s = K.create({ nuit, graine });
+  const s = K.create({ nuit, graine }), j = s.joueurs[0];
   const rnd = (() => { let x = graine * 7919 + 13; return () => ((x = (x * 48271) % 2147483647) / 2147483647); })();
-  const vu = {};
-  const reagit = (cle, vrai, dt) => {
+  const vu = {}, dt = 0.05;
+  const reagit = (cle, vrai) => {
     if (!vrai) { vu[cle] = null; return false; }
     if (vu[cle] == null) vu[cle] = reflexe * (0.6 + rnd() * 0.9) + (rnd() < oubli ? 9 : 0);
     vu[cle] -= dt;
     return vu[cle] <= 0;
   };
-  const dt = 0.05;
+  const aller = (n) => {
+    const [x, z] = PLACES[n], d = Math.hypot(x - j.x, z - j.z), v = 2.9 * (1 - 0.3 * s.eau / 100) * dt;
+    if (n !== 'moniteur' && j.moniteur) K.asseoir(s, 0, false);
+    if (d <= Math.max(v, 0.25)) return true;
+    j.x += ((x - j.x) / d) * v; j.z += ((z - j.z) / d) * v;
+    return false;
+  };
+  j.z = 1;
   while (!s.fin) {
-    const porte = s.equipe.some((a) => a.lieu === 'porte');
-    if (reagit('a', porte, dt)) s.ecoutille = !s.panne;
-    else if (!porte && s.ecoutille && rnd() < 0.04) s.ecoutille = false;
-    const seuil = K.ou(s, 'lison') === 'seuil';
-    const noir = reagit('l', seuil, dt);
-    if (!s.panne) s.lampe = !noir;
-    K.purger(s, reagit('c', K.ou(s, 'coquette') === 'grille', dt));
-    const vitre = reagit('g', K.ou(s, 'gelee') === 'vitre', dt);
-    s.regard = vitre ? 60 : 0;
-    // un coup d'œil au moniteur et au projecteur de temps en temps
-    if (!s.panne) {
-      const phase = s.t % 14;
-      s.moniteur = !noir && phase < 4.5;
-      s.projecteur = !noir && phase > 6 && phase < 7.5 ? 'g' : null;
-      if (s.eau > 50) s.pompe = true;
-      if (s.eau < 8) s.pompe = false;
-    }
+    // un attentif anticipe : à deux pas de la porte, il bouge déjà
+    const porte = s.equipe.some((a) => a.lieu === 'porte') || s.vive.course > 0;
+    const a = reagit('a', porte), l = reagit('l', K.ou(s, 'lison') === 'seuil'), c = reagit('c', K.ou(s, 'coquette') === 'grille'), vitre = K.ou(s, 'gelee') === 'vitre', g = reagit('g', vitre), n = reagit('n', s.signal.panne && s.signal.k < 0.6);
+    j.face = vitre && !g && !j.moniteur;
+    K.tenir(s, 0, { vapeur: false });
+    if (s.panne) { K.step(s, dt); continue; }
+    if (a && !s.ecoutille) { if (aller('roue')) K.bascule(s, 'ecoutille'); }
+    else if (c) { if (aller('vanne')) K.tenir(s, 0, { vapeur: true }); }
+    else if (l && (s.lampe || j.moniteur)) { K.asseoir(s, 0, false); if (s.lampe && aller('tableau')) K.bascule(s, 'lampe'); }
+    else if (!porte && s.ecoutille && reagit('o', true)) { if (aller('roue')) { K.bascule(s, 'ecoutille'); vu.o = null; } }
+    else if (s.eau > 50 && !s.pompe) { if (aller('pompe')) K.bascule(s, 'pompe'); }
+    else if (s.pompe && s.eau < 8) { if (aller('pompe')) K.bascule(s, 'pompe'); }
+    else if (l) { /* il attend dans le noir */ }
+    else if (!s.lampe) { if (aller('tableau')) K.bascule(s, 'lampe'); }
+    else if (n) { if (aller('ordinateur')) K.retablir(s); }
+    else if (s.t % 16 < 8) { if (!j.moniteur && aller('moniteur')) K.asseoir(s, 0, true); s.cam = 'galerie'; }
+    else if (j.moniteur) K.asseoir(s, 0, false);
     K.step(s, dt);
   }
   return s;
+}
+
+if (process.argv.includes('--bilan')) {
+  for (const [nom, reflexe, oubli] of [['attentif', 1.1, 0], ['moyen', 2, 0.04], ['novice', 3, 0.1]].filter((q) => !process.argv[3] || q[0] === process.argv[3])) {
+    for (let nuit = 1; nuit <= 6; nuit++) {
+      const morts = {};
+      let g = 0, bat = 0;
+      const N = 150;
+      for (let i = 1; i <= N; i++) {
+        const s = joueur(nuit, i, reflexe, oubli);
+        if (s.fin.gagne) { g++; bat += s.batterie; } else morts[s.fin.par] = (morts[s.fin.par] || 0) + 1;
+      }
+      console.log(nom, 'nuit', nuit, Math.round((g / N) * 100) + ' %', 'batterie', Math.round(bat / (g || 1)), JSON.stringify(morts));
+    }
+  }
+  process.exit(0);
 }
 
 test('chaque nuit est gagnable par un joueur attentif', () => {
@@ -280,18 +404,4 @@ test('ne rien faire perd toujours', () => {
     }
 });
 
-if (process.argv.includes('--bilan')) {
-  for (const [nom, reflexe, oubli] of [['attentif', 1.1, 0], ['moyen', 2, 0.04], ['novice', 3, 0.1]]) {
-    for (let nuit = 1; nuit <= 6; nuit++) {
-      const morts = {};
-      let g = 0, bat = 0;
-      const N = 300;
-      for (let i = 1; i <= N; i++) {
-        const s = joueur(nuit, i, reflexe, oubli);
-        if (s.fin.gagne) { g++; bat += s.batterie; } else morts[s.fin.par] = (morts[s.fin.par] || 0) + 1;
-      }
-      console.log(nom, 'nuit', nuit, Math.round((g / N) * 100) + ' %', 'batterie', Math.round(bat / (g || 1)), JSON.stringify(morts));
-    }
-  }
-}
 console.log(n + ' tests réussis');

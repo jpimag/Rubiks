@@ -23,14 +23,19 @@
   <p id="alerte" role="status"></p>
   <div id="radio" hidden><b>Maëlle</b><p id="r-texte"></p><button id="r-couper" type="button">Couper la radio</button></div>
 
-  <nav id="commandes" aria-label="Commandes">
-    <button type="button" id="c-ecoutille" data-c="ecoutille"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M16 4v24M4 16h24"/></svg><span>Écoutille</span><kbd>F</kbd></button>
-    <button type="button" id="c-projecteur" data-c="projecteur"><svg viewBox="0 0 32 32"><path d="M4 12h9l5-5v18l-5-5H4zM23 10l5-3M24 16h6M23 22l5 3"/></svg><span>Projecteur</span><kbd>D</kbd></button>
-    <button type="button" id="c-moniteur" data-c="moniteur" class="large"><svg viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="17" rx="3"/><path d="M11 28h10M9 12h9M9 16h5"/></svg><span>Moniteur</span><kbd>Espace</kbd></button>
-    <button type="button" id="c-lampe" data-c="lampe"><svg viewBox="0 0 32 32"><path d="M16 3v6M7 19a9 9 0 0 1 18 0zM13 23a3 3 0 0 0 6 0"/></svg><span>Lampe</span><kbd>L</kbd></button>
-    <button type="button" id="c-pompe" data-c="pompe"><svg viewBox="0 0 32 32"><path d="M16 4c5 7 8 11 8 15a8 8 0 0 1-16 0c0-4 3-8 8-15z"/></svg><span>Pompe</span><kbd>P</kbd></button>
-    <button type="button" id="c-vapeur" data-c="vapeur"><svg viewBox="0 0 32 32"><path d="M9 27c-4-5 4-7 0-12s3-7 0-11M17 27c-4-5 4-7 0-12s3-7 0-11M25 27c-4-5 4-7 0-12s3-7 0-11"/></svg><span>Vapeur</span><kbd>V</kbd></button>
-  </nav>
+  <ul id="equipe" aria-label="Gardiens" hidden></ul>
+  <aside id="accueil" hidden>
+    <h2>La cabine est à vous</h2>
+    <p><span class="long">Rien ne bouge tant que la cloche n’a pas sonné. Faites le tour, essayez les commandes. </span>Pour commencer la veille, <b>sonnez la cloche, au fond</b>.</p>
+    <p class="touches" id="ac-touches"></p>
+    <p id="ac-code" hidden></p>
+  </aside>
+  <i id="viseur" aria-hidden="true"></i>
+  <p id="invite" hidden><kbd></kbd><span></span><i></i></p>
+  <button type="button" id="b-lever" hidden>Se lever du moniteur <kbd>E</kbd></button>
+  <p id="terre" hidden>À terre. <span></span></p>
+  <div id="manche" hidden><i></i></div>
+  <button type="button" id="b-agir" hidden></button>
   <button type="button" id="b-pause" aria-label="Pause"><svg viewBox="0 0 32 32"><path d="M11 7v18M21 7v18"/></svg></button>
 </div>
 
@@ -46,12 +51,42 @@
     <p class="accroche">L’océanarium est fermé depuis 1987. À chaque grande marée, la mer y entre. Eux aussi.</p>
     <div class="choix">
       <button type="button" id="m-continuer" class="fort"></button>
+      <button type="button" id="m-coop">Jouer à plusieurs</button>
       <button type="button" id="m-marees">Choisir une marée</button>
       <button type="button" id="m-libre">Marée libre</button>
       <button type="button" id="m-carnet">Carnet de veille</button>
       <button type="button" id="m-options">Options</button>
     </div>
     <p class="avis">Casque conseillé. Sursauts, sons forts et lumières qui clignotent : réglables dans Options.</p>
+  </section>
+
+  <section id="e-coop" class="ecran coop" hidden>
+    <h2>Veille à plusieurs</h2>
+    <div class="moi">
+      <div class="gardiens" id="co-gardiens" role="radiogroup" aria-label="Votre gardien"></div>
+      <p id="co-mot"></p>
+      <p class="champ"><label for="co-nom">Surnom</label><input id="co-nom" maxlength="12" autocomplete="off" spellcheck="false"></p>
+    </div>
+    <div class="duo" id="co-choix">
+      <article><h3>Vous invitez</h3><p>Un code de cinq lettres s’affiche. Donnez-le à vos amis, jusqu’à trois.</p><button type="button" id="co-ouvrir" class="fort">Ouvrir une partie</button></article>
+      <article><h3>On vous invite</h3><p class="champ"><label for="co-code">Code reçu</label><input id="co-code" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"></p><button type="button" id="co-entrer" class="fort">Rejoindre</button></article>
+    </div>
+    <div id="co-salon" hidden>
+      <p id="co-grand"></p>
+      <ul id="co-liste"></ul>
+      <div class="choix"><button type="button" id="co-marees" class="fort">Choisir la marée</button></div>
+    </div>
+    <p id="co-etat" role="status"></p>
+    <details id="co-manuel">
+      <summary>Sans service de rendez-vous : deux codes à copier</summary>
+      <p id="co-m-texte"></p>
+      <div class="codes">
+        <div><label for="co-m-sort">Votre code, à envoyer</label><textarea id="co-m-sort" readonly rows="4"></textarea><button type="button" id="co-m-copier">Copier</button></div>
+        <div><label for="co-m-entre">Le code reçu</label><textarea id="co-m-entre" rows="4" spellcheck="false"></textarea><button type="button" id="co-m-valider">Valider</button></div>
+      </div>
+    </details>
+    <p class="avis">Vos navigateurs se parlent directement. Pour se trouver, ils contactent le service public PeerJS (code court seulement) et les serveurs STUN de Google et de Cloudflare, qui voient votre adresse IP. Vos amis la reçoivent aussi. Rien n’est contacté avant que vous n’ouvriez ou ne rejoigniez une partie.</p>
+    <div class="choix"><button type="button" id="co-menu">Menu</button></div>
   </section>
 
   <section id="e-marees" class="ecran voile" hidden>
@@ -65,23 +100,27 @@
 
   <section id="e-pause" class="ecran voile" hidden>
     <h2>Pause</h2>
+    <p id="p-coop" hidden></p>
     <div class="choix"><button type="button" id="p-reprendre" class="fort">Reprendre la veille</button><button type="button" id="p-carnet">Carnet de veille</button><button type="button" id="p-options">Options</button><button type="button" id="p-menu">Quitter vers le menu</button></div>
   </section>
 
   <section id="e-mort" class="ecran noir" hidden>
     <h2 id="d-titre"></h2><p id="d-texte"></p><p class="conseil" id="d-conseil"></p>
+    <p class="patience" hidden>L’hôte relance la veille quand il est prêt.</p>
     <div class="choix"><button type="button" id="d-encore" class="fort">Reprendre cette marée</button><button type="button" id="d-menu">Menu</button></div>
   </section>
 
   <section id="e-gagne" class="ecran noir" hidden>
     <h2 id="g-titre">Basse mer</h2>
     <article class="feuille" id="g-page"></article>
+    <p class="patience" hidden>L’hôte choisit la marée suivante.</p>
     <div class="choix"><button type="button" id="g-suite" class="fort">Marée suivante</button><button type="button" id="g-menu">Menu</button></div>
   </section>
 
   <section id="e-carnet" class="ecran voile" hidden>
     <h2>Carnet de veille</h2>
     <div class="carnet" id="carnet"></div>
+    <details class="credits"><summary>Origine des modèles 3D</summary><div id="credits"></div></details>
     <div class="choix"><button type="button" class="fort retour">Fermer le carnet</button></div>
   </section>
 

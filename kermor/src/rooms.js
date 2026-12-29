@@ -11,7 +11,7 @@
     const laiton = new THREE.MeshStandardMaterial({ color: 0xa8813f, metalness: 0.85, roughness: 0.36 });
     const fonte = new THREE.MeshStandardMaterial({ color: 0x1b2223, metalness: 0.6, roughness: 0.55 });
     const noir = new THREE.MeshStandardMaterial({ color: 0x060808, roughness: 0.5 });
-    const verre = new THREE.MeshStandardMaterial({ color: 0x7fb0a8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.13, depthWrite: false });
+    const verre = new THREE.MeshStandardMaterial({ color: 0x0c1614, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false });
     const algue = new THREE.MeshStandardMaterial({ color: 0x2c6238, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x0a2c1e, emissiveIntensity: 0.5 });
     const lueur = (c, i) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: i });
 
@@ -150,18 +150,18 @@
 
     // === 1. Galerie des scaphandres ==========================================
     {
-      const s = salle('galerie', { nappe: 1.2, cam: [[3.4, 2.75, 3.2], [-0.7, 0.95, -1.6]], hemi: [0x3a6a62, 0x0b1412, 0.55],
-        cle: { p: [0.4, 3.0, 1.2], v: [0.4, 0.5, -2.2], c: 0xffd9a0, i: 34, a: 0.95 },
-        second: { p: [-3.9, 3.0, 2.6], v: [0.9, 0.5, -2.2], c: 0x74c8e0, i: 34, a: 0.5 }, points: [[-3.2, 2.1, -1.2, 0x52c8b0, 3.2], [3, 1.4, -1.9, 0xff7850, 2.2]] });
+      const s = salle('galerie', { nappe: 0.6, cam: [[0.9, 2.6, 3.35], [0.75, 0.95, -1.7]], droit: [[-0.25, 2.7, 3.4], [-0.2, 0.95, -1.7]], fov: 80, hemi: [0x3a6a62, 0x0b1412, 0.55],
+        cle: { p: [-0.6, 3.0, 1.2], v: [-0.6, 0.5, -2.2], c: 0xffd9a0, i: 34, a: 0.95 },
+        second: { p: [1.7, 3.0, 1.5], v: [2.75, 1.25, -1.35], c: 0xbfeadb, i: 46, a: 0.36 }, volume: 0.45, points: [[-3.2, 2.1, -1.2, 0x52c8b0, 1.6], [2.75, 2.5, -1.0, 0x9ff0d0, 2.5]] });
       passage(s.g, -4.47, 2.8, PI / 2);
       const g = s.g;
       coque(g, 9, 3.3, 7, T('damier', 4, 3), T('tole', 3, 1.2), T('beton', 3, 3));
       boite(9, 0.16, 0.06, T('bois', 4, 0.2), 0, 1.0, -3.46, g);
-      // quatre socles, quatre scaphandriers ; la vitrine se lève quand son occupant sort
+      // trois socles côte à côte ; la vitrine se lève quand son occupant sort
       s.vitrines = {};
-      [['odile', 'Odile', 'soudeuse · 1938 – 1987'], ['firmin', 'Firmin', 'renfloueur · 1926 – 1987'], ['anselme', 'Anselme', 'scaphandrier · 1931 – 1987'], ['barnabe', 'Barnabé', 'gardien de nuit · 1919 – 1987']].forEach(([cle, nom, sous], i) => {
-        const x = -3.1 + i * 1.85;
-        cyl(0.62, 0.7, 0.24, T('bois', 2, 0.5), x, 0.12, -2.2, g, 28);
+      [['odile', 'Odile', 'soudeuse · 1938 – 1987'], ['firmin', 'Firmin', 'renfloueur · 1926 – 1987'], ['anselme', 'Anselme', 'scaphandrier · 1931 – 1987']].forEach(([cle, nom, sous], i) => {
+        const x = -3.35 + i * 1.45;
+        cyl(0.62, 0.7, 0.24, T('ecaille', 2, 0.5), x, 0.12, -2.2, g, 28);
         cyl(0.63, 0.63, 0.03, laiton, x, 0.25, -2.2, g, 28);
         if (cle !== 'anselme') {
           const v = maille(new THREE.CylinderGeometry(0.6, 0.6, 2.35, 32, 1, true), verre, x, 1.42, -2.2, g);
@@ -173,9 +173,26 @@
         const pl = maille(new THREE.PlaneGeometry(0.62, 0.24), plaque(nom, sous, 0.62, 0.24), x, 0.14, -1.49, g); pl.rotation.x = -0.12;
         cyl(0.66, 0.66, 0.1, laiton, x, 2.64, -2.2, g, 28);
       });
+      // le quatrième tube, à l'écart, encore plein : l'eau y baisse cran par cran
+      {
+        const x = 2.75, z = -1.35, q = new THREE.Group(); q.position.set(x, 0, z); g.add(q); s.tube = q;
+        cyl(0.74, 0.84, 0.3, T('ecaille', 2, 0.5), 0, 0.15, 0, q, 32); cyl(0.75, 0.75, 0.05, laiton, 0, 0.31, 0, q, 32); cyl(0.78, 0.8, 0.22, T('rouille', 2, 0.4, { metalness: 0.4 }), 0, 2.72, 0, q, 32);
+        for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.6; cyl(0.025, 0.025, 2.4, fonte, Math.cos(a) * 0.73, 1.5, Math.sin(a) * 0.73, q, 8); }
+        s.glace = maille(new THREE.CylinderGeometry(0.68, 0.68, 2.32, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0x0a1412, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.14, depthWrite: false }), 0, 1.48, 0, q); s.glace.castShadow = false;
+        const go = new THREE.CylinderGeometry(0.655, 0.655, 1, 40, 1, true); go.translate(0, 0.5, 0);
+        s.saumure = maille(go, new THREE.MeshBasicMaterial({ color: 0x0e4a3e, transparent: true, opacity: 0.4, depthWrite: false }), 0, 0.33, 0, q); s.saumure.castShadow = s.saumure.receiveShadow = false;
+        s.surface = maille(new THREE.CircleGeometry(0.655, 40), new THREE.MeshBasicMaterial({ color: 0x3f9c86, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), 0, 1, 0, q); s.surface.rotation.x = -PI / 2; s.surface.castShadow = false;
+        s.flaque = maille(new THREE.CircleGeometry(1.5, 40), new THREE.MeshStandardMaterial({ color: 0x06211d, roughness: 0.03, metalness: 0.3, transparent: true, opacity: 0, depthWrite: false }), -0.35, 0.012, 0.3, q); s.flaque.rotation.x = -PI / 2; s.flaque.castShadow = false;
+        const pl = maille(new THREE.PlaneGeometry(0.72, 0.28), plaque('La Vive', 'ne pas taper · ne pas courir', 0.72, 0.28), -0.42, 0.17, 0.75, q); pl.rotation.set(-0.12, -0.5, 0);
+        const ch = Modeles.creer('applique').objet; ch.position.set(x, 2.2, -3.42); g.add(ch);
+        s.voyant = lueur(0xff4326, 2); maille(new THREE.SphereGeometry(0.045, 14, 10), s.voyant, 0, 2.88, 0.3, q).castShadow = false;
+        // k : eau restante ; ouvert : hauteur du cylindre, de 0 à 1
+        s.niveauVive = (k, ouvert) => { s.glace.position.y = 1.48 + 2.3 * ouvert; s.glace.visible = ouvert < 0.97; s.saumure.visible = s.surface.visible = ouvert < 0.25 && k > 0.02; s.flaque.material.opacity = 0.7 * ouvert; s.saumure.scale.y = Math.max(0.01, 2.25 * k); s.surface.position.y = 0.33 + 2.25 * k; s.voyant.emissiveIntensity = ouvert > 0.1 ? 0.1 : 1 + 6 * (1 - k); };
+        s.niveauVive(1, 0);
+      }
       [0, 1, 2].forEach((i) => { const a = plan(0.95, 1.35, affiches[i], -4.47, 1.75, 1.7 - i * 1.35, 0, PI / 2, g); a.rotation.z = (i - 1) * 0.02; });
       tuyau(g, [[-4.3, 3.05, -3.2], [4.3, 3.05, -3.2], [4.3, 3.05, 3]], 0.07);
-      s.lum = lampe(g, 0.4, 2.85, 1.2, 0xffd9a0, 0.45);
+      s.lum = lampe(g, -0.6, 2.85, 1.2, 0xffd9a0, 0.45);
       eau(9, 7, 0.045, 0.3, g, 0, 0.009, 0.7);
     }
 
@@ -230,10 +247,10 @@
       // étagère de masques
       for (let j = 0; j < 3; j++) {
         boite(0.42, 0.04, 3.2, T('bois', 1, 2), -3.56, 0.8 + j * 0.68, 0.3, g);
-        for (let i = 0; i < 7; i++) { if (r() < 0.12) continue; const m = Creatures.visage(); m.position.set(-3.47, 0.99 + j * 0.68, -1.1 + i * 0.46); m.rotation.y = PI / 2 + (r() - 0.5) * 0.5; m.rotation.z = (r() - 0.5) * 0.3; m.scale.setScalar(1.15); m.castShadow = true; g.add(m); }
+        for (let i = 0; i < 7; i++) { if (r() < 0.12) continue; const m = Creatures.visage(); m.position.set(-3.47, 0.99 + j * 0.68, -1.1 + i * 0.46); m.rotation.y = PI / 2 + (r() - 0.5) * 0.5; m.rotation.z = (r() - 0.5) * 0.3; m.scale.setScalar(0.95); m.castShadow = true; g.add(m); }
       }
       // tête de scaphandre et bocaux sur l'établi
-      const cas = Creatures.scaphandre({ vide: true, graine: 9 }).tete; cas.position.set(0.25, 0.99, -2.65); cas.rotation.y = 0.5; g.add(cas);
+      const cas = Modeles.creer('casque', { side: THREE.DoubleSide }).objet; cas.position.set(0.25, 0.97, -2.65); cas.rotation.y = 0.5; g.add(cas);
       for (let i = 0; i < 4; i++) { const x = -2.7 + i * 0.36; const b = cyl(0.11, 0.11, 0.32, verre, x, 1.13, -2.8, g); b.castShadow = false; cyl(0.115, 0.115, 0.03, laiton, x, 1.3, -2.8, g); const f = maille(new THREE.SphereGeometry(0.06, 14, 10), T('peau', 1, 1), x, 1.1, -2.8, g); f.scale.set(0.8, 1.4, 0.7); }
       for (let i = 0; i < 5; i++) { const x = 0.9 + i * 0.45, z = -0.8 - (i % 2) * 0.8, l = 0.8 + r() * 0.8; for (let k = 0; k < l / 0.075; k++) { const m = maille(new THREE.TorusGeometry(0.03, 0.008, 6, 12), fonte, x, 3.05 - k * 0.075, z, g); m.rotation.y = k % 2 ? PI / 2 : 0; m.scale.y = 1.45; } }
       boite(1.0, 0.8, 0.8, T('bois', 1, 1), 2.6, 0.4, -2.7, g); boite(0.8, 0.6, 0.7, T('bois', 1, 1), 2.7, 1.1, -2.72, g).rotation.y = 0.2;
@@ -391,26 +408,30 @@
     // === La cabine de veille =================================================
     const C = cabine();
     function cabine() {
-      const s = salle('cabine', { cam: [[0, 1.32, 1.0], [0, 1.3, -2]], fov: 68, brume: 0.05, nappe: 0.5, teinte: 0x031010, hemi: [0x3a6a62, 0x0c1210, 0.35],
-        cle: { p: [0.1, 2.32, -0.2], v: [0.1, 0, -0.35], c: 0xffc88a, i: 40, a: 1.36 },
-        second: { p: [-2.52, 2.3, -0.45], v: [-5.4, 0.5, -0.45], c: 0xe6f0d6, i: 0, a: 0.72 }, volume: 1.1, points: [[-3.6, 2.0, -0.45, 0xe6f0cf, 0], [3.4, 1.7, -0.45, 0xffd487, 0], [0, 1.6, -3.4, 0x2fb8a6, 3.4]] });
-      const g = s.g, tole = T('tole', 2, 1.3), h = 2.6;
-      const L = 2.3, ZA = -2.2, ZB = 1.9;
-      plan(4.6, 4.1, T('tole', 2, 2), 0, 0, -0.15, -PI / 2, 0, g);
-      plan(4.6, 4.1, T('tole', 2, 2), 0, h, -0.15, PI / 2, 0, g);
+      const L = 3.4, ZA = -2.2, ZB = 3.6, ZM = (ZA + ZB) / 2, ZP = -0.45, h = 2.7, PZ = ZB - ZA;
+      const s = salle('cabine', { cam: [[0, 1.6, 1.4], [0, 1.5, -2]], fov: 72, brume: 0.045, nappe: 0.5, teinte: 0x031010, hemi: [0x3a6a62, 0x0c1210, 0.35],
+        cle: { p: [0.1, 2.36, 0.5], v: [0.1, 0, 0.5], c: 0xffc88a, i: 52, a: 1.42 },
+        second: { p: [-L - 0.22, 2.3, ZP], v: [-L - 3.1, 0.5, ZP], c: 0xe6f0d6, i: 0, a: 0.72 }, volume: 1.0, points: [[-L - 1.3, 2.0, ZP, 0xe6f0cf, 0], [L + 1.1, 1.7, ZP, 0xffd487, 0], [0, 1.6, -3.4, 0x2fb8a6, 3.4]] });
+      const g = s.g, met = (n, x, y, z, ry, p, extra) => { const o = Modeles.creer(n, extra).objet; o.position.set(x, y, z); o.rotation.y = ry || 0; (p || g).add(o); return o; };
+      Object.assign(s, { L, ZA, ZB, ZP, h });
+      plan(2 * L, PZ, T('plancher', 4, 3.4, { metalness: 0.35, envMapIntensity: 0.6 }), 0, 0, ZM, -PI / 2, 0, g);
+      plan(2 * L, PZ, T('tole', 3, 2.6), 0, h, ZM, PI / 2, 0, g);
       // mur percé d'un trou rond
       const mur = (larg, cx, cy, r) => {
         const f = new THREE.Shape(); f.moveTo(-larg / 2, 0); f.lineTo(larg / 2, 0); f.lineTo(larg / 2, h); f.lineTo(-larg / 2, h);
         const t = new THREE.Path(); t.absarc(cx, cy, r, 0, 6.2832, true); f.holes.push(t);
         const q = new THREE.ExtrudeGeometry(f, { depth: 0.12, bevelEnabled: false, curveSegments: 48 });
-        const uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.4, uv.getY(i) * 0.4);
+        const uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.42, uv.getY(i) * 0.42);
         return maille(q, T('tole', 1, 1), 0, 0, 0, g);
       };
-      mur(4.6, 0, 1.55, 0.98).position.set(0, 0, ZA - 0.12);
-      const mg = mur(4.1, 0.3, 1.12, 0.95); mg.rotation.y = PI / 2; mg.position.set(-L - 0.12, 0, -0.15);
-      const md = mur(4.1, -0.3, 1.12, 0.95); md.rotation.y = -PI / 2; md.position.set(L + 0.12, 0, -0.15);
-      const ZP = -0.45; // z du centre des écoutilles
-      plan(4.6, h, tole, 0, h / 2, ZB, 0, PI, g);
+      mur(2 * L, 0, 1.55, 0.98).position.set(0, 0, ZA - 0.12);
+      const mg = mur(PZ, ZM - ZP, 1.12, 0.95); mg.rotation.y = PI / 2; mg.position.set(-L - 0.12, 0, ZM);
+      const md = mur(PZ, ZP - ZM, 1.12, 0.95); md.rotation.y = -PI / 2; md.position.set(L + 0.12, 0, ZM);
+      plan(2 * L, h, T('ecaille', 3, 1.2), 0, h / 2, ZB, 0, PI, g);
+      // membrures : la cabine est un morceau de coque
+      for (const x of [-L + 0.05, L - 0.05]) for (const z of [-1.95, 1.05, 2.6]) boite(0.12, h, 0.1, fonte, x, h / 2, z, g);
+      for (const z of [-1.95, -0.2, 1.6, 3.2]) boite(2 * L, 0.12, 0.1, fonte, 0, h - 0.06, z, g);
+      boite(2 * L, 0.14, 0.05, T('ecaille', 5, 0.1), 0, 0.07, ZB - 0.03, g);
 
       // hublot
       const cu = T('cuivre', 8, 1, { metalness: 0.78 });
@@ -421,27 +442,28 @@
       const vv = maille(new THREE.CircleGeometry(1.0, 60), new THREE.MeshStandardMaterial({ color: 0x9fd8cc, transparent: true, opacity: 0.05, roughness: 0.03, metalness: 0.2, depthWrite: false }), 0, 1.55, ZA - 0.04, g); vv.castShadow = vv.receiveShadow = false;
 
       // bassin derrière la vitre
-      const fond = new THREE.Mesh(new THREE.PlaneGeometry(26, 16), new THREE.ShaderMaterial({
+      const fond = new THREE.Mesh(new THREE.PlaneGeometry(34, 18), new THREE.ShaderMaterial({
         uniforms: { t: eauU.t, j: (s.jour = { value: 0 }), k: (s.clarte = { value: 1 }) }, depthWrite: true,
         vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
         fragmentShader: `uniform float t; uniform float j; uniform float k; varying vec2 u;
-          void main(){ float x=(u.x-.5)*26.; float r=0.; for(float i=0.;i<5.;i++){ float a=x*(.5+i*.17)+(1.-u.y)*(1.2+i*.5)+i*2.7; r+=pow(.5+.5*sin(a+t*(.05+i*.02)),7.); }
+          void main(){ float x=(u.x-.5)*34.; float r=0.; for(float i=0.;i<5.;i++){ float a=x*(.5+i*.17)+(1.-u.y)*(1.2+i*.5)+i*2.7; r+=pow(.5+.5*sin(a+t*(.05+i*.02)),7.); }
             vec3 c=mix(vec3(.001,.012,.013),vec3(.008,.085,.078),smoothstep(.15,1.,u.y)); c+=vec3(.012,.085,.075)*r*smoothstep(.2,1.05,u.y)*.55; c*=k; c=mix(c,vec3(.38,.5,.42)*(.4+u.y),j); gl_FragColor=vec4(c,1.); }`,
       }));
       fond.position.set(0, 2.6, -11); g.add(fond);
-      plan(26, 9, T('roche', 9, 4), 0, -0.6, -6.8, -PI / 2, 0, g);
+      plan(34, 9, T('roche', 9, 4), 0, -0.6, -6.8, -PI / 2, 0, g);
       const k1 = kelp(g, 11, -4.4, -1.2, -6.4, -3.6, 3.4, -0.6), k2 = kelp(g, 11, 1.2, 4.6, -6.8, -3.8, 3.2, -0.6), pf = poissons(g, 16, 2.4, 0, 2.0, -5.6);
       s.neigeMarine = plancton(260, 7, 5, 4, g, 8); s.neigeMarine.position.set(0, 1.8, -4.6);
 
-      // pupitre
-      const pu = boite(3.5, 0.8, 0.62, T('tole', 2, 0.6), 0, 0.4, -1.86, g); pu.castShadow = true;
-      const pl = boite(3.6, 0.05, 0.86, T('bois', 2.4, 0.6), 0, 0.82, -1.8, g); pl.rotation.x = 0.08;
+      // pupitre, sous le hublot
+      boite(3.5, 0.8, 0.62, T('ecaille', 2, 0.6), 0, 0.4, -1.86, g);
+      const pl = boite(3.6, 0.05, 0.86, T('bois', 2.4, 0.6), 0, 0.82, -1.8, g); pl.rotation.x = 0.05;
       const cadran = (txt, x, y, z, r, teinte) => {
         const m = Tex.dessin(256, 256, (c) => {
           c.fillStyle = '#e4dcc0'; c.beginPath(); c.arc(128, 128, 128, 0, 7); c.fill(); c.strokeStyle = '#1b2a28'; c.lineWidth = 5;
           for (let i = 0; i <= 10; i++) { const a = PI * 0.75 + (i / 10) * PI * 1.5; c.beginPath(); c.moveTo(128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92); c.lineTo(128 + Math.cos(a) * 114, 128 + Math.sin(a) * 114); c.stroke(); }
           c.strokeStyle = teinte; c.lineWidth = 13; c.beginPath(); c.arc(128, 128, 84, PI * 0.75, PI * 1.1); c.stroke();
-          c.fillStyle = '#1b2a28'; c.textAlign = 'center'; c.font = '600 30px "Barlow Semi Condensed", sans-serif'; c.fillText(txt, 128, 206);
+          c.fillStyle = '#1b2a28'; c.textAlign = 'center'; c.font = '600 30px "Barlow", sans-serif'; c.fillText(txt, 128, 206);
+          for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(70,50,20,${Math.random() * 0.13})`; c.beginPath(); c.ellipse(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 22, 3 + Math.random() * 14, 0, 0, 7); c.fill(); }
         }, { emissive: 0xffe0a8, emissiveIntensity: 0.12 });
         m.emissiveMap = m.map;
         const q = new THREE.Group(); q.position.set(x, y, z); q.rotation.x = -0.55; g.add(q);
@@ -451,30 +473,43 @@
         const f = boite(0.008, r * 0.8, 0.004, noir, 0, r * 0.32, 0, a); f.castShadow = false;
         return (v) => { a.rotation.z = PI * 0.75 - v * PI * 1.5; };
       };
-      s.cadrans = { bat: cadran('BATTERIE', -0.62, 0.98, -1.72, 0.125, '#c2452c'), mer: cadran('MARÉE', -0.3, 0.98, -1.72, 0.125, '#1f7a74'), eau: cadran('CALE', 0.62, 0.98, -1.72, 0.125, '#1f7a74') };
-      // moniteur à tube, radio, tasse, photo, magnétophone
-      const mo = new THREE.Group(); mo.position.set(0.18, 1.02, -1.74); mo.rotation.x = -0.12; g.add(mo);
-      boite(0.46, 0.36, 0.32, fonte, 0, 0, 0, mo); s.ecran = Tex.dessin(256, 192, (c, w, hh) => {
-        c.fillStyle = '#06201d'; c.fillRect(0, 0, w, hh); c.fillStyle = '#7fe0cc'; c.font = '600 27px Barlow, sans-serif'; c.fillText('KERMOR', 24, 52); c.fillText('10 CAMÉRAS', 24, 92);
-        c.fillRect(24, 124, 118, 7); c.fillRect(24, 142, 78, 7); c.strokeStyle = '#7fe0cc'; c.lineWidth = 4; c.strokeRect(178, 116, 50, 42);
-        c.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 0; y < hh; y += 4) c.fillRect(0, y, w, 1.6);
-      }, { emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.15 }); s.ecran.emissiveMap = s.ecran.map;
-      const bord = deforme(new THREE.PlaneGeometry(0.35, 0.26, 12, 10), (v) => { v.z = 0.024 - v.x * v.x * 0.45 - v.y * v.y * 0.6; });
-      const ec = maille(bord, s.ecran, 0, 0.01, 0.164, mo); ec.castShadow = false;
-      for (let i = 0; i < 3; i++) cyl(0.011, 0.011, 0.02, laiton, 0.08 + i * 0.04, -0.152, 0.165, mo, 12).rotation.x = PI / 2;
-      boite(0.34, 0.2, 0.16, T('bois', 0.6, 0.4), 1.18, 0.95, -1.86, g); const hp = cyl(0.066, 0.066, 0.02, noir, 1.1, 0.96, -1.775, g); hp.rotation.x = PI / 2; const bt = cyl(0.024, 0.024, 0.03, laiton, 1.26, 0.99, -1.77, g); bt.rotation.x = PI / 2;
-      segment(V(1.3, 1.05, -1.9), V(1.52, 1.5, -1.98), 0.005, 0.003, laiton, g, 6);
-      const ta = maille(new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.046, 0.1], [0.041, 0.1], [0.038, 0.012], [0, 0.012]].map((p) => new THREE.Vector2(p[0], p[1])), 28), T('porcelaine', 1, 1), -1.02, 0.86, -1.62, g); const an = maille(new THREE.TorusGeometry(0.028, 0.007, 8, 18), T('porcelaine', 1, 1), -1.075, 0.91, -1.62, g); ta.castShadow = an.castShadow = true;
-      const ph = Tex.dessin(300, 220, (c, w, hh) => { c.fillStyle = '#cfc6a6'; c.fillRect(0, 0, w, hh); c.fillStyle = '#3c4a44'; c.fillRect(14, 14, w - 28, hh - 28); c.fillStyle = '#cfc6a6'; for (let i = 0; i < 5; i++) { const x = 50 + i * 50; c.beginPath(); c.arc(x, 96 + (i % 2) * 8, 13, 0, 7); c.fill(); c.fillRect(x - 15, 112 + (i % 2) * 8, 30, 80); } c.fillStyle = '#26302c'; c.beginPath(); c.arc(250, 96, 16, 0, 7); c.fill(); });
-      const pq = plan(0.27, 0.2, ph, -1.42, 0.98, -1.86, -0.24, 0.25, g); pq.castShadow = true;
-      // casiers, chaise, tuyaux, rivets
-      for (let i = 0; i < 3; i++) { boite(0.44, 1.9, 0.4, T('tole', 0.6, 1.4), -1.9 + i * 0.46, 0.95, 1.65, g); }
-      tuyau(g, [[-2.15, 0, -2.05], [-2.15, 2.42, -2.05], [2.15, 2.42, -2.05], [2.15, 0, -2.05]], 0.06);
-      tuyau(g, [[-1.95, 0, -2.1], [-1.95, 2.24, -2.1], [-1.5, 2.24, -2.1], [-1.5, 2.6, -2.1]], 0.035, T('cuivre', 1, 4, { metalness: 0.7 }));
-      tuyau(g, [[2.18, 2.3, 1.8], [2.18, 2.3, -2.0]], 0.05, T('cuivre', 1, 4, { metalness: 0.7 }));
-      tuyau(g, [[-2.18, 2.35, 1.8], [-2.18, 2.35, -2.0]], 0.07);
-      const riv = new THREE.InstancedMesh(new THREE.SphereGeometry(0.018, 8, 6), fonte, 84), M = new THREE.Matrix4();
-      for (let i = 0; i < 84; i++) { const c = i % 4, k = (i / 4) | 0; M.makeTranslation(c < 2 ? -2.2 + k * 0.22 : c === 2 ? -L + 0.005 : L - 0.005, c === 0 ? 0.12 : c === 1 ? 2.5 : 2.2, c < 2 ? ZA + 0.005 : -2 + k * 0.19); riv.setMatrixAt(i, M); }
+      s.cadrans = { bat: cadran('BATTERIE', -0.95, 0.98, -1.72, 0.125, '#c2452c'), mer: cadran('MARÉE', -0.63, 0.98, -1.72, 0.125, '#1f7a74'), eau: cadran('CALE', -1.27, 0.98, -1.72, 0.125, '#1f7a74') };
+      // le moniteur des caméras : un vieux téléviseur
+      const tv = met('televiseur', 0.18, 0.85, -1.86, 0.02); tv.scale.setScalar(1.06);
+      s.ecran = Tex.dessin(256, 192, () => {}, { emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.15 }); s.ecran.emissiveMap = s.ecran.map;
+      const bord = deforme(new THREE.PlaneGeometry(0.375, 0.292, 12, 10), (v) => { v.z = 0.01 - v.x * v.x * 0.16 - v.y * v.y * 0.2; });
+      const ec = maille(bord, s.ecran, -0.0795, 0.252, 0.219, tv); ec.castShadow = false;
+      met('radio', 1.3, 0.85, -1.9, -0.12); met('thermos', 0.78, 0.86, -1.72, 1.1); met('outils', -1.72, 0.85, -1.95, 0.5);
+      const ta = maille(new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.046, 0.1], [0.041, 0.1], [0.038, 0.012], [0, 0.012]].map((p) => new THREE.Vector2(p[0], p[1])), 28), T('porcelaine', 1, 1), 0.66, 0.86, -1.52, g); ta.castShadow = true;
+      s.tabouret = met('tabouret', 0.95, 0, -0.75, 0.6);
+
+      // --- au fond : bureau, cloche et ordinateur du signal
+      met('bureau', 0.56, 0, 3.16, PI).scale.setScalar(1.2);
+      const pc = met('ordinateur', 0.98, 0.735, 3.16, PI);
+      s.ecranPC = Tex.dessin(512, 424, () => {}, { emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.2 }); s.ecranPC.emissiveMap = s.ecranPC.map;
+      maille(new THREE.PlaneGeometry(0.262, 0.215), s.ecranPC, -0.023, 0.379, 0.127, pc).castShadow = false;
+      s.cloche = met('cloche', -0.08, 0.735, 3.2, PI + 0.25);
+      met('casier', 2.12, 0, 3.27, PI, g, { color: 0x9fb4a8, roughness: 0.8 }).scale.setScalar(0.8); met('gilet', -0.78, 1.25, 3.55, PI); met('gilet', -1.28, 1.22, 3.55, PI + 0.06, g, { color: 0xd8c8b0 }); met('bottes', -0.98, 0, 3.36, PI + 0.1);
+      for (const x of [-0.78, -1.28]) cyl(0.012, 0.012, 0.12, laiton, x, 1.84, 3.55, g, 8).rotation.x = PI / 2;
+      // la pompe et son levier
+      s.pompe = met('pompe', -2.42, 0, 3.12, 0.02); tuyau(g, [[-2.85, 0.62, 3.3], [-3.2, 0.62, 3.35], [-3.2, 2.4, 3.35], [-3.2, 2.4, 2.2]], 0.07);
+      const lev = new THREE.Group(); lev.position.set(-1.72, 0, 2.86); g.add(lev); boite(0.14, 0.62, 0.14, T('ecaille', 0.3, 1), 0, 0.31, 0, lev); boite(0.2, 0.22, 0.2, fonte, 0, 0.7, 0, lev);
+      s.levier = new THREE.Group(); s.levier.position.y = 0.72; lev.add(s.levier); segment(V(0, 0, 0), V(0, 0.42, 0), 0.016, 0.013, laiton, s.levier, 10); maille(new THREE.SphereGeometry(0.04, 18, 12), new THREE.MeshStandardMaterial({ color: 0xb3261a, roughness: 0.35 }), 0, 0.44, 0, s.levier);
+      s.voyantPompe = lueur(0x58ff9a, 0.1); maille(new THREE.SphereGeometry(0.02, 12, 8), s.voyantPompe, 0.05, 0.75, -0.105, lev).castShadow = false;
+      // la vanne de vapeur, son manomètre et la conduite jusqu'à la grille
+      const VX = 3.02; met('vanne', VX, 1.22, 3.4, 0.0, g, { color: 0xffe2d0 }).scale.setScalar(1.15); s.volantVapeur = met('roue', VX, 1.54, 3.4); s.volantVapeur.scale.setScalar(0.72);
+      tuyau(g, [[VX, 0, 3.4], [VX, 1.06, 3.4]], 0.045, T('cuivre', 1, 2, { metalness: 0.7 })); tuyau(g, [[VX + 0.16, 1.38, 3.42], [VX + 0.22, 2.5, 3.42], [VX + 0.1, 2.52, 1.2], [1.3, 2.54, -0.9], [0.95, 2.6, -1.15]], 0.04, T('cuivre', 1, 6, { metalness: 0.7 }));
+      s.cadrans.pression = (() => { const q = new THREE.Group(), avant = g.children.length, f = cadran('VAPEUR', VX - 0.34, 1.62, 3.52, 0.1, '#c2452c'), o = g.children[avant]; o.rotation.set(0, PI, 0); g.add(q); return f; })();
+      // tableau électrique : la lampe
+      met('tableau', 2.3, 1.5, -1.97, 0.0); s.manette = new THREE.Group(); s.manette.position.set(2.57, 1.42, -1.9); g.add(s.manette); boite(0.07, 0.24, 0.07, fonte, 0, 0, 0, s.manette); const mn = new THREE.Group(); mn.position.z = 0.04; s.manette.add(mn); s.manette.bras = mn; segment(V(0, 0, 0), V(0, 0.15, 0.02), 0.013, 0.012, laiton, mn, 8); maille(new THREE.SphereGeometry(0.026, 14, 10), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.4 }), 0, 0.16, 0.02, mn);
+      // projecteurs de coursive
+      s.projos = {}; for (const c of [-1, 1]) { const q = met('projecteur', c * (L - 0.24), 1.62, -1.6, c * 1.95, g, { color: 0xcfd6c0 }); q.scale.setScalar(1.15); q.rotation.z = 0; segment(V(c * L, 1.45, -1.6), V(c * (L - 0.24), 1.47, -1.6), 0.025, 0.02, fonte, g, 8); s.projos[c < 0 ? 'g' : 'd'] = q; }
+      // conduites et rivets
+      tuyau(g, [[-L + 0.15, 0, -2.05], [-L + 0.15, 2.48, -2.05], [L - 0.15, 2.48, -2.05], [L - 0.15, 0, -2.05]], 0.06);
+      tuyau(g, [[-2.9, 0, -2.1], [-2.9, 2.28, -2.1], [-1.5, 2.28, -2.1], [-1.5, h, -2.1]], 0.035, T('cuivre', 1, 4, { metalness: 0.7 }));
+      tuyau(g, [[-L + 0.12, 2.42, 3.4], [-L + 0.12, 2.42, -2.0]], 0.07); tuyau(g, [[L - 0.12, 2.3, 3.4], [L - 0.12, 2.3, -2.0]], 0.05, T('cuivre', 1, 4, { metalness: 0.7 }));
+      const riv = new THREE.InstancedMesh(new THREE.SphereGeometry(0.018, 8, 6), fonte, 120), M = new THREE.Matrix4();
+      for (let i = 0; i < 120; i++) { const c = i % 4, k = (i / 4) | 0; M.makeTranslation(c < 2 ? -3.3 + k * 0.228 : c === 2 ? -L + 0.005 : L - 0.005, c === 0 ? 0.12 : c === 1 ? 2.58 : 2.2, c < 2 ? ZA + 0.005 : -2 + k * 0.19); riv.setMatrixAt(i, M); }
       g.add(riv);
 
       // grille du conduit au plafond, d'où sort Coquette
@@ -486,30 +521,33 @@
       s.jet = plancton(150, 0.8, 1.2, 0.6, g, 130, 0xb8ccc4); s.jet.position.set(0.95, 2.1, -1.15); s.jet.visible = false;
 
       // lampe oscillante
-      const la = new THREE.Group(); la.position.set(0.1, h, -0.2); g.add(la);
-      segment(V(0, 0, 0), V(0, -0.24, 0), 0.007, 0.007, noir, la, 6);
-      const ab = maille(new THREE.ConeGeometry(0.2, 0.13, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0x24524a, side: THREE.DoubleSide, metalness: 0.3, roughness: 0.4 }), 0, -0.26, 0, la); ab.castShadow = false;
-      s.ampoule = lueur(0xffc88a, 6); maille(new THREE.SphereGeometry(0.04, 14, 10), s.ampoule, 0, -0.3, 0, la).castShadow = false;
-      s.balancier = la;
+      const la = new THREE.Group(); la.position.set(0.1, h, 0.5); g.add(la); s.balancier = la;
+      met('lampe', 0, -0.42, 0, 0, la).traverse((o) => { o.castShadow = false; });
+      s.ampoule = lueur(0xffc88a, 6); maille(new THREE.SphereGeometry(0.05, 14, 10), s.ampoule, 0, -0.38, 0, la).castShadow = false;
 
       // écoutille bâbord : un disque d'acier qui roule devant l'ouverture
       const cadre = (x) => { const c = maille(new THREE.TorusGeometry(1.0, 0.075, 14, 56), fonte, x, 1.12, ZP, g); c.rotation.y = PI / 2; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.2832, b = cyl(0.026, 0.026, 0.1, laiton, x - Math.sign(x) * 0.03, 1.12 + Math.sin(a) * 1.0, ZP + Math.cos(a) * 1.0, g, 6); b.rotation.z = PI / 2; } };
       cadre(-L); cadre(L);
       const po = new THREE.Group(); g.add(po); s.porte = po;
-      const dq = maille(new THREE.CylinderGeometry(1.02, 1.02, 0.11, 56), T('tole', 1.4, 1.4), 0, 0, 0, po); dq.rotation.z = PI / 2;
+      const dq = maille(new THREE.CylinderGeometry(1.02, 1.02, 0.11, 56), T('ecaille', 1.1, 1.1), 0, 0, 0, po); dq.rotation.z = PI / 2;
       maille(new THREE.TorusGeometry(0.93, 0.035, 10, 56), fonte, 0.06, 0, 0, po).rotation.y = PI / 2;
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.2832; const b = boite(0.05, 0.09, 0.84, fonte, 0.065, Math.sin(a) * 0.46, Math.cos(a) * 0.46, po); b.rotation.x = -a; }
-      const vo = maille(new THREE.TorusGeometry(0.22, 0.026, 12, 36), T('rouille', 3, 1, { metalness: 0.4 }), 0.15, 0, 0, po); vo.rotation.y = PI / 2; for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.28; segment(V(0.13, 0, 0), V(0.15, Math.cos(a) * 0.22, Math.sin(a) * 0.22), 0.014, 0.014, laiton, po, 6); }
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.2832; const b = boite(0.05, 0.09, 0.84, T('rouille', 0.2, 1), 0.065, Math.sin(a) * 0.46, Math.cos(a) * 0.46, po); b.rotation.x = -a; }
+      const vo = met('roue', 0.17, 0, 0, 0, po); vo.rotation.z = -PI / 2; vo.scale.setScalar(1.15);
       const pz = maille(new THREE.CircleGeometry(0.1, 24), lueur(0x0d3a36, 0.6), 0.062, 0.55, 0, po); pz.rotation.y = PI / 2; pz.castShadow = false;
-      boite(0.1, 0.07, 4, fonte, -L + 0.12, 0.06, -0.15, g);
+      boite(0.1, 0.07, 4.4, fonte, -L + 0.12, 0.06, 0.55, g);
       s.rouler = (k) => { po.position.set(-L + 0.14, 1.12, ZP + (1 - k) * 2.12); po.rotation.x = -(1 - k) * 2.08; };
       s.rouler(0);
+      // le volant qui la commande, sur sa colonne
+      met('colonne', -2.62, 0, 0.92); s.volant = met('roue', -2.62, 0.96, 0.92); s.volant.scale.setScalar(1.12);
       // écoutille tribord : tordue, coincée ouverte
       const cass = new THREE.Group(); cass.position.set(L - 0.16, 1.0, ZP + 2.12); cass.rotation.set(0.5, 0, 0.09); g.add(cass);
       maille(new THREE.CylinderGeometry(0.98, 0.98, 0.1, 48), T('rouille', 1.4, 1.4, { metalness: 0.4 }), 0, 0, 0, cass).rotation.z = PI / 2;
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.2832; const b = boite(0.05, 0.09, 0.8, fonte, -0.065, Math.sin(a) * 0.44, Math.cos(a) * 0.44, cass); b.rotation.x = -a; }
-      const pr = plan(0.72, 0.24, plaque('H.S.', 'ne ferme plus', 0.72, 0.24), L - 0.01, 2.32, ZP, 0, -PI / 2, g); pr.castShadow = false;
-      const pb = plan(0.72, 0.24, plaque('Bâbord', '', 0.72, 0.24), -L + 0.01, 2.32, ZP, 0, PI / 2, g); pb.castShadow = false;
+      const pr = plan(0.72, 0.24, plaque('H.S.', 'ne ferme plus', 0.72, 0.24), L - 0.01, 2.36, ZP, 0, -PI / 2, g); pr.castShadow = false;
+      const pb = plan(0.72, 0.24, plaque('Bâbord', '', 0.72, 0.24), -L + 0.01, 2.36, ZP, 0, PI / 2, g); pb.castShadow = false;
+      const notice = (t, u, x, y, z, ry) => { const q = plan(0.46, 0.17, plaque(t, u, 0.46, 0.17), x, y, z, 0, ry, g); q.castShadow = false; };
+      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Signal caméras', 'touche R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
+      affiches.slice(0, 2).forEach((m, i) => { const a = plan(0.52, 0.74, m, L - 0.015, 1.5, 2.95 - i * 0, 0, -PI / 2, g); a.visible = i === 0; });
 
       // bouts de coursive visibles derrière les écoutilles
       for (const c of [-1, 1]) {
@@ -519,16 +557,33 @@
         plan(2.4, 2.5, T('beton', 1, 1), x0 + c * lon, 1.25, ZP, 0, -c * PI / 2, g);
         for (let i = 0; i < 3; i++) { const x = x0 + c * (1 + i * 1.6); for (const z of [-1.16, 1.16]) boite(0.13, 2.5, 0.1, fonte, x, 1.25, ZP + z, g); boite(0.13, 0.12, 2.4, fonte, x, 2.44, ZP, g); }
         tuyau(g, [[x0 + c * 0.1, 2.2, ZP - 1.05], [x0 + c * 4.9, 2.2, ZP - 1.05]], 0.07);
+        if (c < 0) met('bidon', x0 - 3.9, 0, ZP - 0.75, 0.4);
         const el = eau(lon, 2.4, 0.09, 0.5, g, 0, 0.022, 0.8); el.position.set(xm, 0.09, ZP);
       }
-      s.placeA = V(-L - 0.95, 0, ZP + 0.06); s.placeL = V(L + 1.15, 0, ZP + 0.02);
 
       // l'eau qui monte, et le bateau en papier du gardien précédent
-      s.niveau = eau(4.6, 4.1, 0.02, 0.6, g, 0x0c3a34, 0.01, 0.75); s.niveau.position.z = -0.15;
+      s.niveau = eau(2 * L, PZ, 0.02, 0.6, g, 0x0c3a34, 0.01, 0.75); s.niveau.position.z = ZM;
       const bp = new THREE.Group(), pap = Tex.dessin(128, 128, (c) => { c.fillStyle = '#d9d2b4'; c.fillRect(0, 0, 128, 128); c.fillStyle = 'rgba(30,60,70,.55)'; for (let i = 0; i < 9; i++) c.fillRect(8, 12 + i * 13, 70 + ((i * 37) % 40), 2.5); }, { side: THREE.DoubleSide });
       const tri = (pts) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(pts.map((p) => [p[0] * 3 + 0.5, p[1] * 4 + p[2]]).flat(), 2)); q.computeVertexNormals(); maille(q, pap, 0, 0, 0, bp); };
       for (const c of [-1, 1]) { tri([[-0.17, 0.09, 0], [0.17, 0.09, 0], [0.07, 0, c * 0.05]]); tri([[-0.17, 0.09, 0], [0.07, 0, c * 0.05], [-0.07, 0, c * 0.05]]); tri([[-0.06, 0.03, c * 0.02], [0.06, 0.03, c * 0.02], [0, 0.17, 0]]); }
       g.add(bp); s.bateau = bp;
+
+      // Ce qu'on peut toucher. Une pastille phosphorescente aide à trouver dans le noir.
+      s.phos = new THREE.MeshBasicMaterial({ color: 0x3fd89a, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+      s.objets = [];
+      const objet = (id, p, cote, o) => { const m = new THREE.Mesh(new THREE.TorusGeometry(cote || 0.1, 0.007, 8, 28), s.phos); m.position.set(...(o.anneau || p)); if (o.tourne) m.rotation.set(...o.tourne); if (cote !== 0) g.add(m); s.objets.push(Object.assign({ id, p: V(...p), portee: 1.75, large: 0.3 }, o)); };
+      objet('ecoutille', [-2.62, 1.0, 0.92], 0.13, { tourne: [PI / 2, 0, 0], anneau: [-2.62, 1.04, 0.92], large: 0.42 });
+      objet('ecoutille', [-L + 0.14, 1.12, ZP], 0, { porte: true, large: 0.85, portee: 1.7 });
+      objet('projG', [-L + 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [-L + 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
+      objet('projD', [L - 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [L - 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
+      objet('lampe', [2.5, 1.48, -1.92], 0.09, { anneau: [2.57, 1.48, -1.8], large: 0.36 });
+      objet('moniteur', [0.12, 1.12, -1.66], 0, { large: 0.42, portee: 1.6 });
+      objet('signal', [0.98, 1.02, 3.0], 0, { large: 0.4 });
+      objet('cloche', [-0.16, 1.05, 3.16], 0, { large: 0.3 });
+      objet('pompe', [-1.72, 0.95, 2.86], 0.07, { anneau: [-1.72, 1.16, 2.8], large: 0.36 });
+      objet('vapeur', [VX, 1.45, 3.36], 0.12, { tourne: [PI / 2, 0, 0], anneau: [VX, 1.6, 3.4], tenir: true, large: 0.36 });
+      // Où l'on ne marche pas : rectangles [x0, z0, x1, z1] et ronds [x, z, rayon].
+      s.murs = [[-1.9, -2.2, 1.9, -1.4], [-3.05, 2.75, -1.6, 3.6], [-0.4, 2.8, 1.5, 3.6], [1.5, 2.9, 2.72, 3.6], [2.8, 3.2, 3.4, 3.6]]; s.plots = [[-2.62, 0.92, 0.17], [0.95, -0.75, 0.2]];
       s.maj = (t) => { k1(t); k2(t); pf(t); };
       return s;
     }

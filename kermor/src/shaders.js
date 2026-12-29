@@ -42,7 +42,7 @@
           normal = normalize(normal + (viewMatrix * vec4(-rd.x, 0., -rd.y, 0.)).xyz);`)
         .replace('#include <opaque_fragment>', `
           float fr = pow(1. - abs(dot(normal, normalize(vViewPosition))), 4.);
-          float ec = smoothstep(1.15, 1.9, vCrete) * .35 + exp(-rp * 3.2) * uPas.z * .22;
+          float ec = smoothstep(1.15, 1.9, vCrete) * .35 * smoothstep(.012, .03, uAmp) + exp(-rp * 3.2) * uPas.z * .22;
           outgoingLight += ec * (reflectedLight.directDiffuse * 5. + vec3(.02, .035, .032));
           diffuseColor.a = clamp(mix(diffuseColor.a, .96, fr) + ec, 0., 1.);
           #include <opaque_fragment>`);

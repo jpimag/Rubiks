@@ -95,7 +95,7 @@
   const metal = (f, dur, v, o) => [1, 1.483, 2.117, 2.89, 3.77, 5.13].forEach((k, i) => note('sine', f * k, f * k * 0.996, dur / (1 + i * 0.35), v / (1 + i * 0.7), o));
 
   // Boucles continues dont on règle le niveau en jeu.
-  function boucle(nom, faire) { if (!ctx) return null; if (!boucles[nom]) { const g = ctx.createGain(); g.gain.value = 0; g.connect(sec); faire(g); boucles[nom] = g; } return boucles[nom]; }
+  function boucle(nom, faire) { if (!ctx) return null; if (!boucles[nom]) { const g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; g.gain.value = 0; if (p) { g.connect(p); p.connect(sec); g.pan = p.pan; } else g.connect(sec); faire(g); boucles[nom] = g; } return boucles[nom]; }
   const osc = (type, f, v, vers) => { const s = ctx.createOscillator(), g = ctx.createGain(); s.type = type; s.frequency.value = f; g.gain.value = v; s.connect(g); g.connect(vers); s.start(); return s; };
   const lit = (b, type, f, q, v, vers) => { const s = ctx.createBufferSource(), k = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; k.type = type; k.frequency.value = f; k.Q.value = q; g.gain.value = v; s.connect(k); k.connect(g); g.connect(vers); s.start(); return k; };
   const lfo = (f, v, cible) => { const s = ctx.createOscillator(), g = ctx.createGain(); s.frequency.value = f; g.gain.value = v; s.connect(g); g.connect(cible); s.start(); };
@@ -127,7 +127,7 @@
       const s = osc('sine', 587, 0, f), q = [587.3, 523.3, 440, 466.2, 0, 440, 349.2, 392, 0, 0]; const h = ctx.createGain(); h.gain.value = 0; s.disconnect(); s.connect(h); h.connect(g); h.connect(reverb);
       for (let i = 0; i < 620; i++) { const n = q[(i * 3 + (i >> 2)) % 10]; if (!n) continue; s.frequency.setValueAtTime(n, t + i * 1.625); h.gain.setValueAtTime(0.0001, t + i * 1.625); h.gain.linearRampToValueAtTime(0.05, t + i * 1.625 + 0.02); h.gain.exponentialRampToValueAtTime(0.0002, t + i * 1.625 + 1.5); } },
   };
-  function niveau(nom, v, vite) { const g = boucle(nom, usines[nom]); if (g) g.gain.setTargetAtTime(v, ctx.currentTime, vite || 0.15); }
+  function niveau(nom, v, vite, pan) { const g = boucle(nom, usines[nom]); if (g) { g.gain.setTargetAtTime(v, ctx.currentTime, vite || 0.15); if (g.pan && pan !== undefined) g.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), ctx.currentTime, 0.08); } }
 
   const sons = {
     clic: () => { note('square', 1500, 500, 0.03, 0.05); souffle('highpass', 3000, 2000, 1, 0.03, 0.08); },
@@ -135,17 +135,17 @@
     ecran: () => { note('sawtooth', 90, 2400, 0.09, 0.04); souffle('highpass', 1600, 3000, 0.6, 0.16, 0.16); },
     canal: () => { souffle('bandpass', 2600, 1300, 0.8, 0.11, 0.2); note('square', 700, 660, 0.03, 0.03); },
     refus: () => { note('square', 150, 130, 0.16, 0.08, { filtre: 700 }); },
-    porte: () => { souffle('lowpass', 420, 160, 1, 0.55, 0.9, { pan: -0.7, echo: 0.5 }); metal(96, 1.7, 0.3, { pan: -0.7, echo: 0.6, dans: 0.42 }); note('sine', 60, 34, 0.35, 0.7, { pan: -0.6, dans: 0.42 }); },
+    porte: (k, pan) => { k = k || 1; souffle('lowpass', 420, 160, 1, 0.55, 0.9 * k, { pan, echo: 0.5 }); metal(96, 1.7, 0.3 * k, { pan, echo: 0.6, dans: 0.42 }); note('sine', 60, 34, 0.35, 0.7 * k, { pan, dans: 0.42 }); },
     pas: (k, pan) => { note('sine', 72, 32, 0.24, 0.75 * k, { pan, echo: 0.7 }); souffle('lowpass', 700, 180, 1, 0.16, 0.5 * k, { pan, echo: 0.7 }); metal(310, 0.35, 0.05 * k, { pan, echo: 0.8, dans: 0.04 }); },
     marche: (k, pan) => { for (let i = 0; i < 3; i++) setTimeout(() => ctx && sons.pas(k * (0.75 + i * 0.12), pan), i * 780); },
     // souffle rauque dans un casque : inspirer, expirer, bulles
     haleine: (k, pan) => { const o = { pan, echo: 0.5 }; souffle('bandpass', 520, 1150, 2.2, 0.75, 0.55 * k, Object.assign({ att: 0.28 }, o)); souffle('bandpass', 760, 260, 1.6, 1.0, 0.7 * k, Object.assign({ att: 0.12, dans: 1.0 }, o)); note('sine', 92, 58, 0.9, 0.16 * k, Object.assign({ dans: 1.0, att: 0.2 }, o)); for (let i = 0; i < 6; i++) { const f = 240 + Math.random() * 420; note('sine', f, f * 1.6, 0.06, 0.06 * k, Object.assign({ dans: 1.1 + Math.random() * 0.8 }, o)); } },
     // quelqu'un descend de son socle : verre, chaîne, semelle
     reveil: (k) => { const o = { pan: -0.5, echo: 1.5 }; for (let i = 0; i < 5; i++) metal(1300 + Math.random() * 900, 0.3, 0.03 * k, Object.assign({ dans: i * 0.09 }, o)); note('sine', 64, 30, 0.4, 0.3 * k, Object.assign({ dans: 0.7 }, o)); metal(240, 0.8, 0.05 * k, Object.assign({ dans: 0.7 }, o)); },
-    coup: (k) => { const o = { pan: -0.7, echo: 0.6 }; metal(112 + Math.random() * 12, 1.2, 0.36 * (k || 1), o); note('sine', 82, 36, 0.24, 0.8 * (k || 1), o); souffle('lowpass', 900, 200, 1, 0.12, 0.4, o); },
+    coup: (k, pan) => { const o = { pan, echo: 0.6 }; metal(112 + Math.random() * 12, 1.2, 0.36 * (k || 1), o); note('sine', 82, 36, 0.24, 0.8 * (k || 1), o); souffle('lowpass', 900, 200, 1, 0.12, 0.4, o); },
     cliquetis: (pan) => { for (let i = 0; i < 9; i++) souffle('bandpass', 2800 + Math.random() * 1500, 1800, 9, 0.03, 0.5, { pan, echo: 0.5, dans: i * 0.07 + Math.random() * 0.03 }); },
-    vapeur: () => { souffle('highpass', 1200, 3400, 0.5, 0.35, 0.5, { pan: 0.25, echo: 0.3 }); metal(420, 0.4, 0.05, { pan: 0.25 }); },
-    crabe: () => { for (let i = 0; i < 5; i++) note('sawtooth', 1500 - i * 130, 700, 0.11, 0.07, { pan: 0.25, echo: 0.6, dans: 0.3 + i * 0.1 }); sons.cliquetis(0.3); },
+    vapeur: (k, pan) => { souffle('highpass', 1200, 3400, 0.5, 0.35, 0.5, { pan, echo: 0.3 }); metal(420, 0.4, 0.05, { pan }); },
+    crabe: (k, pan) => { for (let i = 0; i < 5; i++) note('sawtooth', 1500 - i * 130, 700, 0.11, 0.07, { pan, echo: 0.6, dans: 0.3 + i * 0.1 }); sons.cliquetis(pan); },
     goutte: () => { const f = 700 + Math.random() * 900; note('sine', f, f * 1.8, 0.07, 0.09, { pan: Math.random() * 2 - 1, echo: 1.4 }); },
     // semelle de plomb dans l'eau
     plouf: (k, pan) => { souffle('bandpass', 1500, 420, 0.8, 0.2, 0.3 * k, { pan, echo: 0.4 }); for (let i = 0; i < 4; i++) { const f = 320 + Math.random() * 700; note('sine', f, f * 1.7, 0.06, 0.07 * k, { pan, echo: 0.5, dans: 0.05 + Math.random() * 0.22 }); } },
@@ -171,8 +171,29 @@
     mouettes: () => { for (let i = 0; i < 7; i++) note('sawtooth', 1250 + Math.random() * 300, 750, 0.3, 0.03, { pan: Math.random() * 1.6 - 0.8, echo: 1, dans: 1 + i * 0.7 + Math.random() * 0.3, att: 0.06 }); },
     radio: (n) => { // voix brouillée du talkie
       const t = Math.min(26, n); for (let i = 0; i < t; i++) { const f = 165 + Math.random() * 85; note('sawtooth', f, f * (0.85 + Math.random() * 0.3), 0.075 + Math.random() * 0.06, 0.05, { filtre: 700 + Math.random() * 1700, pan: 0.35, dans: i * 0.115 + (i % 6 === 5 ? 0.05 : 0) }); } souffle('bandpass', 1900, 1900, 1.2, 0.09, 0.2, { pan: 0.35 }); souffle('bandpass', 1900, 1500, 1.2, 0.12, 0.25, { pan: 0.35, dans: t * 0.115 + 0.1 }); },
+    // --- La Vive ---
+    // l'eau de son tube descend d'un cran : gargouillis de siphon et cliquet
+    siphon: (k, pan) => { for (let i = 0; i < 9; i++) { const f = 190 + Math.random() * 260; note('sine', f, f * 0.55, 0.16, 0.2 * k, { pan, echo: 1.3, dans: i * 0.12 + Math.random() * 0.05 }); } metal(520, 0.4, 0.05 * k, { pan, echo: 1.4, dans: 1.2 }); },
+    // le tube s'ouvre et se vide d'un coup, puis son cri
+    ouverture: (k, pan) => { metal(150, 1.6, 0.34 * k, { pan, echo: 1.5 }); souffle('lowpass', 1800, 300, 0.7, 1.5, 0.75 * k, { pan, echo: 1, att: 0.05 }); note('sine', 80, 30, 0.6, 0.6 * k, { pan }); sons.cri(k, pan, 0.75); },
+    // un cri de deux voix qui frottent, l'une monte, l'autre casse
+    cri: (k, pan, dans) => { const d = dans || 0, o = { pan, echo: 1.4, dans: d, att: 0.05 }; for (const [a, b, v] of [[610, 1480, 0.12], [655, 1390, 0.1], [1240, 2100, 0.05]]) note('sawtooth', a, b, 0.75, v * k, Object.assign({ filtre: 3600 }, o)); note('sawtooth', 1500, 420, 0.6, 0.1 * k, { pan, echo: 1.4, dans: d + 0.62, filtre: 2600 }); souffle('bandpass', 1900, 3300, 2.5, 1.1, 0.4 * k, o); },
+    // pieds nus et mouillés qui courent sur la tôle
+    course: (k, pan) => { souffle('bandpass', 1900 + Math.random() * 500, 600, 1.1, 0.09, 0.75 * k, { pan, echo: 0.6 }); note('sine', 118, 46, 0.11, 0.7 * k, { pan, echo: 0.5 }); metal(205 + Math.random() * 30, 0.2, 0.06 * k, { pan, echo: 0.8 }); },
+    // elle s'écrase contre l'écoutille
+    choc: (k, pan) => { metal(74, 2.6, 0.5 * k, { pan, echo: 1 }); metal(131, 1.8, 0.3 * k, { pan, echo: 0.9 }); note('sine', 66, 22, 0.7, 1 * k, { pan }); souffle('highpass', 1400, 2600, 0.6, 1.3, 0.35 * k, { pan, dans: 0.12 }); sons.cri(0.55 * k, pan, 0.25); },
+    // --- cabine ---
+    volant: (k, pan) => grince({ d: 0.55, v0: 70, v1: 130, gl: 1.15, vol: 0.4 * k, pan, echo: 0.5, res: [[720, 14, 0.5], [1500, 18, 0.4], [2400, 16, 0.2]] }),
+    bip: (n, pan) => { for (let i = 0; i < (n || 2); i++) note('square', 1180, 1170, 0.09, 0.05, { pan, echo: 0.3, dans: i * 0.16, filtre: 3200 }); },
+    touche: (k, pan) => { souffle('highpass', 2600, 1800, 1, 0.025, 0.35, { pan }); note('square', 380, 210, 0.03, 0.06, { pan }); },
+    retabli: (k, pan) => { [660, 880, 1320].forEach((f, i) => note('square', f, f, 0.08, 0.045, { pan, dans: 0.08 + i * 0.09, filtre: 3400 })); },
+    cloche1: (k, pan) => { metal(523, 3.4, 0.26, { pan, echo: 0.8 }); metal(526, 3.4, 0.16, { pan, echo: 0.8, dans: 0.34 }); note('sine', 262, 261, 2.6, 0.1, { pan, echo: 0.8 }); },
+    soi: (k) => { note('sine', 86, 48, 0.13, 0.2 * k, {}); souffle('lowpass', 620, 200, 1, 0.09, 0.22 * k, {}); }, // ses propres pas
+    chute: (k, pan) => { note('sine', 90, 34, 0.35, 0.6 * k, { pan, echo: 0.4 }); souffle('lowpass', 900, 200, 1, 0.4, 0.4 * k, { pan, echo: 0.4 }); },
+    releve: (k, pan) => { [220, 277, 330].forEach((f, i) => note('triangle', f, f, 0.5, 0.09, { pan, echo: 0.6, dans: i * 0.1, att: 0.03 })); },
+
     attaque: (qui) => {
-      const v = doux ? 0.26 : 0.85, b = { anselme: 130, odile: 165, firmin: 145, barnabe: 98, lison: 260, coquette: 420, gelee: 330, mer: 70 }[qui] || 200;
+      const v = doux ? 0.26 : 0.85, b = { anselme: 130, odile: 165, firmin: 145, vive: 390, lison: 260, coquette: 420, gelee: 330, mer: 70 }[qui] || 200;
       for (let i = 0; i < 6; i++) { const f = b * (1 + i * 0.52 + Math.random() * 0.12), s = note('sawtooth', f * 2.4, f * (0.55 + Math.random() * 0.4), 1.25, v * 0.17, { echo: 0.25, att: 0.008 }); if (s && ctx) { const l = ctx.createOscillator(), g = ctx.createGain(); l.frequency.value = 27 + i * 9; g.gain.value = f * 0.38; l.connect(g); g.connect(s.frequency); l.start(); l.stop(ctx.currentTime + 1.6); } }
       souffle(qui === 'mer' ? 'lowpass' : 'bandpass', qui === 'mer' ? 900 : 2400, qui === 'mer' ? 200 : 600, 0.8, qui === 'mer' ? 2.8 : 1.2, v); note('sine', 95, 28, 0.9, v);
     },
@@ -183,6 +204,7 @@
 
   window.Son = {
     demarrer, jouer, niveau, silence,
+    existe: (n) => !!sons[n],
     volume(v) { volume = v; if (sortie) sortie.gain.setTargetAtTime(v, ctx.currentTime, 0.05); },
     doux(v) { doux = v; },
     pause(p) { if (ctx) p ? ctx.suspend() : ctx.resume(); },

@@ -1,44 +1,86 @@
 # Minuit à Kermor
 
-Jeu d'horreur original en 3D : une veille de nuit dans un océanarium breton que la mer inonde à chaque grande marée. Tout tient dans **un seul fichier HTML**, jouable hors ligne : `dist/minuit-a-kermor.html` (l'ouvrir dans Firefox, ou un autre navigateur récent).
+Jeu d'horreur original en 3D : une veille de nuit dans un océanarium breton que la mer inonde à chaque grande marée. Seul, ou jusqu'à quatre joueurs reliés. Tout tient dans **un seul fichier HTML**, jouable hors ligne : `dist/minuit-a-kermor.html` (l'ouvrir dans Firefox, ou un autre navigateur récent).
 
-Personnages, décors, textes, musique et sons sont propres à ce jeu. Les modèles 3D, les textures et le son sont calculés par le code : aucune image, aucun fichier audio.
+Personnages, histoire, textes, musique et sons sont propres à ce jeu. Le son est calculé par le code. Les modèles 3D viennent d'auteurs cités plus bas, puis ont été modifiés.
 
 ## But
 
-Tenir de la pleine mer à la basse mer (4 minutes). Les six marées et la marée libre sont ouvertes dès le début, dans l'ordre qu'on veut.
+Tenir de la pleine mer à la basse mer (4 minutes). On visite d'abord la cabine tranquillement ; la veille commence quand on **sonne la cloche**. Les six marées et la marée libre sont ouvertes dès le début.
 
 | Pensionnaire | Arrive par | Parade |
 | --- | --- | --- |
-| Anselme, Odile, Firmin et Barnabé, les scaphandriers | l'écoutille bâbord (gauche) | garder l'écoutille fermée jusqu'à ce que tous les pas s'éloignent |
-| Lison, la baudroie | tribord (droite) | lampe éteinte et moniteur baissé, longtemps ; la moindre lueur remet sa patience à zéro |
-| Coquette, le crabe | le conduit du plafond | maintenir la vapeur jusqu'à ce qu'elle lâche (réserve limitée) |
-| Dame Gelée, la méduse | le hublot | ne pas la regarder ; chaque regard la retient |
+| Anselme, Odile et Firmin, les scaphandriers | l'écoutille bâbord | garder l'écoutille fermée jusqu'à ce que tous les pas s'éloignent |
+| La Vive, dans le tube à l'écart de la galerie | l'écoutille bâbord, en courant | surveiller l'eau de son tube ; au cri, fermer sans attendre |
+| Lison, la baudroie | tribord, porte cassée | lampe coupée et personne au moniteur, longtemps |
+| Coquette, le crabe | le conduit du plafond | tenir la vanne de vapeur jusqu'à ce qu'elle lâche |
+| Dame Gelée, la méduse | le hublot | ne pas la regarder |
 | La mer | partout | pomper, garder de la batterie |
+
+De temps en temps, l'image des caméras noircit : il faut aller appuyer sur la touche **R** de l'ordinateur, au fond de la cabine.
+
+## Commandes
+
+Tout se fait sur les objets : volant de l'écoutille, tableau de la lampe, levier de la pompe, vanne de vapeur, projecteurs, moniteur, ordinateur, cloche.
+
+ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet.
+
+## À plusieurs
+
+« Jouer à plusieurs » relie de deux à quatre navigateurs directement entre eux (WebRTC). La partie tourne chez l'hôte ; les invités lui envoient leurs gestes. On peut entrer en cours de veille. Un gardien pris reste à terre jusqu'à ce qu'un autre reste près de lui ; la veille est perdue quand plus personne n'est debout.
+
+- **Code court** : cinq lettres, transmises par le [service public PeerJS](https://peerjs.com), qui sert seulement à se trouver.
+- **Codes à copier** : deux longs codes échangés par message, sans ce service.
+
+Des serveurs STUN (Google, Cloudflare) indiquent à chaque navigateur son adresse. Rien n'est contacté tant que le joueur n'a pas ouvert ou rejoint une partie. Il n'y a pas de serveur relais : certains réseaux (entreprise, école, 4G) empêchent la liaison. Tous les joueurs doivent avoir la même version du fichier.
 
 ## Déplacements : des tics et un dé
 
 Chaque pensionnaire a son métronome (3,9 à 5,2 s). À chaque tic, il lance un dé à vingt faces : si le résultat ne dépasse pas son niveau, il passe dans une salle voisine tirée au sort, avec un « flair » qui le rapproche plus ou moins souvent de la cabine. Le plan, les niveaux et les durées sont en tête de `src/core.js`.
 
-Dans la galerie, un tic décide si quelqu'un descend de son socle : jamais le dernier sorti (même d'une partie à l'autre), et deux scaphandriers dehors au maximum. À l'écoutille ouverte, un scaphandrier attend sur le seuil, puis se penche dans la cabine : il reste alors 2,8 s pour fermer.
-
-## Commandes
-
-Souris ou flèches : regarder · Espace : moniteur · F : écoutille · D (maintenu) : projecteur · L : lampe · P : pompe · V (maintenu) : vapeur · Échap : pause. Sur téléphone : glisser et boutons.
+Dans la galerie, un tic décide si quelqu'un descend de son socle : jamais le dernier sorti, et deux scaphandriers dehors au maximum. Pour La Vive, un tic réussi fait baisser l'eau d'un cran ; au cinquième, elle court d'une traite (5 à 8 s selon le niveau). La filmer la fige presque, si le signal est bon. Chaque joueur en plus augmente d'un point le niveau de tout le monde.
 
 ## Développement
 
 ```
 node test/core.test.js           # règles du jeu
-node test/core.test.js --bilan   # équilibre des marées (joueurs simulés)
+node test/core.test.js --bilan   # équilibre des marées (joueurs simulés qui marchent)
 node build.js                    # génère dist/minuit-a-kermor.html
 ```
 
 - `src/core.js` : règles, sans affichage
-- `src/textures.js`, `src/creatures.js`, `src/rooms.js` : textures, créatures, décors
-- `src/shaders.js` : houle de Gerstner, océan, ciel à diffusion atmosphérique (Rayleigh et Mie), lumière volumétrique à travers les cartes d'ombre, brume au ras du sol, ombres de contact, murs ruisselants, gouttes sur l'objectif
-- `src/acteurs.js` : mise en scène des déplacements (portes, promenades, pas)
-- `src/audio.js` : synthèse sonore (ressac, clapotis, grincements, ambiance)
-- `src/textes.js` : scénario
-- `src/app.js`, `src/page.html`, `src/style.css` : rendu (dont la vision dans le noir), interface, déroulement
+- `src/reseau.js` : liaison entre joueurs ; `src/app.js` : déplacement, gestes, salon, rendu, déroulement
+- `src/modeles.js` : lecture des modèles et des matières rangés dans `assets/`
+- `src/creatures.js`, `src/gardiens.js`, `src/rooms.js`, `src/textures.js` : pensionnaires, joueurs, décors, matières
+- `src/shaders.js` : houle, océan, ciel, lumière volumétrique, brume, ombres de contact, murs ruisselants
+- `src/acteurs.js` : mise en scène des déplacements ; `src/audio.js` : synthèse sonore ; `src/textes.js` : scénario et crédits
+- `outils/` : préparation des modèles (`recuire.py` refait un scan avec moins de triangles et une texture recuite, `modeles.mjs` allège, articule et range selon `recettes.mjs`, `matieres.py` prépare les surfaces). Les fichiers d'origine ne sont pas dans le dépôt.
 - `vendor/` : three.js r160 (licence MIT) et polices Limelight, Barlow Semi Condensed, Kalam (licence SIL OFL)
+
+## Origine des modèles
+
+Tous ont été modifiés pour le jeu : allégés, retexturés, articulés, assemblés. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr) demande de citer l'auteur ; CC0 ne demande rien.
+
+| Dans le jeu | Modèle | Auteur | Licence |
+| --- | --- | --- | --- |
+| Anselme, Odile, La Vive (combinaison) | [Diving Helmet - Vintage Scaphander](https://sketchfab.com/3d-models/e3d96a9fbf93407abf5b7ff62f40cbf4) | ARTEL_3D_STUDIO | CC BY 4.0 |
+| Firmin | [Day 196: Early diving suit (1878) - 1scanaday](https://sketchfab.com/3d-models/f3e8c4153ef64788a5f13174495e0ac4) | Emm | CC BY 4.0 |
+| casque d’Odile, casque de l’atelier | [Helmet of Underwater Suit](https://sketchfab.com/3d-models/94108085857f45beb2be0773a03de43b) | TwilightFox | CC BY 4.0 |
+| tête de La Vive | [CC0 トカゲエソ 🐟 Slender Lizardfish, S. elongata](https://sketchfab.com/3d-models/5f7359bf7ba44d45b6d65d4c989d32e7) | ffish.asia / floraZia.com | CC0 |
+| Lison | [Anglerfish](https://sketchfab.com/3d-models/5e2f4b2d2e1a4613a008b6caaf40d50c) | Abby_Holzworth1 | CC BY 4.0 |
+| Coquette | [Crab mountain](https://sketchfab.com/3d-models/ac8fa79586f84c84a8a55dd86b7a2e2f) | pro100voron | CC BY 4.0 |
+| masques | [Porcelain Mask](https://sketchfab.com/3d-models/596d7fbddfdd4cbab5a81878e1bd7741) | sleepwalker77 | CC BY 4.0 |
+| Titouan | [Firefighter](https://sketchfab.com/3d-models/9f45580a3e3f4f10a9918fbb89307e84) | teacherap123 | CC BY 4.0 |
+| Gwenaël | ['The Old Fisherman of Greystone Cove'](https://sketchfab.com/3d-models/35d29e58d21b4380bac081949b898c81) | Simon | CC BY 4.0 |
+| Yann | [Worker talk animation](https://sketchfab.com/3d-models/620e27e5126f40d080c5d4bffab9eedb) | Bazsi1986 | CC BY 4.0 |
+| Soizic | [Hazmat suit with rig](https://sketchfab.com/3d-models/e8ebf955f90e450f8b1d03074ce6d671) | Evanbl | CC BY 4.0 |
+| ordinateur | [Retro CRT Computer (1990s Desktop PC)](https://sketchfab.com/3d-models/ea9faf1298d24497b916c27a4ea38636) | MadeByYeshe | CC BY 4.0 |
+| cloche | [Pirate Ship Bell - Free CC0 Game Asset](https://sketchfab.com/3d-models/b538491f112c457e96267cb234972cab) | Stuffin3D.com | CC0 |
+| volants et colonne | [Valve Wheel 3D scan](https://sketchfab.com/3d-models/0264beb63c214817be93b57b23b6e6b3) | grafi | CC BY 4.0 |
+| vanne | [Pipe Wheel 3D scan](https://sketchfab.com/3d-models/5b8d5bb5ecdd4d8a80f71eabd4d08249) | grafi | CC BY 4.0 |
+| pompe | [Pump skid - Free 3D Model](https://sketchfab.com/3d-models/2c0b9410d7fe45389c2f4cfbf7199f09) | Horrd | CC BY 4.0 |
+| casier | [Game Locker](https://sketchfab.com/3d-models/3c2bea736afa481aa2e74a568655b831) | amanpatel9725 | CC BY 4.0 |
+| radio | [National NC 109 Receiver](https://sketchfab.com/3d-models/c7efb3b9611747ddb4e15d164540d291) | José Baltazar | CC BY 4.0 |
+| tableau électrique | [Case Study2-Old Industrial Electric Box (no UV)](https://sketchfab.com/3d-models/9e3dc7d6f78c42d095e16d133d78c4cb) | Nikoleta.Zhecheva | CC BY 4.0 |
+
+[Poly Haven](https://polyhaven.com) (CC0) : Television_01, metal_stool_02, hanging_industrial_lamp, industrial_wall_lamp, portable_searchlight, rubber_boots, life_jacket, metal_toolbox, modified_thermos, metal_office_desk, barrel_03, wooden_crate_02, et les surfaces metal_plate_02, metal_plate, rust_coarse_01, rusty_metal_04, damaged_concrete_floor_02, square_tiles_03, floor_tiles_06, rock_wall_08, painted_concrete.

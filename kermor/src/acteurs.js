@@ -5,15 +5,15 @@
   const PI = Math.PI;
   // pts : lieux de promenade. sorties : [x, z] par destination. defaut : porte de secours.
   const LIEUX = {
-    galerie: { places: { anselme: [0.6, -2.2], odile: [-3.1, -2.2], firmin: [-1.25, -2.2], barnabe: [2.45, -2.2] }, pts: [[-1.5, 0.2], [0.9, 0.1], [-2.6, 1.3], [-0.2, 1.2], [-3.2, 0.2]], sorties: { hall: [-5.1, 2.8] } },
+    galerie: { places: { odile: [-3.35, -2.2], firmin: [-1.9, -2.2], anselme: [-0.45, -2.2] }, tube: [2.75, -1.35], pts: [[-1.5, 0.2], [0.7, 0.3], [-2.6, 1.3], [-0.2, 1.2], [-3.2, 0.2]], sorties: { hall: [-5.1, 2.8] } },
     hall: { pts: [[0.7, 0.6], [2.6, -1.0], [1.0, -1.9], [1.9, 2.0], [-1.2, 0.2]], sorties: { galerie: [1.3, -5.6], atelier: [6.1, -0.4], tunnel: [6.1, 2.7] }, defaut: 'atelier' },
     atelier: { pts: [[0.35, -0.7], [-1.4, 0.4], [1.3, -1.3], [-0.5, -1.4]], sorties: { hall: [-4.4, 2.5], babord: [4.4, -1.2], conduit: [-4.3, -1.75] }, defaut: 'babord' },
     babord: { pts: [[0.05, -1.5], [-0.25, 0.3], [0.25, -3.0]], sorties: { atelier: [0, -5.6], porte: [0.1, 5.2] } },
     tunnel: { pts: [[-0.1, -1.2], [0.4, -3.4], [-0.4, 0.8]], sorties: { grotte: [0, -8], hall: [-0.8, 7], tribord: [0.7, 7] }, defaut: 'tribord' },
     grotte: { place: [-0.5, -1.05], pts: [[1.2, 0.2], [-1.5, 0.7], [0.5, 1.0]], sorties: { tunnel: [3.7, -3.1] } },
     tribord: { pts: [[0, -1.3], [0.25, 0.5], [-0.25, -3.0]], sorties: { tunnel: [0, -5.6], seuil: [-0.1, 5.2] } },
-    porte: { place: [-3.36, -0.39], derriere: [-4.15, -1.38], sorties: { babord: [-7.6, -0.45] }, cap: PI / 2 + 0.1 },
-    seuil: { place: [3.42, -0.43], sorties: { tribord: [7.6, -0.45] }, cap: -PI / 2 + 0.3 },
+    porte: { place: [-4.46, -0.39], derriere: [-5.3, -0.95], sorties: { babord: [-8.3, -0.45] }, cap: PI / 2 + 0.1 },
+    seuil: { place: [4.52, -0.43], sorties: { tribord: [8.3, -0.45] }, cap: -PI / 2 + 0.3 },
   };
   const pas = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // Hauteur du sol : socle de la galerie, estrade du manège.
@@ -25,13 +25,36 @@
     anselme: { equipe: true, depart: 'galerie', flane: 0.7, presse: 1.65, vire: 2.6, cote: 0, pause: [1.4, 3.4] },
     odile: { equipe: true, depart: 'galerie', flane: 0.8, presse: 1.8, vire: 3, cote: 0, pause: [1, 2.6] },
     firmin: { equipe: true, depart: 'galerie', flane: 0.64, presse: 1.6, vire: 2.8, cote: 0, pause: [0.8, 2.4] },
-    barnabe: { equipe: true, depart: 'galerie', flane: 0.74, presse: 1.7, vire: 2.2, cote: 0, pause: [1.8, 4] },
     lison: { depart: 'grotte', flane: 0.82, presse: 1.9, vire: 3.2, cote: 0, pause: [1.5, 4.5] },
     coquette: { depart: 'atelier', flane: 0.95, presse: 2, vire: 4, cote: PI / 2, pause: [0.8, 2.6] },
   };
 
   // sur leur socle, ils sont tournés vers le visiteur
-  const CAPS = { odile: 0.36, firmin: 0.12, anselme: -0.1, barnabe: -0.3 };
+  const CAPS = { odile: 0.5, firmin: 0.36, anselme: 0.2 };
+
+  // La course de La Vive, salle par salle : elle ne s'arrête nulle part.
+  const COURSE = {
+    galerie: [[2.75, -1.35], [1.3, 0.8], [-2.4, 2.5], [-5.1, 2.8]],
+    hall: [[1.3, -5.6], [1.4, -1.8], [3.2, -0.6], [6.1, -0.4]],
+    atelier: [[-4.4, 2.5], [-1.6, 0.9], [1.5, -0.7], [4.4, -1.2]],
+    babord: [[0, -5.6], [0.25, -1], [0.1, 5.2]],
+    porte: [[-8.3, -0.45], [-3.2, -0.45]],
+  };
+  // k : avancement de 0 à 1 ; trajet : [[salle, fin], ...]. Renvoie où elle est.
+  function course(k, trajet) {
+    let debut = 0;
+    for (const [salle, fin] of trajet) {
+      if (k < fin) {
+        const l = COURSE[salle], d = l.slice(1).map((p, i) => Math.hypot(p[0] - l[i][0], p[1] - l[i][1])), tot = d.reduce((a, b) => a + b, 0);
+        let r = ((k - debut) / (Math.min(1, fin) - debut)) * tot, i = 0;
+        while (i < d.length - 1 && r > d[i]) r -= d[i++];
+        const a = l[i], b = l[i + 1], q = Math.min(1, r / d[i]);
+        return { salle, x: a[0] + (b[0] - a[0]) * q, z: a[1] + (b[1] - a[1]) * q, cap: Math.atan2(b[0] - a[0], b[1] - a[1]), tot };
+      }
+      debut = fin;
+    }
+    return null;
+  }
 
   function creer(betes, surPas) {
     const acteurs = {};
@@ -126,5 +149,5 @@
     return { acteurs, maj, remettre, LIEUX };
   }
 
-  window.Acteurs = { creer, LIEUX };
+  window.Acteurs = { creer, LIEUX, course };
 })();
