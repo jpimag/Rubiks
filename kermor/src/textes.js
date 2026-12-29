@@ -16,7 +16,8 @@ window.Textes = {
       [34, 'Gardez-la fermée tant que les pas ne s’éloignent pas.'],
       [41, 'Et le quatrième tube, à l’écart… Un matin, la combinaison de Barnabé est revenue sans lui. Avec quelque chose dedans. On l’appelle La Vive.'],
       [54, 'Tant que son tube est plein, elle dort. S’il se vide, elle court. Vous l’entendrez crier : fermez l’écoutille tout de suite.'],
-      [67, 'Si les caméras noircissent, allez appuyer sur la touche R de l’ordinateur, au fond. Et surveillez la batterie : sans courant, la vitre ne tient pas.'],
+      [67, 'La porte fermée vide la batterie. Il reste des accumulateurs dans les salles, si vous osez aller les chercher. Regardez d’abord les caméras.'],
+      [80, 'Si les caméras noircissent, allez appuyer sur la touche R de l’ordinateur, au fond. Et surveillez la batterie : sans courant, la vitre ne tient pas.'],
     ],
     [
       [3, 'Vous êtes encore là ! Tant mieux. Ce soir, vous allez peut-être entendre chanter, à tribord.'],
@@ -60,15 +61,35 @@ window.Textes = {
     gelee: ['Dame Gelée vous garde', 'C’était si beau que vous avez oublié de respirer.', 'Quand elle est au hublot, tournez-lui le dos ou asseyez-vous au moniteur.'],
     mer: ['La mer est entrée', 'À Kermor, elle finit toujours par reprendre sa place.', 'Pompez avant 60 % d’eau et gardez de la batterie : sans courant, la vitre cède.'],
   },
+  // Pris hors de la cabine : [titre, phrase]
+  dehors: {
+    anselme: ['Anselme vous a raccompagné', 'Il n’aime pas que l’on traîne dans les couloirs à marée haute.'],
+    odile: ['Odile vous a rattrapé', 'Vous couriez. Elle marchait. Cela n’a rien changé.'],
+    firmin: ['Firmin vous a repéré', 'Il voyait votre lampe depuis le bout du couloir.'],
+    vive: ['La Vive est passée', 'Vous étiez sur son chemin.'],
+    lison: ['Lison aime les lampes', 'La vôtre se balançait si joliment.'],
+    coquette: ['Coquette vous a essayé', 'Elle garde toujours les plus beaux pour l’atelier.'],
+    conseil: 'Dehors, éteignez la torche quand quelque chose approche. Repéré ? Courez, passez une porte, ou cachez-vous dans un casier avant qu’il ne soit sur vous.',
+  },
+  // Pages perdues, une par salle à visiter.
+  trouvailles: {
+    atelier: ['14 février 1987. Le directeur veut un pensionnaire de plus pour l’été.', 'Il dit que les visiteurs s’ennuient. Il dit qu’Yvon saura fabriquer quelque chose de convaincant, avec des masques.'],
+    hall: ['Caisse du 2 août. 412 billets vendus, 409 visiteurs ressortis.', 'J’ai recompté trois fois. Le directeur m’a dit de recompter une quatrième.'],
+    galerie: ['On nous a pris nos combinaisons pour les mettre sous verre, l’hiver dernier.', 'Le matin, elles sont mouillées. Barnabé rit moins depuis qu’il a trouvé du sable dans la sienne.'],
+    tunnel: ['Le verre a chanté toute la nuit.', 'Le grand marteau ne quitte plus le tunnel. Il ne regarde pas les poissons. Il regarde le sas.'],
+    grotte: ['Lison a neuf ans de manège et ne s’est jamais plainte.', 'Aujourd’hui, on a coupé son courant. Elle a continué de tourner jusqu’au soir.'],
+    jetee: ['11 novembre 1987, 23 h 40. La vanne du bassin est restée ouverte.', 'Ils sont descendus à quatre pour la fermer. J’ai fermé l’écoutille derrière eux. C’était la consigne. C’était la consigne.'],
+  },
   carnet: [
-    [1, 'La cabine', 'Tout se fait à la main : le volant roule l’écoutille bâbord, le tableau coupe la lampe, le levier lance la pompe, la vanne lâche la vapeur, les projecteurs éclairent les coursives. Chaque appareil use la batterie. Au-dessus de 60 % d’eau, tout consomme davantage.', 'Tout couper dès que possible.'],
+    [1, 'La cabine', 'Tout se fait à la main : le volant roule l’écoutille bâbord, le tableau coupe la lampe, le levier lance la pompe, la vanne lâche la vapeur, les projecteurs éclairent les coursives. Chaque appareil use la batterie : la porte fermée coûte cher, la lampe presque rien. Au-dessus de 60 % d’eau, tout consomme davantage.', 'Tout couper dès que possible.'],
     [1, 'Les scaphandriers', 'Anselme, Odile et Firmin. Jamais deux fois de suite le même, parfois deux à la fois. Ils errent au hasard, puis viennent à bâbord. À la porte, ils attendent, puis se penchent : c’est votre dernier délai. La pompe les attire, une caméra braquée les ralentit.', 'Fermer l’écoutille jusqu’à ce que tous les pas s’éloignent.'],
     [1, 'La Vive', 'Un poisson-lézard dans la combinaison de Barnabé. Elle attend dans le tube du bout de la galerie. Son eau baisse cran par cran ; à sec, le tube s’ouvre, elle crie et court d’une traite jusqu’à bâbord. La regarder la fige presque. Si elle s’écrase sur la porte, elle fait entrer de l’eau.', 'Au cri, fermer l’écoutille sans attendre.'],
     [1, 'Le signal', 'De temps en temps, l’image des caméras noircit. L’ordinateur du fond bipe. Tant qu’il fait noir, regarder une caméra ne retient plus personne.', 'Appuyer sur R devant l’ordinateur.'],
     [2, 'Lison', 'Baudroie du manège. Vient de la grotte, se perd parfois dans le hall, puis s’arrête à tribord, où la porte ne ferme plus. Elle suit toute lumière, moniteur compris, et chaque lueur remet sa patience à zéro.', 'Lampe coupée, personne au moniteur.'],
     [3, 'Coquette', 'Crabe décorateur, collectionne les visages. Part de l’atelier, puis rampe au hasard des conduits ; seul le sonar l’y voit. Elle s’accroche à la grille, au-dessus du pupitre.', 'Tenir la vanne de vapeur jusqu’à ce qu’elle lâche.'],
     [4, 'Dame Gelée', 'Méduse du Grand Bassin. Monte et redescend, se colle au hublot, hypnotise. Chaque regard la retient.', 'Ne pas la regarder.'],
-    [1, 'À plusieurs', 'Un gardien pris reste à terre. Un autre peut le relever en restant près de lui quelques secondes. La veille est perdue quand plus personne n’est debout. Plus vous êtes nombreux, plus ils sortent souvent.', 'Se partager les postes, et crier avant de fermer.'],
+    [1, 'Sortir', 'Toutes les salles se visitent, par bâbord ou par tribord. On y trouve des accumulateurs à rapporter au râtelier (18 % de batterie), des pages perdues, et trois commandes : la vanne qui remplit le tube de La Vive (galerie), le clapet qui ferme les conduits à Coquette (atelier), le manège qui rappelle Lison (grotte). Mais ce qui rôde vous voit de loin si votre torche est allumée, vous entend courir, et vous suit par les portes. Une cabine vide se fait saccager.', 'Regarder les caméras avant de sortir. Torche éteinte près d’eux, casier en dernier recours.'],
+    [1, 'À plusieurs', 'Un gardien pris reste à terre, là où il est tombé. Un autre peut le relever en restant près de lui quelques secondes. La veille est perdue quand plus personne n’est debout. Plus vous êtes nombreux, plus ils sortent souvent.', 'Se partager les postes, et crier avant de fermer.'],
   ],
   // Origine des modèles 3D : [titre, auteur, licence]
   credits: [
@@ -91,5 +112,14 @@ window.Textes = {
     ['Game Locker', 'amanpatel9725', 'CC BY 4.0', '3c2bea736afa481aa2e74a568655b831'],
     ['National NC 109 Receiver', 'José Baltazar', 'CC BY 4.0', 'c7efb3b9611747ddb4e15d164540d291'],
     ['Case Study2-Old Industrial Electric Box (no UV)', 'Nikoleta.Zhecheva', 'CC BY 4.0', '9e3dc7d6f78c42d095e16d133d78c4cb'],
+    ['CC0 トビエイ 🦈 Japanese Eagle Ray, M. tobijei', 'ffish.asia / floraZia.com', 'CC0', '9c71e0342a454334b6dce9e33ed1e31b'],
+    ['CC0 アカシュモクザメ 🦈 ♀ Scalloped Hammerhead Shark', 'ffish.asia / floraZia.com', 'CC0', 'b68fdc989ba74bec9495ac907995739e'],
+    ['CC0 ギンブナ 🐟 Crucian Carp, C. auratus langsdorfii', 'ffish.asia / floraZia.com', 'CC0', 'da1829c8fc1d4ed3b06f311ad23788ae'],
+    ['Stylaster sanguineus', 'The Smithsonian Institution', 'CC0', '4f1ddd8352944d16bf3b821b3e71b473'],
+    ['Pocillopora Damicornis', 'The Smithsonian Institution', 'CC0', '925b1db06f1d407f8bbca23d91031049'],
+    ['Diploria labyrinthiformis', 'The Smithsonian Institution', 'CC0', 'cbbf64f211f84a7cb62887fec11f54fe'],
+    ['Right Whale Dolphin skull', 'University of Dundee Museum Collections', 'CC0', '8606c5abf5cc4022a4a4258da7f33c5f'],
+    ['Pirate Ship Anchor (Rusted) – Game-ready CC0', 'Stuffin3D.com', 'CC0', 'b71c2d04f1be4fdd8df7aff4f6f20a08'],
+    ['Diving Bell - Photoscan', 'JWjodoin1', 'CC BY 4.0', '8df206ea1d3c4ca483f89b269bcccadd'],
   ],
 };

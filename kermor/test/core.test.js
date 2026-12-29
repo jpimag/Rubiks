@@ -318,6 +318,45 @@ test('un gardien qui quitte la partie ne la bloque pas', () => {
   assert.ok(s.fin && !s.fin.gagne);
 });
 
+test('une cabine vide est saccagée, pas perdue', () => {
+  const s = partie({ galerie: 20 }); K.placer(s, 0, 'babord'); const b = s.batterie;
+  K.traquer(s, 'odile', 0, []); K.mener(s, 'odile', 'babord', []);
+  const e = []; K.mener(s, 'odile', 'porte', e); K.traquer(s, 'odile', null, e); K.placer(s, 0, 'atelier');
+  assert.ok(e.some((v) => v.type === 'plongeurPorte'));
+  const v = avance(s, 20); assert.ok(v.some((q) => q.type === 'saccage')); assert.strictEqual(s.fin, null); assert.ok(s.batterie < b - 12);
+});
+test('dehors, une poursuite suspend la ronde et le contact fait tomber', () => {
+  const s = partie({ galerie: 20 }); K.placer(s, 0, 'atelier'); s.equipe[0].lieu = 'atelier';
+  const e = []; assert.ok(K.traquer(s, 'anselme', 0, e)); assert.strictEqual(e[0].type, 'repere'); K.traquer(s, 'anselme', 0, e); assert.strictEqual(e.length, 1);
+  avance(s, 30); assert.strictEqual(s.equipe[0].lieu, 'atelier');
+  assert.ok(!K.mener(s, 'anselme', 'tribord', [])); assert.ok(K.mener(s, 'anselme', 'hall', []));
+  assert.ok(K.attraper(s, 'anselme', 0, [])); assert.strictEqual(s.fin.par, 'anselme');
+});
+test('caché ou dans la cabine, on n’est pas attrapé', () => {
+  const s = partie({}); assert.ok(!K.attraper(s, 'lison', 0, [])); assert.ok(!K.cacher(s, 0, true));
+  K.placer(s, 0, 'hall'); assert.ok(K.cacher(s, 0, true)); assert.ok(!K.attraper(s, 'lison', 0, []));
+  K.placer(s, 0, 'galerie'); assert.ok(!s.joueurs[0].cache); assert.ok(K.attraper(s, 'lison', 0, []));
+});
+test('un accumulateur rapporté recharge la batterie, et un autre reparaît', () => {
+  const s = partie({}); assert.strictEqual(s.accus.length, K.ACCU.nombre); assert.strictEqual(new Set(s.accus.map((a) => a.lieu)).size, s.accus.length);
+  const a = s.accus[0]; s.batterie = 40; assert.ok(!K.prendre(s, 0, a.id));
+  K.placer(s, 0, a.lieu); assert.ok(K.prendre(s, 0, a.id)); assert.ok(!K.brancher(s, 0)); K.placer(s, 0, 'cabine'); assert.ok(K.brancher(s, 0));
+  assert.strictEqual(s.batterie, 40 + K.ACCU.gain); assert.ok(!K.brancher(s, 0)); avance(s, K.ACCU.retour + 1); assert.strictEqual(s.accus.length, K.ACCU.nombre);
+});
+test('hors de la cabine, ni projecteur ni vapeur ; les commandes des salles se tiennent', () => {
+  const s = partie({ lison: 10, vive: 5 }); K.placer(s, 0, 'galerie'); K.tenir(s, 0, { projo: 'g', vapeur: true, oeuvre: 'manege' });
+  assert.deepStrictEqual([s.joueurs[0].projo, s.joueurs[0].vapeur, s.joueurs[0].oeuvre], [null, false, null]); assert.ok(!K.asseoir(s, 0, true));
+  s.vive.i = 3; K.tenir(s, 0, { oeuvre: 'tube' }); const e = avance(s, K.OEUVRES.tube.duree + 0.3); assert.ok(e.some((v) => v.type === 'oeuvre' && v.nom === 'tube')); assert.ok(s.vive.i <= 1);
+  s.lison.lieu = 'tunnel'; K.placer(s, 0, 'grotte'); K.tenir(s, 0, { oeuvre: 'manege' }); avance(s, K.OEUVRES.manege.duree + 0.3); assert.ok(s.manege > 0); avance(s, 12); assert.strictEqual(s.lison.lieu, 'grotte');
+});
+test('le clapet fermé bloque Coquette du côté de l’atelier', () => {
+  const s = partie({ coquette: 20 }); s.clapet = 60; s.batterie = 100; avance(s, 30); assert.strictEqual(s.coquette.noeud, 0);
+});
+test('on ne relève pas quelqu’un depuis une autre salle', () => {
+  const s = partie({}, 3); K.ajouter(s, { id: 1, nom: 'soizic' }); K.ajouter(s, { id: 2, nom: 'titouan' }); K.placer(s, 1, 'hall'); K.placer(s, 2, 'hall'); K.attraper(s, 'lison', 1, []); assert.ok(!s.joueurs[1].debout);
+  K.tenir(s, 0, { aide: 1 }); assert.strictEqual(s.joueurs[0].aide, null); K.tenir(s, 2, { aide: 1 }); avance(s, K.RELEVE + 0.5); assert.ok(s.joueurs[1].debout);
+});
+
 test('la photo de la partie se transmet telle quelle', () => {
   const s = partie({ galerie: 9, vive: 9 });
   avance(s, 20);

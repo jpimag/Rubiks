@@ -19,15 +19,27 @@ Tenir de la pleine mer à la basse mer (4 minutes). On visite d'abord la cabine 
 
 De temps en temps, l'image des caméras noircit : il faut aller appuyer sur la touche **R** de l'ordinateur, au fond de la cabine.
 
+L'écoutille fermée use beaucoup la batterie, la lampe presque pas.
+
+## Sortir de la cabine
+
+Toutes les salles se visitent à pied : cabine, coursive bâbord, atelier, hall, tunnel, coursive tribord, et retour ; la galerie et la jetée donnent sur le hall, la grotte sur le tunnel. Rien n'oblige à sortir, mais on y trouve :
+
+- des **accumulateurs**, à rapporter un par un au râtelier de la cabine (+18 % de batterie) ;
+- trois commandes à tenir : remplir le tube de La Vive (galerie), fermer le clapet du conduit de Coquette (atelier, 60 s), relancer le manège qui rappelle Lison (grotte, 40 s) ;
+- six pages du journal.
+
+Dehors, on est vu, surtout torche allumée, et entendu, surtout en courant. Un poursuivant passe les portes et suit jusqu'à la cabine. On peut courir tant qu'on a du souffle, éteindre la torche, ou se cacher (atelier, hall, galerie). Pendant ce temps la mer monte, et une cabine vide est saccagée : la batterie et l'eau en souffrent.
+
 ## Commandes
 
 Tout se fait sur les objets : volant de l'écoutille, tableau de la lampe, levier de la pompe, vanne de vapeur, projecteurs, moniteur, ordinateur, cloche.
 
-ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet.
+ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · Maj : courir · F : torche (hors de la cabine) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
 
 ## À plusieurs
 
-« Jouer à plusieurs » relie de deux à quatre navigateurs directement entre eux (WebRTC). La partie tourne chez l'hôte ; les invités lui envoient leurs gestes. On peut entrer en cours de veille. Un gardien pris reste à terre jusqu'à ce qu'un autre reste près de lui ; la veille est perdue quand plus personne n'est debout.
+« Jouer à plusieurs » relie de deux à quatre navigateurs directement entre eux (WebRTC). La partie tourne chez l'hôte ; les invités lui envoient leurs gestes. L'hôte choisit une des six marées ou règle une **marée libre** pour toute l'équipe. On peut entrer en cours de veille. Un gardien pris, dans la cabine ou dehors, reste à terre jusqu'à ce qu'un autre reste près de lui ; la veille est perdue quand plus personne n'est debout.
 
 - **Code court** : cinq lettres, transmises par le [service public PeerJS](https://peerjs.com), qui sert seulement à se trouver.
 - **Codes à copier** : deux longs codes échangés par message, sans ce service.
@@ -45,15 +57,18 @@ Dans la galerie, un tic décide si quelqu'un descend de son socle : jamais le de
 ```
 node test/core.test.js           # règles du jeu
 node test/core.test.js --bilan   # équilibre des marées (joueurs simulés qui marchent)
+node test/carte.test.js          # plan : portes, murs, objets accessibles, chemins
+node test/poursuite.test.js      # ce qui arrive hors de la cabine (--sorties : chances de rapporter un accumulateur)
 node build.js                    # génère dist/minuit-a-kermor.html
 ```
 
 - `src/core.js` : règles, sans affichage
+- `src/carte.js` : plan des salles, portes, murs, meubles, cachettes, recherche de chemin
 - `src/reseau.js` : liaison entre joueurs ; `src/app.js` : déplacement, gestes, salon, rendu, déroulement
 - `src/modeles.js` : lecture des modèles et des matières rangés dans `assets/`
 - `src/creatures.js`, `src/gardiens.js`, `src/rooms.js`, `src/textures.js` : pensionnaires, joueurs, décors, matières
 - `src/shaders.js` : houle, océan, ciel, lumière volumétrique, brume, ombres de contact, murs ruisselants
-- `src/acteurs.js` : mise en scène des déplacements ; `src/audio.js` : synthèse sonore ; `src/textes.js` : scénario et crédits
+- `src/acteurs.js` : mise en scène des déplacements et poursuites ; `src/audio.js` : synthèse sonore ; `src/textes.js` : scénario et crédits
 - `outils/` : préparation des modèles (`recuire.py` refait un scan avec moins de triangles et une texture recuite, `modeles.mjs` allège, articule et range selon `recettes.mjs`, `matieres.py` prépare les surfaces). Les fichiers d'origine ne sont pas dans le dépôt.
 - `vendor/` : three.js r160 (licence MIT) et polices Limelight, Barlow Semi Condensed, Kalam (licence SIL OFL)
 
@@ -82,5 +97,14 @@ Tous ont été modifiés pour le jeu : allégés, retexturés, articulés, assem
 | casier | [Game Locker](https://sketchfab.com/3d-models/3c2bea736afa481aa2e74a568655b831) | amanpatel9725 | CC BY 4.0 |
 | radio | [National NC 109 Receiver](https://sketchfab.com/3d-models/c7efb3b9611747ddb4e15d164540d291) | José Baltazar | CC BY 4.0 |
 | tableau électrique | [Case Study2-Old Industrial Electric Box (no UV)](https://sketchfab.com/3d-models/9e3dc7d6f78c42d095e16d133d78c4cb) | Nikoleta.Zhecheva | CC BY 4.0 |
+| raie du bassin | [CC0 トビエイ 🦈 Japanese Eagle Ray, M. tobijei](https://sketchfab.com/3d-models/9c71e0342a454334b6dce9e33ed1e31b) | ffish.asia / floraZia.com | CC0 |
+| requin du bassin | [CC0 アカシュモクザメ 🦈 ♀ Scalloped Hammerhead Shark](https://sketchfab.com/3d-models/b68fdc989ba74bec9495ac907995739e) | ffish.asia / floraZia.com | CC0 |
+| bancs de poissons | [CC0 ギンブナ 🐟 Crucian Carp, C. auratus langsdorfii](https://sketchfab.com/3d-models/da1829c8fc1d4ed3b06f311ad23788ae) | ffish.asia / floraZia.com | CC0 |
+| coraux | [Stylaster sanguineus](https://sketchfab.com/3d-models/4f1ddd8352944d16bf3b821b3e71b473) | The Smithsonian Institution | CC0 |
+| coraux | [Pocillopora Damicornis](https://sketchfab.com/3d-models/925b1db06f1d407f8bbca23d91031049) | The Smithsonian Institution | CC0 |
+| coraux | [Diploria labyrinthiformis](https://sketchfab.com/3d-models/cbbf64f211f84a7cb62887fec11f54fe) | The Smithsonian Institution | CC0 |
+| crâne de dauphin | [Right Whale Dolphin skull](https://sketchfab.com/3d-models/8606c5abf5cc4022a4a4258da7f33c5f) | University of Dundee Museum Collections | CC0 |
+| ancre | [Pirate Ship Anchor (Rusted) – Game-ready CC0](https://sketchfab.com/3d-models/b71c2d04f1be4fdd8df7aff4f6f20a08) | Stuffin3D.com | CC0 |
+| cloche de plongée | [Diving Bell - Photoscan](https://sketchfab.com/3d-models/8df206ea1d3c4ca483f89b269bcccadd) | JWjodoin1 | CC BY 4.0 |
 
-[Poly Haven](https://polyhaven.com) (CC0) : Television_01, metal_stool_02, hanging_industrial_lamp, industrial_wall_lamp, portable_searchlight, rubber_boots, life_jacket, metal_toolbox, modified_thermos, metal_office_desk, barrel_03, wooden_crate_02, et les surfaces metal_plate_02, metal_plate, rust_coarse_01, rusty_metal_04, damaged_concrete_floor_02, square_tiles_03, floor_tiles_06, rock_wall_08, painted_concrete.
+[Poly Haven](https://polyhaven.com) (CC0) : Television_01, metal_stool_02, hanging_industrial_lamp, industrial_wall_lamp, portable_searchlight, rubber_boots, life_jacket, metal_toolbox, modified_thermos, metal_office_desk, barrel_03, wooden_crate_02, lifebuoy, painted_wooden_bench, CashRegister_01, vintage_grandfather_clock_01, ship_pinnace, bronze_whale_statue, bronze_ray_statue, bronze_shark_statue, lambis_shell, vintage_suitcase, metal_trash_can, wheelchair_01, worn_metal_rack, tool_cart, metal_tool_chest, bench_vice_01, old_drill_press, wooden_ladder, hand_truck, old_military_compressor, vintage_wooden_drawer_01, utility_box_01, caged_hanging_light, garden_hose_wall_mounted_01, wine_barrel_01, vintage_flashlight, boulder_01, rock_09, namaqualand_boulder_02, treasure_chest, cannon_01, old_tyre, ocean_buoy, et les surfaces metal_plate_02, metal_plate, rust_coarse_01, rusty_metal_04, damaged_concrete_floor_02, square_tiles_03, floor_tiles_06, rock_wall_08, painted_concrete, damp_beach_sand.

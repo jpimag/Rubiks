@@ -36,10 +36,10 @@
 
   // Consommation, en % de batterie par seconde.
   const CONSO = {
-    base: 0.11,
-    lampe: 0.055,
+    base: 0.09,
+    lampe: 0.015,
     moniteur: 0.1,
-    ecoutille: 0.24,
+    ecoutille: 0.36, // le moteur de la porte est ce qui coûte le plus cher
     projecteur: 0.24,
     pompe: 0.3,
     vapeur: 0.7,
@@ -88,6 +88,17 @@
   // Une touche sur l'ordinateur du fond le rétablit.
   const SIGNAL = { chute: 13, attente: [58, 50, 45, 41, 36, 31] };
 
+  // --- hors de la cabine ------------------------------------------------------
+  // On peut sortir, chercher des accumulateurs et agir sur les salles, mais ce qui
+  // rôde y rôde aussi. Une cabine vide ne se défend pas : elle est saccagée.
+  const DEHORS = ['babord', 'tribord', 'atelier', 'hall', 'galerie', 'tunnel', 'grotte', 'jetee'];
+  const CACHETTES = { atelier: 1, hall: 1, galerie: 1 };
+  const ACCUS = { atelier: 3, hall: 3, galerie: 3, tunnel: 2, grotte: 2, jetee: 2 }; // emplacements par salle
+  const ACCU = { gain: 18, nombre: 3, retour: 45 };
+  // Commandes à tenir dans les salles : remplir le tube de La Vive, fermer le clapet
+  // des conduits, relancer le manège pour rappeler Lison.
+  const OEUVRES = { tube: { lieu: 'galerie', duree: 4.5 }, clapet: { lieu: 'atelier', duree: 3.5, effet: 60 }, manege: { lieu: 'grotte', duree: 4, effet: 40 } };
+
   // Un gardien à terre se relève si un autre reste RELEVE secondes près de lui.
   const RELEVE = 3.6;
   // Où frappe chaque pensionnaire : le gardien le plus proche est pris.
@@ -106,15 +117,15 @@
 
   const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 
-  const plongeur = (nom) => ({ nom, lieu: 'galerie', eveil: false, tic: TICS.plongeur, de: 0, porte: 0, entre: 0, penche: false, coup: 0, exige: 0, frappes: 0 });
+  const plongeur = (nom) => ({ nom, lieu: 'galerie', eveil: false, tic: TICS.plongeur, de: 0, porte: 0, entre: 0, penche: false, coup: 0, exige: 0, frappes: 0, traque: null });
 
-  const gardien = (j, i) => ({ id: j.id === undefined ? i : j.id, nom: j.nom || 'yann', x: 0, z: 0, yaw: 0, pit: 0, pas: 0, debout: true, moniteur: false, face: false, projo: null, vapeur: false, aide: null, emprise: 0, releve: 0, chutes: 0 });
+  const gardien = (j, i) => ({ id: j.id === undefined ? i : j.id, nom: j.nom || 'yann', x: 0, z: 0, yaw: 0, pit: 0, pas: 0, debout: true, moniteur: false, face: false, projo: null, vapeur: false, aide: null, emprise: 0, releve: 0, chutes: 0, lieu: 'cabine', torche: false, cache: false, accu: false, oeuvre: null });
 
   function create(opts) {
     const o = opts || {};
     const nuit = o.nuit || 1;
     const niveaux = Object.assign({}, NUITS[borne(nuit, 1, NUITS.length) - 1], o.niveaux || {});
-    return {
+    const s = {
       nuit,
       niveaux,
       rnd: alea(o.graine === undefined ? 1 : o.graine),
@@ -144,15 +155,32 @@
       equipe: EQUIPE.map(plongeur),
       galerie: { tic: TICS.galerie, de: 0, dernier: o.dernier || null }, // dernier sorti
       vive: { i: 0, tic: TICS.vive, de: 0, course: 0, duree: 0, coups: 0 },
-      lison: { lieu: 'grotte', tic: TICS.lison, de: 0, colere: 0, calme: 0, exige: 0 },
-      coquette: { noeud: 0, tic: TICS.coquette, de: 0, grille: 0, brulure: 0, exige: 0 },
+      lison: { lieu: 'grotte', tic: TICS.lison, de: 0, colere: 0, calme: 0, exige: 0, traque: null },
+      coquette: { noeud: 0, tic: TICS.coquette, de: 0, grille: 0, brulure: 0, exige: 0, traque: null },
       gelee: { i: 0, tic: TICS.gelee, de: 0, reste: 0, emprise: 0 },
+      // dans les salles
+      accus: [],
+      retours: [], // délais avant qu'un accumulateur reparaisse ailleurs
+      oeuvres: { tube: 0, clapet: 0, manege: 0 },
+      clapet: 0, // secondes restantes : conduits fermés du côté de l'atelier
+      manege: 0, // secondes restantes : le manège tourne et rappelle Lison
     };
+    const g = alea((o.graine === undefined ? 1 : o.graine) ^ 0x5bd1e995); // un autre tirage : les trajets restent les mêmes
+    for (let i = 0; i < ACCU.nombre; i++) poser(s, g);
+    return s;
+  }
+  let suite = 1;
+  function poser(s, rnd) {
+    const l = []; for (const lieu in ACCUS) for (let i = 0; i < ACCUS[lieu]; i++) if (!s.accus.some((a) => a.lieu === lieu)) l.push([lieu, i]);
+    if (!l.length) return;
+    const [lieu, i] = l[Math.floor(rnd() * l.length)];
+    s.accus.push({ id: suite++, lieu, i });
   }
 
   // --- gardiens ---------------------------------------------------------------
   const joueur = (s, id) => s.joueurs.find((j) => j.id === id) || null;
   const debout = (s) => s.joueurs.filter((j) => j.debout);
+  const dedans = (s) => s.joueurs.filter((j) => j.debout && j.lieu === 'cabine');
   function ajouter(s, j) {
     if (s.joueurs.length >= MAXI || joueur(s, j.id)) return null;
     const g = gardien(j, s.joueurs.length);
@@ -168,7 +196,7 @@
   function asseoir(s, id, oui) {
     const j = joueur(s, id);
     if (!j || s.fin) return false;
-    if (oui && (s.panne || !j.debout || s.joueurs.some((q) => q !== j && q.moniteur))) return false;
+    if (oui && (s.panne || !j.debout || j.lieu !== 'cabine' || s.joueurs.some((q) => q !== j && q.moniteur))) return false;
     j.moniteur = !!oui;
     if (oui) { j.projo = null; j.vapeur = false; j.aide = null; }
     suivre(s);
@@ -176,7 +204,7 @@
   }
   // Ce que les gardiens tiennent en main décide de l'état des appareils.
   function suivre(s) {
-    const l = s.panne || s.fin ? [] : debout(s);
+    const l = s.panne || s.fin ? [] : dedans(s);
     s.moniteur = l.some((j) => j.moniteur);
     s.projG = l.some((j) => j.projo === 'g' && !j.moniteur);
     s.projD = l.some((j) => j.projo === 'd' && !j.moniteur);
@@ -264,42 +292,140 @@
     return c;
   }
 
+  // Ce qui vient de frapper s'en retourne.
+  function repartir(s, par, ev) {
+    if (EQUIPE.includes(par)) {
+      const a = s.equipe[EQUIPE.indexOf(par)];
+      Object.assign(a, { lieu: 'atelier', tic: TICS.plongeur * 1.6, porte: 0, penche: false, coup: 0, frappes: 0, traque: null });
+      ev.push({ type: 'plongeurRepart', nom: par, lieu: a.lieu });
+    } else if (par === 'vive') Object.assign(s.vive, { i: 0, course: 0, tic: TICS.vive * 2 });
+    else if (par === 'lison') Object.assign(s.lison, { lieu: 'tunnel', tic: TICS.lison * 2, colere: 0, calme: 0, traque: null });
+    else if (par === 'coquette') Object.assign(s.coquette, { noeud: 1, tic: TICS.coquette * 2, brulure: 0, traque: null });
+    else if (par === 'gelee') Object.assign(s.gelee, { i: 0, tic: TICS.gelee * 2 });
+  }
+
+  // Personne dans la cabine : l'intrus la saccage, puis s'en va.
+  function saccager(s, par, ev) {
+    const perte = EQUIPE.includes(par) ? 14 : par === 'lison' ? 10 : par === 'coquette' ? 8 : 0, eau = par === 'vive' ? 22 : 0;
+    s.batterie = Math.max(0.5, s.batterie - perte);
+    s.eau = borne(s.eau + eau, 0, 99);
+    if (EQUIPE.includes(par)) { s.lampe = false; s.signal = { k: 0, panne: true, proch: 0 }; }
+    if (par === 'lison') s.lampe = false;
+    if (par === 'coquette') { s.pression = 0; s.bloquee = true; }
+    ev.push({ type: 'saccage', par, perte, eau });
+    repartir(s, par, ev);
+  }
+
   // Quelqu'un est pris. Tant qu'il reste un gardien debout, la veille continue.
   function perdre(s, par, ev, entree, qui) {
     if (s.fin) return;
-    const l = debout(s);
-    if (par === 'mer' || !l.length) {
+    const l = dedans(s);
+    if (par !== 'mer' && !qui && !l.length && debout(s).length) { saccager(s, par, ev); return; }
+    if (par === 'mer' || !debout(s).length) {
       s.fin = { gagne: false, par };
       ev.push({ type: 'attaque', par, id: null });
       return;
     }
     const e = ENTREES[entree] || [0, 0];
     const v = qui || l.reduce((a, b) => (Math.hypot(b.x - e[0], b.z - e[1]) < Math.hypot(a.x - e[0], a.z - e[1]) ? b : a));
-    Object.assign(v, { debout: false, moniteur: false, projo: null, vapeur: false, aide: null, emprise: 0, releve: 0 });
+    Object.assign(v, { debout: false, moniteur: false, projo: null, vapeur: false, aide: null, emprise: 0, releve: 0, cache: false, oeuvre: null });
+    if (v.accu) { v.accu = false; s.retours.push(ACCU.retour / 2); }
     v.chutes++;
     suivre(s);
     if (!debout(s).length) {
       s.fin = { gagne: false, par };
-      ev.push({ type: 'attaque', par, id: v.id });
+      ev.push({ type: 'attaque', par, id: v.id, lieu: v.lieu });
       return;
     }
-    ev.push({ type: 'attaque', par, id: v.id, survie: true });
-    // servi, il s'en retourne
-    if (EQUIPE.includes(par)) {
-      const a = s.equipe[EQUIPE.indexOf(par)];
-      Object.assign(a, { lieu: 'atelier', tic: TICS.plongeur * 1.6, porte: 0, penche: false, coup: 0, frappes: 0 });
-      ev.push({ type: 'plongeurRepart', nom: par, lieu: a.lieu });
-    } else if (par === 'vive') Object.assign(s.vive, { i: 0, course: 0, tic: TICS.vive * 2 });
-    else if (par === 'lison') Object.assign(s.lison, { lieu: 'tunnel', tic: TICS.lison * 2, colere: 0, calme: 0 });
-    else if (par === 'coquette') Object.assign(s.coquette, { noeud: 1, tic: TICS.coquette * 2, brulure: 0 });
-    else if (par === 'gelee') Object.assign(s.gelee, { i: 0, tic: TICS.gelee * 2 });
+    ev.push({ type: 'attaque', par, id: v.id, lieu: v.lieu, survie: true });
+    repartir(s, par, ev);
+  }
+
+  // --- poursuites -------------------------------------------------------------
+  // La mise en scène dit qui voit qui ; les règles suspendent alors sa ronde.
+  const fauve = (s, nom) => (EQUIPE.includes(nom) ? s.equipe[EQUIPE.indexOf(nom)] : nom === 'lison' ? s.lison : nom === 'coquette' ? s.coquette : null);
+  function traquer(s, nom, id, ev) {
+    const m = fauve(s, nom);
+    if (!m || s.fin) return false;
+    const neuf = id !== null && (m.traque === null || m.traque === undefined);
+    m.traque = id;
+    if (id === null) m.tic = Math.max(m.tic, 2.5);
+    else if (m.lieu === 'porte') Object.assign(m, { lieu: 'babord', penche: false, coup: 0, frappes: 0 });
+    else if (m.lieu === 'seuil') Object.assign(m, { lieu: 'tribord', colere: 0, calme: 0 });
+    if (neuf) ev.push({ type: 'repere', nom, id });
+    return true;
+  }
+  // Il a suivi sa proie par une porte. Jusqu'à la cabine : l'écoutille décide.
+  function mener(s, nom, lieu, ev) {
+    const m = fauve(s, nom), piste = EQUIPE.includes(nom) ? PISTES.galerie : nom === 'lison' ? PISTES.lison : {};
+    if (!m || s.fin || piste[lieu] === undefined || m.lieu === lieu) return false;
+    const de = m.lieu;
+    m.lieu = lieu;
+    if (lieu === 'porte') arriver(s, m, niveau(s, 'galerie'), ev, 1.1);
+    else if (lieu === 'seuil') { m.colere = 2; m.calme = 0; m.exige = 5 + s.rnd() * 2; ev.push({ type: 'lisonSeuil' }); }
+    else ev.push(nom === 'lison' ? { type: 'lisonBouge', de, lieu } : { type: 'plongeurBouge', nom, de, lieu });
+    return true;
+  }
+  function attraper(s, nom, id, ev) {
+    const j = joueur(s, id);
+    if (!j || !j.debout || j.cache || j.lieu === 'cabine' || s.fin) return false;
+    perdre(s, nom, ev, null, j);
+    return true;
+  }
+
+  // --- gestes hors de la cabine --------------------------------------------------
+  const libre = (s, j) => !!j && j.debout && !j.moniteur && !s.fin;
+  function placer(s, id, lieu) {
+    const j = joueur(s, id);
+    if (!j || (lieu !== 'cabine' && !DEHORS.includes(lieu)) || j.lieu === lieu) return false;
+    j.lieu = lieu;
+    if (lieu !== 'cabine') Object.assign(j, { moniteur: false, projo: null, vapeur: false, face: false });
+    Object.assign(j, { cache: false, oeuvre: null });
+    suivre(s);
+    return true;
+  }
+  function prendre(s, id, accu) {
+    const j = joueur(s, id), a = s.accus.find((q) => q.id === accu);
+    if (!libre(s, j) || j.accu || !a || a.lieu !== j.lieu) return false;
+    s.accus = s.accus.filter((q) => q !== a);
+    s.retours.push(ACCU.retour);
+    j.accu = true;
+    return true;
+  }
+  function brancher(s, id) {
+    const j = joueur(s, id);
+    if (!libre(s, j) || !j.accu || j.lieu !== 'cabine' || s.panne) return false;
+    j.accu = false;
+    s.batterie = Math.min(100, s.batterie + ACCU.gain);
+    return true;
+  }
+  function cacher(s, id, oui) {
+    const j = joueur(s, id);
+    if (!libre(s, j) || (oui && !CACHETTES[j.lieu]) || (oui && s.joueurs.some((q) => q !== j && q.cache && q.lieu === j.lieu))) return false;
+    j.cache = !!oui;
+    j.oeuvre = null;
+    return true;
+  }
+  function travaux(s, dt, ev) {
+    for (const nom in OEUVRES) {
+      const o = OEUVRES[nom], n = s.joueurs.filter((j) => j.debout && j.oeuvre === nom && j.lieu === o.lieu).length;
+      s.oeuvres[nom] = borne(s.oeuvres[nom] + (n ? (dt * n) / o.duree : -dt * 0.25), 0, 1);
+      if (s.oeuvres[nom] < 1) continue;
+      s.oeuvres[nom] = 0;
+      for (const j of s.joueurs) if (j.oeuvre === nom) j.oeuvre = null;
+      if (nom === 'tube') { if (!s.vive.course) Object.assign(s.vive, { i: 0, tic: TICS.vive * 2.5 }); }
+      else s[nom] = o.effet;
+      ev.push({ type: 'oeuvre', nom });
+    }
+    for (const nom of ['clapet', 'manege']) if (s[nom] > 0 && (s[nom] -= dt) <= 0) { s[nom] = 0; ev.push({ type: 'oeuvreFinie', nom }); }
+    s.retours = s.retours.map((t) => t - dt).filter((t) => { if (t > 0) return true; poser(s, s.rnd); return false; });
   }
 
   // Se relever à plusieurs.
   function secourir(s, dt, ev) {
     for (const v of s.joueurs) {
       if (v.debout) continue;
-      const n = s.joueurs.filter((j) => j.debout && j.aide === v.id).length;
+      const n = s.joueurs.filter((j) => j.debout && j.aide === v.id && j.lieu === v.lieu).length;
       v.releve = borne(v.releve + (n ? (dt * n) / RELEVE : -dt * 0.2), 0, 1);
       if (v.releve >= 1) {
         v.debout = true;
@@ -315,7 +441,7 @@
     const ev = [];
     if (s.fin) return ev;
     suivre(s);
-    if (s.attente) return ev;
+    if (s.attente) { travaux(s, dt, ev); return ev; } // avant la cloche, on peut déjà essayer les commandes des salles
     if (s.joueurs.length && !debout(s).length) { // le dernier gardien debout est parti
       perdre(s, 'mer', ev);
       return ev;
@@ -386,6 +512,7 @@
       return ev; // dans le noir complet, seule la mer agit
     }
 
+    travaux(s, dt, ev);
     signal(s, dt, ev);
     galerie(s, dt, ev);
     if (!s.fin) vive(s, dt, ev);
@@ -463,10 +590,22 @@
     ev.push({ type: 'plongeurEveil', nom: a.nom });
   }
 
+  const chasse = (m) => m.traque !== null && m.traque !== undefined;
+  // Devant l'écoutille : il attend un peu, puis se penche.
+  function arriver(s, a, n, ev, delai) {
+    a.porte = delai || borne(11 - n * 0.26, 5.6, 11);
+    a.entre = ENTREE;
+    a.penche = false;
+    a.coup = a.frappes = 0;
+    a.exige = 4 + n * 0.15 + s.rnd() * 2.4;
+    ev.push({ type: 'plongeurPorte', nom: a.nom });
+  }
+
   // Un scaphandrier fait sa ronde au hasard des salles. Seule l'écoutille l'arrête,
   // et il s'acharne : elle doit rester fermée jusqu'à ce que ses pas s'éloignent.
   function ronde(s, a, dt, ev) {
     const n = niveau(s, 'galerie'), nom = a.nom;
+    if (chasse(a)) return;
     if (a.lieu === 'porte') {
       if (s.ecoutille) {
         a.penche = false;
@@ -508,14 +647,7 @@
     a.lieu = choisir(s, VOISINS[de], PISTES.galerie, flair(n) + (s.pompe ? 0.15 : 0));
     ev.push({ type: 'plongeurBouge', nom, de, lieu: a.lieu });
     if (a.lieu === 'galerie') dormir(a, ev);
-    if (a.lieu === 'porte') {
-      a.porte = borne(11 - n * 0.26, 5.6, 11);
-      a.entre = ENTREE;
-      a.penche = false;
-      a.coup = a.frappes = 0;
-      a.exige = 4 + n * 0.15 + s.rnd() * 2.4;
-      ev.push({ type: 'plongeurPorte', nom });
-    }
+    if (a.lieu === 'porte') arriver(s, a, n, ev);
   }
   // De retour sur son socle, il se fige : la prochaine sortie sera pour un autre.
   function dormir(a, ev) {
@@ -527,7 +659,17 @@
   function lison(s, dt, ev) {
     const l = s.lison;
     const n = niveau(s, 'lison');
-    if (!n) return;
+    if (!n || chasse(l)) return;
+    // le manège tourne : elle lâche tout pour y retourner
+    if (s.manege > 0) {
+      if (l.lieu === 'grotte') return;
+      if (l.lieu !== 'seuil' && !tic(s, 'lison', dt * 2, -20)) return;
+      const de = l.lieu;
+      l.lieu = de === 'seuil' ? 'tribord' : de === 'tunnel' ? 'grotte' : 'tunnel';
+      l.colere = l.calme = 0;
+      if (de === 'seuil') { l.tic = TICS.lison; ev.push({ type: 'lisonRepart', lieu: l.lieu }); } else ev.push({ type: 'lisonBouge', de, lieu: l.lieu });
+      return;
+    }
     if (l.lieu === 'seuil') {
       const lum = (s.lampe ? 1 : 0) + (s.moniteur ? 0.8 : 0) + (s.projD ? 1.6 : 0);
       if (lum > 0) {
@@ -562,7 +704,7 @@
   function coquette(s, dt, ev) {
     const c = s.coquette;
     const n = niveau(s, 'coquette');
-    if (!n) return;
+    if (!n || chasse(c)) return;
     if (c.noeud === 4) {
       if (s.vapeur) c.brulure += dt;
       else c.brulure = Math.max(0, c.brulure - dt * 0.6);
@@ -576,7 +718,9 @@
       return;
     }
     if (!tic(s, 'coquette', dt, 0)) return;
-    c.noeud = choisir(s, CONDUITS[c.noeud], LOIN, flair(n));
+    const issues = CONDUITS[c.noeud].filter((q) => !(s.clapet > 0 && (c.noeud === 0 || q === 0))); // le clapet ferme l'entrée de l'atelier
+    if (!issues.length) return;
+    c.noeud = choisir(s, issues, LOIN, flair(n));
     ev.push({ type: 'coquetteBouge', noeud: c.noeud });
     if (c.noeud === 4) {
       c.grille = borne(15 - n * 0.27, 8.6, 15);
@@ -593,7 +737,7 @@
     const n = niveau(s, 'gelee');
     let face = false;
     for (const j of debout(s)) {
-      if (g.i >= 3 && j.face && !j.moniteur) {
+      if (g.i >= 3 && j.face && !j.moniteur && j.lieu === 'cabine') {
         face = true;
         j.emprise += dt / borne(4.4 - n * 0.09, 2.2, 4.4);
         if (j.emprise >= 1) {
@@ -631,14 +775,15 @@
     return true;
   }
 
-  // Ce qu'un gardien a en main : { projo: 'g' | 'd' | null, vapeur, aide: id | null }
+  // Ce qu'un gardien a en main : { projo: 'g' | 'd' | null, vapeur, aide: id | null, oeuvre }
   function tenir(s, id, o) {
     const j = joueur(s, id);
     if (!j) return false;
-    const libre = j.debout && !j.moniteur && !s.fin;
-    if ('projo' in o) j.projo = libre && !s.panne && (o.projo === 'g' || o.projo === 'd') ? o.projo : null;
-    if ('vapeur' in o) j.vapeur = !!(libre && !s.panne && o.vapeur && !s.bloquee);
-    if ('aide' in o) { const v = joueur(s, o.aide); j.aide = libre && v && !v.debout && v !== j ? v.id : null; }
+    const libre = j.debout && !j.moniteur && !j.cache && !s.fin, ici = libre && j.lieu === 'cabine';
+    if ('projo' in o) j.projo = ici && !s.panne && (o.projo === 'g' || o.projo === 'd') ? o.projo : null;
+    if ('vapeur' in o) j.vapeur = !!(ici && !s.panne && o.vapeur && !s.bloquee);
+    if ('aide' in o) { const v = joueur(s, o.aide); j.aide = libre && v && !v.debout && v !== j && v.lieu === j.lieu ? v.id : null; }
+    if ('oeuvre' in o) j.oeuvre = libre && !s.panne && Object.prototype.hasOwnProperty.call(OEUVRES, o.oeuvre) && OEUVRES[o.oeuvre].lieu === j.lieu && !(s[o.oeuvre] > 0) ? o.oeuvre : null;
     suivre(s);
     return true;
   }
@@ -651,8 +796,9 @@
   }
 
   root.Kermor = {
-    DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, SIGNAL, RELEVE,
-    create, step, bascule, tenir, asseoir, sonner, retablir, ajouter, retirer, joueur, debout, photo,
+    DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, SIGNAL, RELEVE, DEHORS, CACHETTES, ACCUS, ACCU, OEUVRES, PISTES,
+    create, step, bascule, tenir, asseoir, sonner, retablir, ajouter, retirer, joueur, debout, dedans, photo,
+    traquer, mener, attraper, placer, prendre, brancher, cacher,
     maree, niveau, ou, avance, dehors, appareils, consommation,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Kermor;

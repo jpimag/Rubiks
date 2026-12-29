@@ -182,6 +182,13 @@
     course: (k, pan) => { souffle('bandpass', 1900 + Math.random() * 500, 600, 1.1, 0.09, 0.75 * k, { pan, echo: 0.6 }); note('sine', 118, 46, 0.11, 0.7 * k, { pan, echo: 0.5 }); metal(205 + Math.random() * 30, 0.2, 0.06 * k, { pan, echo: 0.8 }); },
     // elle s'écrase contre l'écoutille
     choc: (k, pan) => { metal(74, 2.6, 0.5 * k, { pan, echo: 1 }); metal(131, 1.8, 0.3 * k, { pan, echo: 0.9 }); note('sine', 66, 22, 0.7, 1 * k, { pan }); souffle('highpass', 1400, 2600, 0.6, 1.3, 0.35 * k, { pan, dans: 0.12 }); sons.cri(0.55 * k, pan, 0.25); },
+    // --- hors de la cabine ---
+    glisse: (k, pan) => { souffle('bandpass', 900, 420, 1.2, 0.42, 0.5 * k, { pan, echo: 0.6, att: 0.05 }); souffle('highpass', 3200, 1600, 0.6, 0.18, 0.22 * k, { pan, echo: 0.4 }); metal(118, 0.8, 0.14 * k, { pan, echo: 0.8, dans: 0.36 }); },
+    gresille: (k, pan) => { for (let i = 0; i < 9; i++) souffle('highpass', 2600 + Math.random() * 2600, 2000, 1.4, 0.03 + Math.random() * 0.05, 0.5 * k, { pan, echo: 0.3, dans: Math.random() * 0.45 }); note('sawtooth', 100, 96, 0.3, 0.08 * k, { pan, filtre: 1800 }); },
+    // vu : deux coups sourds et un râle qui monte
+    repere: () => { const v = doux ? 0.5 : 1; note('sine', 70, 34, 0.5, 0.8 * v, { echo: 0.6 }); note('sawtooth', 98, 147, 1.1, 0.13 * v, { filtre: 900, echo: 0.9, att: 0.05 }); note('sawtooth', 104, 139, 1.1, 0.1 * v, { filtre: 1100, echo: 0.9, att: 0.05, dans: 0.06 }); souffle('bandpass', 420, 1500, 2, 0.8, 0.35 * v, { echo: 0.8, att: 0.12 }); },
+    essouffle: (k) => { for (let i = 0; i < 3; i++) { souffle('bandpass', 900, 1500, 1.4, 0.32, 0.2 * k, { dans: i * 0.85, att: 0.12 }); souffle('bandpass', 1100, 500, 1.2, 0.38, 0.24 * k, { dans: i * 0.85 + 0.38, att: 0.05 }); } },
+    papier: () => { for (let i = 0; i < 3; i++) souffle('highpass', 2400 + i * 600, 4200, 0.7, 0.09, 0.22, { dans: i * 0.07, att: 0.02 }); },
     // --- cabine ---
     volant: (k, pan) => grince({ d: 0.55, v0: 70, v1: 130, gl: 1.15, vol: 0.4 * k, pan, echo: 0.5, res: [[720, 14, 0.5], [1500, 18, 0.4], [2400, 16, 0.2]] }),
     bip: (n, pan) => { for (let i = 0; i < (n || 2); i++) note('square', 1180, 1170, 0.09, 0.05, { pan, echo: 0.3, dans: i * 0.16, filtre: 3200 }); },

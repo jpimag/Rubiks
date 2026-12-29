@@ -146,7 +146,7 @@
     B.a = fbm(11, 4, 6);
     B.b = fbm(29, 8, 6);
     B.c = fbm(53, 32, 4);
-    const noms = [...Object.keys(recettes), 'tole', 'rouille', 'carreaux', 'damier', 'beton', 'roche', 'plancher', 'ecaille', 'peinture'];
+    const noms = [...Object.keys(recettes), 'tole', 'rouille', 'carreaux', 'damier', 'beton', 'roche', 'plancher', 'ecaille', 'peinture', 'sable'];
     for (let i = 0; i < noms.length; i++) {
       jeux[noms[i]] = Modeles.a('m_' + noms[i]) ? photo(noms[i]) : recettes[noms[i]]();
       progres((i + 1) / noms.length);

@@ -8,7 +8,7 @@
 // Rien n'est contacté tant que le joueur n'a pas ouvert ou rejoint une partie.
 (function () {
   'use strict';
-  const RDV = 'wss://0.peerjs.com/peerjs', PREFIXE = 'minuit-kermor-2-', LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ', LONG = 5;
+  const RDV = 'wss://0.peerjs.com/peerjs', PREFIXE = 'minuit-kermor-3-', LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ', LONG = 5;
   // Ces serveurs disent seulement à chaque navigateur son adresse vue d'internet.
   const GLACE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
   const possible = () => typeof RTCPeerConnection === 'function';
