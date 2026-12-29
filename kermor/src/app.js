@@ -4,7 +4,7 @@
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 3; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 4; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
   const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [] };
@@ -32,7 +32,7 @@
   }
 
   // --- rendu -----------------------------------------------------------------
-  let vol, occ, lisse, blanc, act, R, scene, camera, D, vueNom = null, rig, rt = {}, post, postScene, postCam, quad, mats, caus, echelle = 1, bet = {};
+  let toile, vol, occ, lisse, blanc, act, R, scene, camera, D, vueNom = null, rig, rt = {}, post, postScene, postCam, quad, mats, caus, echelle = 1, retailler = false, bet = {};
   function preparerRendu() {
     R = new THREE.WebGLRenderer({ canvas: $('vue'), antialias: false, powerPreference: 'high-performance' });
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.autoClear = true;
@@ -59,6 +59,7 @@
     rig.caus.map = caus.rt.texture;
     // le verre strié d'une lampe torche ou d'un projecteur
     { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 256; const q = g.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [k, v] of [[0, 255], [0.16, 240], [0.24, 175], [0.3, 205], [0.5, 150], [0.58, 172], [0.72, 104], [0.9, 40], [1, 0]]) q.addColorStop(k, `rgb(${v},${v},${v})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); g.globalCompositeOperation = 'multiply'; for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 20 + ((i * 37) % 90); g.fillStyle = `rgba(150,150,150,${0.1 + (i % 4) * 0.07})`; g.beginPath(); g.ellipse(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 5 + (i % 5) * 4, 4 + (i % 3) * 3, a, 0, 7); g.fill(); } rig.proj.map = new THREE.CanvasTexture(c); }
+    toile = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color() } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.); }', depthWrite: false })); toile.frustumCulled = false; toile.visible = false; toile.renderOrder = -900; scene.add(toile);
     scene.add(camera); scene.add(rig.app, rig.app.target, rig.proj, rig.proj.target, rig.hemi, rig.cle, rig.cle.target, rig.caus, rig.caus.target, ...rig.pts);
 
     Nuances.preparerCiel();
@@ -67,14 +68,14 @@
     quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; postScene.add(quad);
     const vs = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
     mats = {
-      clair: new THREE.ShaderMaterial({ uniforms: { a: { value: null } }, vertexShader: vs, depthTest: false, fragmentShader: 'uniform sampler2D a; varying vec2 u; void main(){ vec3 c=min(texture2D(a,u).rgb,vec3(12.)); float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.75,2.4,l),1.); }' }),
-      flou: new THREE.ShaderMaterial({ uniforms: { a: { value: null }, d: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, fragmentShader: 'uniform sampler2D a; uniform vec2 d; varying vec2 u; void main(){ vec3 c=texture2D(a,u).rgb*.2; for(int i=1;i<6;i++){ float k=float(i); float w=.18*exp(-k*k*.09); c+=(texture2D(a,u+d*k*1.4).rgb+texture2D(a,u-d*k*1.4).rgb)*w; } gl_FragColor=vec4(c*.82,1.); }' }),
+      lisserBrume: Nuances.lisserBrume(), reduire: Nuances.reduire(), remonter: Nuances.remonter(),
       fin: new THREE.ShaderMaterial({
-        uniforms: { a: { value: null }, b: { value: null }, v: { value: null }, vk: { value: 1 }, o: { value: null }, ok: { value: 0 }, obs: { value: 0 }, vue: { value: 0 }, gout: { value: 0 }, chal: { value: new THREE.Vector3() }, t: { value: 0 }, cam: { value: 0 }, neige: { value: 0 }, hyp: { value: 0 }, nuit: { value: 1 }, sous: { value: 0 }, eclair: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } },
+        uniforms: { a: { value: null }, b: { value: null }, v: { value: null }, pf: { value: new THREE.Vector2(1, 1) }, pv: { value: new THREE.Vector2(1, 1) }, o: { value: null }, prof: { value: null }, ok: { value: 0 }, obs: { value: 0 }, vue: { value: 0 }, gout: { value: 0 }, chal: { value: new THREE.Vector3() }, t: { value: 0 }, cam: { value: 0 }, neige: { value: 0 }, hyp: { value: 0 }, nuit: { value: 1 }, sous: { value: 0 }, eclair: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } },
         vertexShader: vs, depthTest: false,
-        fragmentShader: `uniform sampler2D a,b,v,o; uniform float vk,ok,obs,vue,gout,t,cam,neige,hyp,nuit,sous,eclair; uniform vec2 res; uniform vec3 chal; varying vec2 u;
+        fragmentShader: `uniform sampler2D a,b,v,o; uniform vec2 pf,pv; uniform sampler2D prof; uniform float ok,obs,vue,gout,t,cam,neige,hyp,nuit,sous,eclair; uniform vec2 res; uniform vec3 chal; varying vec2 u;
           float h(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
           ${Nuances.OBJECTIF}
+          float dist(vec2 q){ return pf.y/(texture2D(prof,q).r*2.-1.+pf.x); }
           vec3 tm(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
           void main(){ vec2 p=u, q=u-.5; float r2=dot(q,q);
             p=.5+q*(1.+cam*(r2*.17-.03));
@@ -86,7 +87,12 @@
             if(chal.z>.01){ float dc=length((u-chal.xy)*as); p+=chal.z*.0055*vec2(sin(u.y*74.-t*21.)+sin(u.y*33.+u.x*41.-t*14.),cos(u.x*63.+t*12.)*.6)*smoothstep(.6,0.,dc); } // air brûlant
             float ca=.0011+cam*.0016+neige*.006+hyp*.006; vec2 d=q*ca*4.;
             vec3 c=vec3(texture2D(a,p+d).r,texture2D(a,p).g,texture2D(a,p-d).b); if(ok>0.){ float oc=texture2D(o,p).r; c*=mix(1.,mix(oc,1.,smoothstep(.5,2.2,max(c.r,max(c.g,c.b)))),ok); }
-            c+=texture2D(b,p).rgb*(.75+hyp*1.4)+texture2D(v,p).rgb*vk;
+            if(!(c.r+c.g+c.b<1e5)) c=texture2D(b,p).rgb;
+            { // la brume, calculée en petit : on la reprend chez le voisin qui est à la même distance
+              float z0=dist(p); vec2 g=p*pv-.5, i=floor(g), f=g-i; vec4 s=vec4(0.); float w=0.;
+              for(int k=0;k<4;k++){ vec2 e=vec2(mod(float(k),2.),floor(float(k)*.5)), q=(i+e+.5)/pv; float z=dist(q), m=((e.x>.5?f.x:1.-f.x)*(e.y>.5?f.y:1.-f.y)+.02)/(.02+abs(z-z0)/z0); s+=texture2D(v,q)*m; w+=m; }
+              s/=w; c=c*s.a+s.rgb; }
+            c=mix(c,texture2D(b,p).rgb,.10+hyp*.22);
             c=mix(c,vec3(.02,.13,.12)*(.4+c.g),sous*.65);
             c+=vec3(.08,.30,.27)*hyp*(.12+.6*r2);
             c=tm(c*(1.25+cam*.55)*nuit*mix(1.,mix(.45,1.1,vue),obs)); c=pow(c,vec3(1./2.2));
@@ -106,9 +112,10 @@
     const pr = (q === 'basse' ? 0.6 : Math.min(devicePixelRatio || 1, q === 'haute' ? 2 : 1.35)) * echelle;
     R.setPixelRatio(1); R.setSize(Math.max(2, Math.round(w * pr)), Math.max(2, Math.round(h * pr)), false);
     const W = R.domElement.width, H = R.domElement.height;
-    for (const k in rt) rt[k].dispose();
+    for (const k in rt) [].concat(rt[k]).forEach((c) => c && c.dispose());
     const o = { type: THREE.HalfFloatType, generateMipmaps: false };
-    rt = { a: new THREE.WebGLRenderTarget(W, H, Object.assign({ samples: q === 'basse' ? 0 : 4 }, o)), b: new THREE.WebGLRenderTarget(W >> 2 || 1, H >> 2 || 1, Object.assign({ depthBuffer: false }, o)), c: new THREE.WebGLRenderTarget(W >> 2 || 1, H >> 2 || 1, Object.assign({ depthBuffer: false }, o)) };
+    rt = { a: new THREE.WebGLRenderTarget(W, H, Object.assign({ samples: q === 'basse' ? 0 : 4 }, o)), m: [], n: [] };
+    for (let i = 0, a = W, b = H; i < 7 && Math.min(a, b) > 5; i++) { a = Math.max(1, a >> 1); b = Math.max(1, b >> 1); const c = () => new THREE.WebGLRenderTarget(a, b, Object.assign({ depthBuffer: false }, o)); rt.m.push(c()); rt.n.push(i ? c() : null); }
     rt.a.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     const dv = q === 'haute' ? 2 : q === 'basse' ? 4 : 3, wv = Math.max(1, Math.round(W / dv)), hv = Math.max(1, Math.round(H / dv));
     rt.v = new THREE.WebGLRenderTarget(wv, hv, Object.assign({ depthBuffer: false }, o)); rt.w = new THREE.WebGLRenderTarget(wv, hv, Object.assign({ depthBuffer: false }, o));
@@ -119,17 +126,26 @@
     camera.aspect = w / h; mats.fin.uniforms.res.value.set(W, H);
     R.shadowMap.needsUpdate = true;
   }
-  function lumiereVolumique(s) {
-    const k = s.volume === undefined ? 1 : s.volume; mats.fin.uniforms.vk.value = k; mats.fin.uniforms.v.value = rt.v.texture;
-    if (!k) return;
-    const u = vol.uniforms; u.nappe.value = s.nappe || 0; u.prof.value = rt.a.depthTexture; u.inv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.oeil.value.copy(camera.position);
+  // La brume de la salle regardée. pv : ce qu'il en reste quand on est dans un passage.
+  function lumiereVolumique(s, pv) {
+    const u = vol.uniforms, F = mats.fin.uniforms, h = rig.hemi, E = camera.projectionMatrix.elements; F.v.value = rt.v.texture; F.pf.value.set(E[10], E[14]); F.pv.value.set(rt.v.width, rt.v.height);
+    u.dens.value = (s.voile === undefined ? s.brume * 0.72 : s.voile) * pv; u.nappe.value = s.nappe === undefined ? 0.8 : s.nappe; u.sol.value = s.nappeSol || 0; u.port.value = s.portee || 16; u.prof.value = rt.a.depthTexture; u.inv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.oeil.value.copy(camera.position);
+    u.amb.value.set(h.color.r + h.groundColor.r, h.color.g + h.groundColor.g, h.color.b + h.groundColor.b).multiplyScalar(h.intensity * 0.3);
     [rig.cle, rig.proj].forEach((l, i) => {
-      u.lP.value[i].copy(l.position); u.lD.value[i].copy(l.target.position).sub(l.position).normalize(); u.lC.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * (i ? 0.02 : 0.011));
+      u.lP.value[i].copy(l.position); u.lD.value[i].copy(l.target.position).sub(l.position).normalize(); u.lC.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(!i && s.lointaine ? 0 : l.intensity * (i ? 0.42 : 1));
       u.lA.value[i].set(Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra))); u.lM.value[i].copy(l.shadow.matrix); u['o' + i].value = l.shadow.map ? l.shadow.map.texture : blanc;
     });
-    rig.pts.slice(0, 3).forEach((l, i) => { u.pP.value[i].copy(l.position); u.pC.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity); });
-    passe(vol, rt.v); const f = mats.flou.uniforms;
-    f.a.value = rt.v.texture; f.d.value.set(0.75 / rt.v.width, 0); passe(mats.flou, rt.w); f.a.value = rt.w.texture; f.d.value.set(0, 0.75 / rt.v.height); passe(mats.flou, rt.v);
+    // seules les lampes que l'on voit ont un halo ; les autres ne sont là que pour déboucher les ombres
+    rig.pts.forEach((l, i) => { if (l.userData.ou) u.pP.value[i].fromArray(l.userData.ou); else u.pP.value[i].copy(l.position); u.pC.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * (l.userData.halo || 0)); });
+    passe(vol, rt.v); const f = mats.lisserBrume.uniforms; f.prof.value = rt.a.depthTexture; f.pf.value.copy(F.pf.value);
+    f.a.value = rt.v.texture; f.d.value.set(1 / rt.v.width, 0); passe(mats.lisserBrume, rt.w); f.a.value = rt.w.texture; f.d.value.set(0, 1 / rt.v.height); passe(mats.lisserBrume, rt.v);
+  }
+  // Les lumières débordent un peu autour d'elles, à toutes les échelles.
+  function deborder() {
+    const n = rt.m.length, r = mats.reduire.uniforms, m = mats.remonter.uniforms; let src = rt.a;
+    for (let i = 0; i < n; i++) { r.a.value = src.texture; r.d.value.set(1 / src.width, 1 / src.height); r.pre.value = i ? 0 : 1; passe(mats.reduire, rt.m[i]); src = rt.m[i]; }
+    for (let i = n - 2; i >= 1; i--) { m.a.value = rt.m[i].texture; m.b.value = src.texture; m.d.value.set(1 / src.width, 1 / src.height); passe(mats.remonter, rt.n[i]); src = rt.n[i]; }
+    mats.fin.uniforms.b.value = src.texture;
   }
   // Ombres de contact : calculées à demi-résolution, puis lissées sans baver sur les arêtes.
   function contact(s) {
@@ -138,17 +154,21 @@
     passe(occ, rt.o); const l = lisse.uniforms; l.a.value = rt.o.texture; l.d.value.set(1 / rt.o.width, 0); passe(lisse, rt.p); l.a.value = rt.p.texture; l.d.value.set(0, 1 / rt.o.height); passe(lisse, rt.o); f.o.value = rt.o.texture;
   }
   const passe = (m, cible) => { quad.material = m; R.setRenderTarget(cible); R.render(postScene, postCam); };
-  function rendre(t) {
-    const s = D.salles[vueNom]; R.info.autoReset = false; R.info.reset(); // les compteurs couvrent l'image entière
-    if (s.caustiques) { caus.u.t.value = t; R.setRenderTarget(caus.rt); R.render(caus.sc, postCam); }
-    if (vueNom === 'jetee') { R.setRenderTarget(Nuances.ciel.rt); R.render(Nuances.ciel.scene, postCam); }
+  function preparerVue(nom, t) {
+    if (D.salles[nom].caustiques) { caus.u.t.value = t; R.setRenderTarget(caus.rt); R.render(caus.sc, postCam); }
+    if (nom === 'jetee') { R.setRenderTarget(Nuances.ciel.rt); R.render(Nuances.ciel.scene, postCam); }
     rig.proj.shadow.autoUpdate = rig.proj.intensity > 0.01;
-    R.setRenderTarget(rt.a); R.render(scene, camera);
-    lumiereVolumique(s); contact(s);
-    mats.clair.uniforms.a.value = rt.a.texture; passe(mats.clair, rt.b);
-    const f = mats.flou.uniforms, px = 1 / rt.b.width, py = 1 / rt.b.height;
-    for (const k of [1, 2.2]) { f.a.value = rt.b.texture; f.d.value.set(px * k, 0); passe(mats.flou, rt.c); f.a.value = rt.c.texture; f.d.value.set(0, py * k); passe(mats.flou, rt.b); }
-    const u = mats.fin.uniforms; u.a.value = rt.a.texture; u.b.value = rt.b.texture; u.t.value = t % 100; passe(mats.fin, null);
+  }
+  function rendre(t, po) {
+    const s = D.salles[vueNom]; preparerVue(vueNom, t); R.setRenderTarget(rt.a);
+    if (po) { // la salle suivante est déjà là : on n'efface que la profondeur, et le fond remplit le reste
+      const bg = scene.background; toile.material.uniforms.c.value.copy(bg); toile.visible = true; scene.background = null; R.autoClear = false; R.clearDepth(); R.render(scene, camera); R.autoClear = true; scene.background = bg; toile.visible = false;
+    } else R.render(scene, camera);
+    // dans le passage, la brume des deux salles s'efface pour ne pas sauter au seuil
+    let pv = 1; if (po) { const e = CA.dansPorte(po.p, camera.position.x, camera.position.z), k = borne((e.prof + 0.9) / (CA.SEUIL + 0.9), 0, 1); if (e.ecart < 1) pv = 1 - 0.7 * k * k * (3 - 2 * k); }
+    lumiereVolumique(s, pv); contact(s);
+    deborder();
+    const u = mats.fin.uniforms; u.a.value = rt.a.texture; u.prof.value = rt.a.depthTexture; u.t.value = t % 100; passe(mats.fin, null);
   }
 
   // Les reflets d'ambiance éclairent tout, même lampe éteinte : on les coupe avec elle.
@@ -165,13 +185,13 @@
     if (vueNom) for (const q of GROUPES[vueNom] || [vueNom]) D.salles[q].g.visible = false;
     vueNom = nom; aPied = !!a_pied; if (nom !== 'cabine') refleter(aPied ? 0.4 : 1); for (const q of GROUPES[nom] || [nom]) D.salles[q].g.visible = true;
     const s = D.salles[nom], k = aPied && nom !== 'cabine' ? 0.5 : 1;
-    scene.fog.color.set(s.teinte); scene.fog.density = s.brume; scene.background.set(s.teinte);
+    scene.fog.color.set(s.teinte); scene.fog.density = s.brume * (s.voile === undefined ? 0.55 : 1); scene.background.set(s.teinte);
     rig.hemi.color.set(s.hemi[0]); rig.hemi.groundColor.set(s.hemi[1]); rig.hemi.intensity = s.hemi[2] * k * (k < 1 ? 0.7 : 1);
     rig.cle.position.set(...s.cle.p); rig.cle.target.position.set(...s.cle.v); rig.cle.color.set(s.cle.c); rig.cle.intensity = s.cle.i * k; rig.cle.angle = s.cle.a; rig.cle.decay = s.cle.d === undefined ? 1.6 : s.cle.d;
     rig.cle.shadow.camera.far = s.cle.loin || 16; rig.cle.shadow.camera.near = s.cle.loin ? 4 : 0.15; rig.cle.shadow.camera.updateProjectionMatrix();
     rig.proj.intensity = rig.app.intensity = 0;
     const c = s.caustiques; rig.caus.intensity = c ? c.i : 0; if (c) { rig.caus.position.set(...c.p); rig.caus.target.position.set(...c.v); rig.caus.angle = c.a; }
-    rig.pts.forEach((p, i) => { const q = s.points[i]; p.distance = 0; p.intensity = q ? q[4] * k : 0; if (q) { p.position.set(q[0], q[1], q[2]); p.color.set(q[3]); } });
+    rig.pts.forEach((p, i) => { const q = s.points[i]; p.distance = 0; p.intensity = q ? q[4] * k : 0; p.userData.halo = (q && q[5]) || 0; p.userData.ou = (q && q[6]) || null; if (q) { p.position.set(q[0], q[1], q[2]); p.color.set(q[3]); } });
   }
 
   // Les deux projecteurs mobiles : la torche d'abord (elle porte des ombres), puis la
@@ -179,7 +199,7 @@
   const TORCHE = { c: 0xfff1d2, i: 62, a: 0.5 };
   function braquer(l, o) { if (!o) { l.intensity = 0; return; } l.position.set(...o.p); l.target.position.set(...o.v); l.color.set(o.c); l.angle = o.a; l.intensity = o.i; }
   function faisceaux(nom, pied, t) {
-    const s = D.salles[nom], e = etat(), L = nom === 'cabine' ? mix(0.12, 1, vis.lampe) : 1; let sec = null; const w = nom === 'cabine' ? vis.hors : 1, q = nom === 'cabine' ? D.salles[moi.x < 0 ? 'babord' : 'tribord'] : s;
+    const s = D.salles[nom], e = etat(), L = nom === 'cabine' ? mix(0.12, 1, vis.lampe) : 1; let sec = null; const w = nom === 'cabine' ? vis.hors : 1, q = nom === 'cabine' ? D.salles[vu.x < 0 ? 'babord' : 'tribord'] : s;
     if (q.second && w > 0.02) { const o = q.second; sec = { p: o.p, v: o.v, c: o.c, a: o.a, i: o.i * (pied ? 0.45 : 1) * w * L }; if (q.phare) { const a = t * 2.3; sec.v = [o.p[0] + Math.cos(a) * 3, o.p[1] - 0.75, o.p[2] + Math.sin(a) * 3]; } }
     let mienne = null, autre = null;
     if (pied && eclaire()) { const f = camera.getWorldDirection(V(0, 0, 0)), d = V(f.z, 0, -f.x).normalize().multiplyScalar(-0.2), tr = Math.sin(t * 37) * Math.sin(t * 5.3) > 0.97 ? 0.55 : 1; mienne = Object.assign({}, TORCHE, { i: TORCHE.i * tr, p: [camera.position.x + d.x + f.x * 0.62, camera.position.y - 0.2 + f.y * 0.62, camera.position.z + d.z + f.z * 0.62], v: [camera.position.x + f.x * 5, camera.position.y + f.y * 5 - 0.1, camera.position.z + f.z * 5] }); }
@@ -190,12 +210,13 @@
   }
 
   // --- état d'affichage --------------------------------------------------------
-  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0 };
+  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0 };
   let temps = 0, dernier = 0;
   // le joueur devant cet écran
   const moi = { id: 0, x: 0, z: 1.3, tenu: null, vise: null, esp: 'cabine', lieu: 'cabine', torche: true, lecture: null };
   const eclaire = () => { const j = fiche(); return !!(moi.torche && moi.lieu !== 'cabine' && j && j.debout && !j.cache && partie && !partie.aube); };
   const dehorsMoi = () => moi.lieu !== 'cabine';
+  const vu = { esp: 'cabine', x: 0 }; // d'où l'on regarde : chez soi, ou à travers une porte
   const HAUT = 1.6, VITESSE = 2.9, PAS_DEHORS = 2.5, COURSE = 3.9, CORPS = 0.27, CHAISE = [0.1, -1.02];
   const etat = () => partie && partie.etat;
   const fiche = () => partie && K.joueur(partie.etat, moi.id);
@@ -263,15 +284,15 @@
       if (vis.gvit > 0.02) nage(Math.sin(t * 0.4) * 0.1, mix(-1.4, 1.72, vis.gvit) + Math.sin(t * 0.8) * 0.04, mix(-5.6, -3.72, vis.gvit), Math.sin(t * 0.2) * 0.15, 1.02, 0.75 + e.gelee.emprise * 1.1, borne(Math.abs(vis.gvit - av) / dt * 2, 0, 1));
     }
     if (nomVue === 'bassin' && lg !== 'vitre' && e.niveaux.gelee > 0) nage(vis.gp.x + Math.sin(t * 0.3) * 0.25, vis.gp.y + Math.sin(t * 0.5) * 0.18, vis.gp.z, t * 0.05, 1.15, 0.8 + e.gelee.i * 0.25, vis.gallure || 0);
-    if (leurre) { rig.pts[1].position.copy(leurre); rig.pts[1].color.set(0xffd487); rig.pts[1].intensity = nomVue === 'cabine' ? mix(1.5, 3.6, vis.lampe) : 3; }
-    else { const q = s.points[1]; if (nomVue !== 'cabine' && q) { rig.pts[1].position.set(q[0], q[1], q[2]); rig.pts[1].color.set(q[3]); rig.pts[1].intensity = q[4] * (aPied ? 0.5 : 1); } }
+    if (leurre) { rig.pts[1].userData.halo = 1; rig.pts[1].userData.ou = null; rig.pts[1].position.copy(leurre); rig.pts[1].color.set(0xffd487); rig.pts[1].intensity = nomVue === 'cabine' ? mix(1.5, 3.6, vis.lampe) : 3; }
+    else { const q = s.points[1]; rig.pts[1].userData.halo = (q && nomVue !== 'cabine' && q[5]) || 0; rig.pts[1].userData.ou = (q && q[6]) || null; if (nomVue !== 'cabine' && q) { rig.pts[1].position.set(q[0], q[1], q[2]); rig.pts[1].color.set(q[3]); rig.pts[1].intensity = q[4] * (aPied ? 0.5 : 1); } }
   }
 
   // Accumulateurs, pages retrouvées, commandes des salles et portes étanches.
   const sacs = [], feuilles = {};
   function objetsEpars(nomVue, t) {
-    const e = etat(), ici = CA.espace(nomVue); let n = 0; const mettre = (x, y, z, ry, p) => { const o = sacs[n++]; if (!o) return; if (o.parent !== (p || scene)) (p || scene).add(o); o.visible = true; o.position.set(x, y, z); o.rotation.set(0, ry, 0); };
-    if (e) { for (const a of e.accus) if (CA.espace(a.lieu) === ici) { const p = CA.SALLES[ici].accus[a.i]; if (p) mettre(p[0], p[1], p[2], a.id * 1.7); } for (const j of e.joueurs) if (j.accu && j.id !== moi.id && CA.espace(j.lieu) === ici && gard[j.nom] && j.debout) mettre(j.x - Math.sin(j.yaw) * 0.34, 0.92 + CA.sol(j.lieu, j.x, j.z), j.z - Math.cos(j.yaw) * 0.34, j.yaw); }
+    const e = etat(), ici = CA.espace(nomVue); let n = 0; const mettre = (x, y, z, ry, p, prof) => { const o = sacs[n++]; if (!o) return; if (o.parent !== (p || scene)) (p || scene).add(o); o.visible = true; o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.userData.flotte(prof || 0, t); };
+    if (e) { for (const a of e.accus) if (CA.espace(a.lieu) === ici) { const p = CA.SALLES[ici].accus[a.i]; if (p) mettre(p[0], p[1], p[2], p[3] === undefined ? a.id * 1.7 : p[3], null, eauDans(a.lieu) - p[1]); } for (const j of e.joueurs) if (j.accu && j.id !== moi.id && CA.espace(j.lieu) === ici && gard[j.nom] && j.debout) mettre(j.x - Math.sin(j.yaw) * 0.34, 0.92 + CA.sol(j.lieu, j.x, j.z), j.z - Math.cos(j.yaw) * 0.34, j.yaw); }
     while (n < sacs.length) sacs[n++].visible = false;
     for (const l in feuilles) { const f = feuilles[l]; f.visible = l === ici && !memo.pages.includes(l); if (f.visible) f.material.emissiveIntensity = 0.22 + 0.1 * Math.sin(t * 2); }
     if (!e) return; const A = D.salles.atelier, G = D.salles.galerie, M = D.salles.grotte;
@@ -280,7 +301,7 @@
   // Une porte s'ouvre dès que quelqu'un s'en approche.
   function animerPortes(nomVue, dt) {
     const e = etat(), ici = CA.espace(nomVue), l = [];
-    if (e) { if (ici === moi.esp) l.push([moi.x, moi.z, 1.5]); for (const j of e.joueurs) if (j.id !== moi.id && CA.espace(j.lieu) === ici) l.push([j.x, j.z, 1.5]); for (const n in act.acteurs) { const a = act.acteurs[n]; if (a.mode !== 'absent' && !a.dort && a.mode !== 'poste' && CA.espace(a.salle) === ici) l.push([a.x, a.z, 1.35]); } if (e.vive.course > 0) { const c = Acteurs.course(K.avance(e), K.VIVE.trajet); if (c && CA.espace(c.salle) === ici) l.push([c.x, c.z, 2.4]); } }
+    if (e) { if (ici === moi.esp) l.push([moi.x, moi.z, 1.9]); for (const j of e.joueurs) if (j.id !== moi.id && CA.espace(j.lieu) === ici) l.push([j.x, j.z, 1.5]); for (const n in act.acteurs) { const a = act.acteurs[n]; if (a.mode !== 'absent' && !a.dort && a.mode !== 'poste' && CA.espace(a.salle) === ici) l.push([a.x, a.z, 1.35]); } if (e.vive.course > 0) { const c = Acteurs.course(K.avance(e), K.VIVE.trajet); if (c && CA.espace(c.salle) === ici) l.push([c.x, c.z, 2.4]); } }
     for (const p of D.portes) { if (p.espace !== ici) { if (p.k) p.regler(0); p.but = 0; continue; } const but = l.some(([x, z, d]) => Math.hypot(x - p.p.x, z - p.p.z) < d) ? 1 : 0; if (but !== p.but && ici === moi.esp && !assis() && enJeu()) { const o = oreille([p.p.x, p.p.z], ici); Son.jouer('glisse', o.k * (but ? 0.8 : 0.6), o.pan); } p.but = but; if (p.k !== but) p.regler(borne(p.k + (but ? dt * 2.9 : -dt * 1.7), 0, 1)); }
   }
 
@@ -297,7 +318,7 @@
     for (const j of e.joueurs) {
       const g = gard[j.nom]; if (!g || (j.id === moi.id && (!assis() || nomVue !== 'babord' && nomVue !== 'tribord')) || CA.espace(j.lieu) !== CA.espace(nomVue) || j.cache) continue;
       g.objet.visible = true; g.tag.visible = !assis(); g.tag.material.opacity = nomVue === 'cabine' ? mix(0.3, 0.9, vis.lampe) : 0.8;
-      if (g.anime(t, dt, j, CA.sol(j.lieu, j.x, j.z)) && !assis()) { const o = oreille([j.x, j.z], CA.espace(j.lieu)); Son.jouer('soi', 1.2 * o.k, o.pan); if (vis.eau > 0.12 || j.lieu !== 'cabine') Son.jouer('plouf', 0.5 * o.k, o.pan); }
+      if (g.anime(t, dt, j, CA.sol(j.lieu, j.x, j.z)) && !assis()) { const o = oreille([j.x, j.z], CA.espace(j.lieu)); Son.jouer('soi', 1.2 * o.k, o.pan); if (profondeur(j.lieu, j.x, j.z) > 0.05) Son.jouer('plouf', 0.5 * o.k, o.pan); }
     }
   }
 
@@ -350,7 +371,7 @@
       else {
         // debout, ou couché sur le côté quand on est à terre
         vis.haut += (CA.sol(moi.lieu, moi.x, moi.z) - vis.haut) * Math.min(1, dt * 12);
-        const so = vis.sol, y = vis.haut + mix(HAUT + Math.sin(vis.pas * PI) * 0.028 * vis.bal * (vis.court ? 1.9 : 1), Math.max(0.3, (dehorsMoi() ? 0.1 : vis.eau) + 0.12), so);
+        const so = vis.sol, y = vis.haut + mix(HAUT + Math.sin(vis.pas * PI) * 0.028 * vis.bal * (vis.court ? 1.9 : 1), Math.max(0.3, profondeur(moi.lieu, moi.x, moi.z) + 0.12), so);
         camera.position.set(moi.x + Math.cos(vis.yaw) * Math.sin(vis.pas * PI * 0.5) * 0.016 * vis.bal, y + Math.sin(t * 1.1) * 0.006, moi.z + Math.sin(vis.yaw) * -Math.sin(vis.pas * PI * 0.5) * 0.016 * vis.bal);
         camera.rotation.set(vis.pit + so * 0.18, vis.yaw, so * 0.95 + Math.sin(t * 0.7) * 0.002);
       }
@@ -392,7 +413,7 @@
     const L = vis.lampe * vacille;
     rig.cle.intensity = (ecran === 'menu' ? 16 : s.cle.i) * L; s.ampoule.emissiveIntensity = 0.05 + 6 * L;
     // lampe éteinte : presque rien, puis l'œil s'habitue un peu
-    rig.hemi.intensity = mix(0.006, 0.85, L); refleter(mix(0.02, 1, L)); s.clarte.value = mix(0.10, 1, L); s.neigeMarine.material.uniforms.c.value.setRGB(0.34, 0.69, 0.6).multiplyScalar(mix(0.05, 1, L));
+    rig.hemi.intensity = mix(0.006, 0.85, L); refleter(mix(0.02, 1, L)); s.clarte.value = mix(0.10, 1, L); s.feux.emissiveIntensity = mix(0.02, 1.7, L); s.neigeMarine.material.uniforms.c.value.setRGB(0.34, 0.69, 0.6).multiplyScalar(mix(0.05, 1, L));
     vis.vue = L > 0.5 ? 0 : Math.min(1, vis.vue + dt / 9);
     const bal = Math.sin(t * 1.15) * 0.05; s.balancier.rotation.set(Math.sin(t * 0.9) * 0.03, 0, bal);
     rig.cle.position.set(s.cle.p[0] + Math.sin(bal) * 0.3, s.cle.p[1], s.cle.p[2]); rig.cle.target.position.set(s.cle.p[0] + bal * 7, 0, s.cle.p[2] + Math.sin(t * 0.9) * 0.2); rig.cle.color.set(s.cle.c); rig.cle.angle = s.cle.a;
@@ -434,12 +455,12 @@
   // Les plafonniers des coursives sont sur le même circuit que la lampe. Vus de la
   // cabine, deux d'entre eux suffisent ; dehors, la lampe à ombres passe au plafond de la coursive.
   function coursives(t, dt, L) {
-    const x = ecran === 'jeu' && moi.esp === 'cabine' && !assis() ? moi.x : 0, c = x < 0 ? -1 : 1, k = borne((Math.abs(x) - 3.9) / 1.3, 0, 1); vis.hors = k * k * (3 - 2 * k); D.jourCoursive.value = mix(0.1, 1, L);
-    const N = [-1, 1].map((q) => { const s = D.salles[q < 0 ? 'babord' : 'tribord'], v = [0, 1, 2].map((i) => s.neon(i, t) * mix(0.012, 1, L)); s.neons.forEach((m, i) => (m.emissiveIntensity = 3.4 * v[i])); s.alarme.emissiveIntensity = 0.4 + (3 + 3 * Math.sin(t * 2.3)) * mix(0.2, 1, L); return v; }), w = vis.hors, eau = 0.09 + 0.09 * (partie ? K.maree(partie.etat) : 0.5) + 0.05 * borne(vis.eau, 0, 1);
-    for (const n of ['babord', 'tribord']) D.salles[n].nappeEau.position.y = eau; D.salles.cabine.bassin.visible = w < 0.98;
+    const x = ecran === 'jeu' && vu.esp === 'cabine' && !assis() ? vu.x : 0, c = x < 0 ? -1 : 1, k = borne((Math.abs(x) - 3.9) / 1.3, 0, 1); vis.hors = k * k * (3 - 2 * k); D.jourCoursive.value = mix(0.1, 1, L);
+    const N = [-1, 1].map((q) => { const s = D.salles[q < 0 ? 'babord' : 'tribord'], v = [0, 1, 2].map((i) => s.neon(i, t) * mix(0.012, 1, L)); s.neons.forEach((m, i) => (m.emissiveIntensity = 3.4 * v[i])); s.alarme.emissiveIntensity = 0.4 + (3 + 3 * Math.sin(t * 2.3)) * mix(0.2, 1, L); return v; }), w = vis.hors;
+    D.salles.cabine.bassin.visible = w < 0.98;
     for (const q of [-1, 1]) { // le plafonnier voisin de l'écoutille, puis le plus lointain
       const s = D.salles[q < 0 ? 'babord' : 'tribord'], p = rig.pts[q < 0 ? 3 : 4], loin = w > 0.5 && q !== c, sx = loin ? D.salles[c < 0 ? 'babord' : 'tribord'] : s, i = loin ? 2 : 0, v = N[(loin ? c : q) < 0 ? 0 : 1][i];
-      p.position.set(sx.lampes[i], 1.98, s.ZP || -0.45); p.color.set(sx.teintes); p.distance = w > 0.5 ? 6 : 3.3; p.intensity = v * (w > 0.5 ? 3.4 : 3.0); const ec = temps - sx.eclat; if (ec >= 0 && ec < 0.22 && !loin) { p.position.set(sx.xe, 1.7, 0.35); p.color.set(0xffd9a0); p.intensity = 7 * Math.random() * mix(0.25, 1, L); }
+      p.position.set(sx.lampes[i], 1.98, s.ZP || -0.45); p.color.set(sx.teintes); p.userData.halo = 0.5; p.distance = w > 0.5 ? 6 : 3.3; p.intensity = v * (w > 0.5 ? 3.4 : 3.0); const ec = temps - sx.eclat; if (ec >= 0 && ec < 0.22 && !loin) { p.position.set(sx.xe, 1.7, 0.35); p.color.set(0xffd9a0); p.intensity = 7 * Math.random() * mix(0.25, 1, L); }
     }
     if (w > 0.02 && !vis.attaque) {
       const s = D.salles[c < 0 ? 'babord' : 'tribord'], v = N[c < 0 ? 0 : 1][1];
@@ -450,12 +471,72 @@
     for (const n of ['babord', 'tribord']) { const s = D.salles[n]; if (s.creve) { s.creve = false; if (moi.esp === 'cabine' && enJeu()) { const o = oreille([s.xe, 0.35]); Son.jouer('gresille', o.k * 0.7, o.pan); } } }
   }
 
+  // Tout ce qui habille une salle avant de la dessiner : lumières, eau, pensionnaires.
+  function dresser(nom, pied, dt) {
+    const e = etat(); inonder(nom); for (const q of GROUPES[nom] || [nom]) D.salles[q].maj(temps);
+    if (nom === 'jetee') { D.salles.jetee.regler(temps, vis.finale !== null ? 1 : 1 - K.maree(e), vis.finale === null ? 0 : borne(vis.finale / 7.5, 0, 1)); D.salles.jetee.mer.material.uniforms.oeil.value.copy(camera.position); const j = vis.finale === null ? 0 : borne(vis.finale / 7.5, 0, 1); rig.cle.color.setRGB(mix(0.5, 1, j), mix(0.72, 0.72, j), mix(0.85, 0.46, j)); rig.cle.intensity = mix(0.9, 2.6, j); rig.hemi.intensity = mix(0.35, 1.5, j); if (j) rig.cle.position.set(12, 12 + j * 14, -90); }
+    if (nom === 'jetee') { D.salles.jetee.facade.visible = pied; if (pied) { rig.hemi.intensity *= 1.5; rig.pts[0].position.set(0.95, 3.0, 7.2); rig.pts[0].color.set(0xffc27a); rig.pts[0].intensity = 9; rig.pts[0].distance = 12; rig.pts[0].userData.halo = 1; } }
+    if (nom === 'cabine') animerCabine(temps, dt); else if (D.salles[nom].alarme) { D.salles.cabine.bassin.visible = false; const k = 0.5 + 0.5 * Math.sin(temps * 3), s = D.salles[nom], v = [0, 1, 2].map((i) => s.neon(i, temps)); vis.hors = 0; D.jourCoursive.value = 1; s.alarme.emissiveIntensity = 0.5 + 6 * k; rig.pts[0].intensity = 1 + 5 * k; s.neons.forEach((m, i) => (m.emissiveIntensity = 3.4 * v[i])); rig.cle.intensity = s.cle.i * (0.4 + 0.6 * v[1]); rig.pts[1].intensity = 2.2 * v[0]; const ec = temps - s.eclat; if (ec < 0.22) { rig.pts[3].position.set(s.xe, 1.7, 0.35); rig.pts[3].color.set(0xffd9a0); rig.pts[3].intensity = 7 * Math.random(); } else rig.pts[3].intensity = 0; }
+    if (nom === 'atelier') { const ec = temps - (D.salles.atelier.eclat || -9); rig.pts[3].position.set(3.3, 2.7, 2.2); rig.pts[3].color.set(0xffd9a0); rig.pts[3].intensity = ec < 0.22 ? 7 * Math.random() : 0; }
+    if (nom === 'bassin') D.salles.bassin.hublot.emissiveIntensity = e.lampe ? 1.3 : 0.05;
+    faisceaux(nom, pied, temps); placer(nom, temps, dt);
+  }
+
+  // Toutes les salles communiquent : l'eau y monte et y baisse comme dans la cabine.
+  // crue : hauteur commune ; chaque salle garde au moins ses flaques.
+  const FLAQUE = { atelier: 0.055, hall: 0.07, galerie: 0.045, tunnel: 0.035, grotte: 0.06, puits: 0.03 };
+  const eauDans = (lieu) => { const z = CA.zone(lieu); if (z === 'cabine') return vis.eau; if (z === 'jetee') return -9; if (z === 'babord' || z === 'tribord') return Math.max(0.09 + 0.09 * (partie ? K.maree(partie.etat) : 0.5), vis.crue); return Math.max(FLAQUE[z] || 0, vis.crue); };
+  const profondeur = (lieu, x, z) => Math.max(0, eauDans(lieu) - CA.sol(lieu, x, z));
+  function inonder(nom) {
+    const h = nom === 'jetee' || nom === 'bassin' ? -9 : eauDans(nom); Nuances.niveau.value = h;
+    for (const q of GROUPES[nom] || [nom]) {
+      const s = D.salles[q]; if (!s.nappes) continue; const y = eauDans(q), k = borne(y / 1.1, 0, 1);
+      for (const m of s.nappes) { m.position.y = y; const f = m.material; if (f.userData.a === undefined) f.userData.a = f.opacity; f.opacity = mix(f.userData.a, 0.86, k); f.userData.u.uAmp.value = 0.008 + 0.026 * k + (nom === 'grotte' ? 0.005 : 0); }
+      s.nappeSol = y;
+    }
+    if (h > -9) for (const p of D.portes) if (p.espace === CA.espace(nom)) { const y = eauDans(p.de) - p.y0; p.mare.visible = p.k > 0.004 && y > 0.02 && nom !== 'grotte'; if (p.mare.visible) { p.mare.position.y = y; p.mare.material.userData.u.uAmp.value = 0.008 + 0.02 * borne(y, 0, 1); p.mare.material.opacity = mix(0.45, 0.86, borne(y / 1.1, 0, 1)); } }
+    if (nom === 'puits') D.salles.puits.mer.value = 5.35 - 1.55 * (1 - K.maree(etat()));
+  }
+
+  // --- voir à travers une porte ouverte --------------------------------------------
+  // La salle suivante est dessinée d'abord, avec ses propres lumières et depuis le même
+  // regard reporté de l'autre côté du passage ; la salle où l'on est vient par-dessus,
+  // percée à l'endroit de la porte. On franchit donc le seuil sans rien voir changer.
+  const COUPE = new THREE.Plane(), K4 = new THREE.Vector4(), Q4 = new THREE.Vector4(); let ouverte = null;
+  function percee() {
+    if (ouverte) { ouverte.ouvrir(0); ouverte = null; } let m = null, md = 13;
+    for (const p of D.portes) { if (p.espace !== moi.esp || p.k < 0.004) continue; const x = camera.position.x, z = camera.position.z, e = CA.dansPorte(p.p, x, z), d = Math.hypot(x - p.p.x, z - p.p.z); if (e.prof < CA.SEUIL && d < md && cadrePorte(p)) { md = d; m = p; } }
+    return m;
+  }
+  // Rectangle de l'image où tombe l'ouverture ; rien si elle est hors champ.
+  const cadreP = new THREE.Vector4();
+  function cadrePorte(p) {
+    camera.updateMatrixWorld(); const W = rt.a.width, H = rt.a.height, n = p.p.n; let x0 = 1, x1 = -1, y0 = 1, y1 = -1, derriere = 0;
+    for (const l of [-CA.SEUIL, 0.15]) for (const c of [-0.62, 0.62]) for (const y of [0, 2.2]) { K4.set(p.p.x + n[1] * c + n[0] * l, p.y0 + y, p.p.z - n[0] * c + n[1] * l, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix); if (K4.w < 0.06) { derriere++; continue; } const x = K4.x / K4.w, v = K4.y / K4.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+    if (derriere === 8) return false; if (derriere) { x0 = y0 = -1; x1 = y1 = 1; } x0 = Math.max(x0, -1); y0 = Math.max(y0, -1); x1 = Math.min(x1, 1); y1 = Math.min(y1, 1); if (x1 - x0 < 0.002 || y1 - y0 < 0.002) return false;
+    const a = Math.floor((x0 * 0.5 + 0.5) * W), b = Math.floor((y0 * 0.5 + 0.5) * H); cadreP.set(a, b, Math.min(W, Math.ceil((x1 * 0.5 + 0.5) * W) + 1) - a, Math.min(H, Math.ceil((y1 * 0.5 + 0.5) * H) + 1) - b); return true;
+  }
+  function voirAutreSalle(po, dt) {
+    const p = po.p, nom = CA.espace(p.vers), a = CA.traverser(p, camera.position.x, camera.position.z), j = D.portes.find((o) => o.p === a.porte), x = camera.position.x, y = camera.position.y, z = camera.position.z, ry = camera.rotation.y, loin = camera.far; cadrePorte(po);
+    j.regler(po.k); j.ouvrir(2); torcheMain.visible = sacMain.visible = false;
+    camera.position.set(a.x, y - po.y0 + j.y0, a.z); camera.rotation.y = ry + a.tour; camera.far = D.salles[nom].loin || 60; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); vu.esp = nom; vu.x = a.x;
+    choisirVue(nom, true); dresser(nom, true, dt);
+    // on coupe au ras du seuil : ni l'envers du mur ni ce qui est dehors ne doit gêner
+    const n = a.porte.n, s = CA.SEUIL; COUPE.normal.set(n[0], 0, n[1]); COUPE.constant = -(n[0] * (a.porte.x - n[0] * s) + n[1] * (a.porte.z - n[1] * s)); COUPE.applyMatrix4(camera.matrixWorldInverse);
+    if (COUPE.constant < -0.09) { const M = camera.projectionMatrix.elements; K4.set(COUPE.normal.x, COUPE.normal.y, COUPE.normal.z, COUPE.constant); Q4.set((Math.sign(K4.x) + M[8]) / M[0], (Math.sign(K4.y) + M[9]) / M[5], -1, (1 + M[10]) / M[14]); K4.multiplyScalar(2 / K4.dot(Q4)); M[2] = K4.x; M[6] = K4.y; M[10] = K4.z + 1; M[14] = K4.w; }
+    preparerVue(nom, temps); rt.a.scissor.copy(cadreP); rt.a.scissorTest = true; R.setRenderTarget(rt.a); R.render(scene, camera); rt.a.scissorTest = false;
+    j.ouvrir(0); vu.esp = moi.esp; vu.x = moi.x; camera.position.set(x, y, z); camera.rotation.y = ry; camera.far = loin; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    choisirVue(moi.esp, true); po.ouvrir(1); ouverte = po;
+  }
+
   // --- boucle ------------------------------------------------------------------
   let lent = 0, compte = 0, somme = 0, cadence = 0;
   function boucle(ms) {
     requestAnimationFrame(boucle);
     const brut = (ms - dernier) / 1000; dernier = ms;
     if (document.hidden) return;
+    if (retailler) { retailler = false; taille(); } // avant de dessiner : changer de taille efface l'image
+    R.info.autoReset = false; R.info.reset(); // les compteurs couvrent l'image entière
     const dt = borne(brut, 0.001, vis.pasMax); temps += dt;
     if (ecran === 'jeu') deplacer(dt);
     // à plusieurs, la veille suit la vraie horloge : une image lente ne la ralentit pas
@@ -467,33 +548,29 @@
     const visible = ecran === 'jeu' || ecran === 'menu' || ecran === 'coop';
     if (!visible) { mats.fin.uniforms.nuit.value = 0; }
     else {
-      choisirVue(nom, pied); cadrer(nom, temps, dt, pied);
-      D.eauU.t.value = temps; for (const q of GROUPES[nom] || [nom]) D.salles[q].maj(temps);
+      choisirVue(nom, pied); cadrer(nom, temps, dt, pied); D.eauU.t.value = temps; vu.esp = moi.esp; vu.x = moi.x;
       if (vis.finale !== null) vis.finale += dt;
-      if (nom === 'jetee') { D.salles.jetee.regler(temps, vis.finale !== null ? 1 : 1 - K.maree(e), vis.finale === null ? 0 : borne(vis.finale / 7.5, 0, 1)); D.salles.jetee.mer.material.uniforms.oeil.value.copy(camera.position); const j = vis.finale === null ? 0 : borne(vis.finale / 7.5, 0, 1); rig.cle.color.setRGB(mix(0.5, 1, j), mix(0.72, 0.72, j), mix(0.85, 0.46, j)); rig.cle.intensity = mix(0.9, 2.6, j); rig.hemi.intensity = mix(0.35, 1.5, j); if (j) rig.cle.position.set(12, 12 + j * 14, -90); }
-      if (nom === 'jetee') { D.salles.jetee.facade.visible = pied; if (pied) { rig.hemi.intensity *= 1.5; rig.pts[0].position.set(0.95, 3.0, 7.2); rig.pts[0].color.set(0xffc27a); rig.pts[0].intensity = 9; rig.pts[0].distance = 12; } }
-      if (nom === 'cabine') animerCabine(temps, dt); else if (D.salles[nom].alarme) { D.salles.cabine.bassin.visible = false; const k = 0.5 + 0.5 * Math.sin(temps * 3), s = D.salles[nom], v = [0, 1, 2].map((i) => s.neon(i, temps)); vis.hors = 0; D.jourCoursive.value = 1; s.alarme.emissiveIntensity = 0.5 + 6 * k; rig.pts[0].intensity = 1 + 5 * k; s.neons.forEach((m, i) => (m.emissiveIntensity = 3.4 * v[i])); rig.cle.intensity = s.cle.i * (0.4 + 0.6 * v[1]); rig.pts[1].intensity = 2.2 * v[0]; s.nappeEau.position.y = 0.09 + 0.09 * K.maree(e); const ec = temps - s.eclat; if (ec < 0.22) { rig.pts[3].position.set(s.xe, 1.7, 0.35); rig.pts[3].color.set(0xffd9a0); rig.pts[3].intensity = 7 * Math.random(); } else rig.pts[3].intensity = 0; }
-      if (nom === 'atelier') { const ec = temps - (D.salles.atelier.eclat || -9); rig.pts[3].position.set(3.3, 2.7, 2.2); rig.pts[3].color.set(0xffd9a0); rig.pts[3].intensity = ec < 0.22 ? 7 * Math.random() : 0; }
-      if (nom === 'bassin') D.salles.bassin.hublot.emissiveIntensity = e.lampe ? 1.3 : 0.05;
-      faisceaux(nom, pied, temps); placer(nom, temps, dt); animerPortes(nom, dt); mains(pied, temps, dt);
+      { const h = 0.02 + (e ? e.eau : 0) * 0.012, d = h - vis.crue; vis.crue += Math.abs(d) > 0.3 ? d : d * Math.min(1, dt * 1.6); if (moi.esp !== 'cabine' && !vis.attaque) vis.eau = vis.crue; }
+      animerPortes(nom, dt); const po = pied && !vis.attaque ? percee() : null; if (po) voirAutreSalle(po, dt);
+      dresser(nom, pied, dt); mains(pied, temps, dt);
       const u = mats.fin.uniforms, sig = cam ? e.signal.k : 1;
       vis.neige = Math.max(cam ? 0.03 + (e.eau > 60 ? 0.16 : 0) + (1 - sig) * 0.22 : 0, vis.neige - dt * 2.6);
       vis.noir += (1 - vis.noir) * Math.min(1, dt * 1.6);
       // buée et gouttes : caméras exposées, cabine noyée, vapeur lâchée
       vis.buee = e && e.vapeur ? Math.min(1, vis.buee + dt * 0.5) : Math.max(0, vis.buee - dt * 0.09);
-      const go = vis.finale !== null ? 0 : pied && nom !== 'cabine' ? { jetee: 0.5, tunnel: 0.12 }[nom] || 0 : cam ? ({ jetee: 0.75, babord: 0.4, tribord: 0.4, tunnel: 0.3, hall: 0.22, grotte: 0.35 }[nom] || 0) + (e.eau > 60 ? 0.35 : 0) : vis.buee * 0.55 + (vis.attaque && vis.attaque.par === 'mer' ? 0.8 : 0);
+      const go = vis.finale !== null ? 0 : pied && nom !== 'cabine' ? { jetee: 0.5, tunnel: 0.12, puits: 0.1 }[nom] || 0 : cam ? ({ jetee: 0.75, babord: 0.4, tribord: 0.4, tunnel: 0.3, hall: 0.22, grotte: 0.35 }[nom] || 0) + (e.eau > 60 ? 0.35 : 0) : vis.buee * 0.55 + (vis.attaque && vis.attaque.par === 'mer' ? 0.8 : 0);
       vis.gout += (go - vis.gout) * Math.min(1, dt * 3); u.gout.value = sonar ? 0 : vis.gout;
       if (nom === 'cabine' && vis.jet > 0.01) { const q = V(0.95, 2.1, -1.15).project(camera); u.chal.value.set(q.x * 0.5 + 0.5, q.y * 0.5 + 0.5, q.z < 1 ? vis.jet : 0); } else u.chal.value.z = 0;
-      u.obs.value = nom === 'cabine' && ecran === 'jeu' && !vis.attaque ? (1 - borne(vis.lampe, 0, 1)) * (eclaire() ? 0.35 : 1) : 0; u.vue.value = vis.vue;
+      { const ob = nom === 'cabine' && ecran === 'jeu' && !vis.attaque ? (1 - borne(vis.lampe, 0, 1)) * (eclaire() ? 0.35 : 1) : 0; u.obs.value = pied && dehorsMoi() ? u.obs.value + (ob - u.obs.value) * Math.min(1, dt * 5) : ob; } u.vue.value = vis.vue;
       const j = fiche(); u.cam.value = cam ? 1 : 0; u.neige.value = sonar ? 0 : Math.min(1, vis.neige); u.hyp.value = j && ecran === 'jeu' && !vis.attaque ? j.emprise : 0;
       // le signal qui meurt : l'image s'éteint, la neige reste un peu
       u.nuit.value = vis.noir * (sonar ? 0.06 : 1) * Math.pow(sig, 1.5) * mix(1, 0.55, vis.sol); u.sous.value = vis.sous || 0; u.eclair.value = vis.eclair;
-      rendre(temps);
+      rendre(temps, po);
       if (sonar) dessinerSonar(temps);
       $('sonar').style.opacity = sig;
     }
     // résolution adaptative
-    if (visible && brut < 0.5) { somme += brut; if (++compte >= 50) { cadence = 50 / somme; if (memo.qualite === 'auto') { if (cadence < 38 && echelle > 0.45 && ++lent >= 2) { echelle *= 0.82; lent = 0; taille(); } else if (cadence >= 38) lent = 0; } compte = 0; somme = 0; } }
+    if (visible && brut < 0.5) { somme += brut; if (++compte >= 50) { cadence = 50 / somme; if (memo.qualite === 'auto') { if (cadence < 38 && echelle > 0.45 && ++lent >= 2) { echelle *= 0.82; lent = 0; retailler = true; } else if (cadence >= 38) lent = 0; } compte = 0; somme = 0; } }
   }
 
   // --- partie ------------------------------------------------------------------
@@ -656,7 +733,7 @@
     if (ecran !== 'jeu') { vis.attaque = null; if (ev.survie) vis.sol = 1; else perdu(ev.par, ev.lieu); }
   }
 
-  const OU = { cabine: 'dans la cabine', babord: 'à bâbord', tribord: 'à tribord', atelier: 'dans l’atelier', hall: 'dans le hall', galerie: 'dans la galerie', tunnel: 'dans le tunnel', grotte: 'dans la grotte', jetee: 'sur la jetée' };
+  const OU = { cabine: 'dans la cabine', babord: 'à bâbord', tribord: 'à tribord', atelier: 'dans l’atelier', hall: 'dans le hall', galerie: 'dans la galerie', tunnel: 'dans le tunnel', grotte: 'dans la grotte', puits: 'dans l’escalier', jetee: 'sur la jetée' };
   function gagner() {
     const p = partie; p.aube = true; fermerPage(); $('fente').hidden = true; relacher(); lacherSouris(); for (const j of p.etat.joueurs) { j.moniteur = false; j.debout = true; } p.etat.panne = p.etat.moniteur = false; vis.gvit = 0; vis.attaque = null; vis.sol = 0; Son.silence(); Son.niveau('mer', 0.3); Son.niveau('large', 0.7, 1.6); Son.jouer('cloche'); Son.jouer('mouettes'); cacherRadio(); majMoniteur(); montrer('jeu');
     if (!p.niveaux && !memo.faites.includes(p.nuit)) memo.faites.push(p.nuit);
@@ -707,7 +784,7 @@
     const de = dehorsMoi() || (j && j.accu) || vis.souffle < 0.98; $('dehors').hidden = !de || !j || !j.debout || j.moniteur || !!vis.attaque;
     if (de && j) { $('b-souffle').style.transform = `scaleX(${vis.souffle})`; $('b-souffle').classList.toggle('vide', vis.epuise); ecrire($('d-torche'), j.cache ? 'Caché, torche éteinte' : moi.torche ? 'Torche allumée' : 'Torche éteinte'); $('d-torche').parentNode.hidden = !dehorsMoi(); $('d-accu').hidden = !j.accu; }
     $('b-courir').hidden = $('b-torche').hidden = !$('hud').classList.contains('doigt') || assis() || !j || !j.debout; $('b-torche').hidden = $('b-torche').hidden || !dehorsMoi(); ecrire($('b-torche'), moi.torche ? 'Éteindre la torche' : 'Allumer la torche'); ecrire($('b-courir'), doigtCourt ? 'Marcher' : 'Courir'); $('hud').classList.toggle('lit', !!moi.lecture);
-    if (assis() && S.role) { const g = $('plan-gens'), c2 = e.joueurs.filter((q) => q.id !== moi.id && q.lieu !== 'cabine').map((q) => q.id + CA.zone(q.lieu)).join(); if (g && g.dataset.c !== c2) { g.dataset.c = c2; g.innerHTML = e.joueurs.filter((q) => q.id !== moi.id && q.lieu !== 'cabine').map((q, i) => { const r = PLAN.find((p) => p[0] === CA.zone(q.lieu)); return r ? `<circle cx="${r[1] + 12 + i * 16}" cy="${r[2] + 11}" r="6" fill="${GA.EQUIPAGE[q.nom] ? GA.EQUIPAGE[q.nom].couleur : '#fff'}" stroke="#04201f"/>` : ''; }).join(''); } }
+    if (assis() && S.role) { const g = $('plan-gens'), c2 = e.joueurs.filter((q) => q.id !== moi.id && q.lieu !== 'cabine').map((q) => q.id + CA.zone(q.lieu)).join(); if (g && g.dataset.c !== c2) { g.dataset.c = c2; g.innerHTML = e.joueurs.filter((q) => q.id !== moi.id && q.lieu !== 'cabine').map((q, i) => { const r = PLAN.find((p) => p[0] === (q.lieu === 'puits' ? 'jetee' : CA.zone(q.lieu))); return r ? `<circle cx="${r[1] + 12 + i * 16}" cy="${r[2] + 11}" r="6" fill="${GA.EQUIPAGE[q.nom] ? GA.EQUIPAGE[q.nom].couleur : '#fff'}" stroke="#04201f"/>` : ''; }).join(''); } }
   }
   let tLieu = 0;
   function annoncer(t) { const q = $('lieu'); q.textContent = t; q.className = 'vu'; clearTimeout(tLieu); tLieu = setTimeout(() => (q.className = ''), 2200); }
@@ -868,11 +945,11 @@
     if (l > 1) { x /= l; z /= l; }
     if (j.cache || (moi.lecture && l > 0.3 && (fermerPage(), false))) { vis.bal += (0 - vis.bal) * Math.min(1, dt * 8); return; }
     vis.court = !!(touches.court || doigtCourt) && l > 0.4 && !vis.epuise && !moi.tenu;
-    const de = dehorsMoi(), v = (vis.court ? COURSE : de ? PAS_DEHORS : VITESSE) * (de ? 1 : 1 - 0.42 * borne(vis.eau / 0.9, 0, 1)) * (moi.tenu ? 0.3 : 1) * (j.accu ? 0.88 : 1) * dt, c = Math.cos(vis.yaw), n = Math.sin(vis.yaw), ax = moi.x, az = moi.z;
+    const de = dehorsMoi(), v = (vis.court ? COURSE : de ? PAS_DEHORS : VITESSE) * (1 - 0.42 * borne(profondeur(moi.lieu, moi.x, moi.z) / 0.9, 0, 1)) * (moi.tenu ? 0.3 : 1) * (j.accu ? 0.88 : 1) * dt, c = Math.cos(vis.yaw), n = Math.sin(vis.yaw), ax = moi.x, az = moi.z;
     moi.x += (x * c + z * n) * v; moi.z += (z * c - x * n) * v; buter(e); const lieu = CA.lieuDe(moi.esp, moi.x); if (lieu !== moi.lieu) { moi.lieu = lieu; annoncer(CA.NOMS[lieu]); if (lieu === 'cabine' || moi.tenu) relacher(); } const po = CA.franchie(moi.esp, moi.x, moi.z); if (po) { changerDeSalle(po); return; }
     const d = Math.hypot(moi.x - ax, moi.z - az), p = vis.pas; vis.pas += d * 1.35; vis.bal += (Math.min(1, d / Math.max(v, 1e-4)) - vis.bal) * Math.min(1, dt * 8);
     if (e.attente && vis.pas > 4) $('accueil').classList.add('court'); // le mot d'accueil se fait petit dès qu'on se promène
-    if (Math.floor(vis.pas) !== Math.floor(p)) { Son.jouer('soi', vis.court ? 1.2 : 0.8); if (de && moi.lieu !== 'jetee') Son.jouer('plouf', 0.2 + (vis.court ? 0.25 : 0), 0); else if (vis.eau > 0.1) Son.jouer('plouf', 0.35 + borne(vis.eau, 0, 0.6), 0); }
+    if (Math.floor(vis.pas) !== Math.floor(p)) { Son.jouer('soi', vis.court ? 1.2 : 0.8); const pr = profondeur(moi.lieu, moi.x, moi.z); if (pr > 0.03) Son.jouer('plouf', 0.2 + borne(pr, 0, 0.7) + (vis.court ? 0.2 : 0), 0); }
   }
   function buter(e) {
     const ronds = [], T0 = D.salles.cabine.tabouret.position; if (moi.esp === 'cabine') ronds.push([T0.x, T0.z, 0.2]);
@@ -881,8 +958,8 @@
   }
   // On franchit un sas : un battement de noir, et l'on ressort de l'autre côté, tourné comme il faut.
   function changerDeSalle(p) {
-    const a = CA.arrivee(p), q = a.porte, d = Math.atan2(q.n[0], q.n[1]) - Math.atan2(-p.n[0], -p.n[1]);
-    relacher(); moi.esp = CA.espace(a.lieu); moi.lieu = a.lieu; moi.x = a.x; moi.z = a.z; vis.yaw += d; if (doigt) doigt.y += d; if (glisse) glisse.y += d; vis.noir = 0.02; vis.haut = CA.sol(a.lieu, a.x, a.z); for (const o of D.portes) if (o.p === q) { o.but = 1; o.regler(1); }
+    const a = CA.traverser(p, moi.x, moi.z), q = a.porte, d = a.tour, P = D.portes.find((o) => o.p === p), Q = D.portes.find((o) => o.p === q);
+    relacher(); moi.esp = CA.espace(a.lieu); moi.lieu = a.lieu; moi.x = a.x; moi.z = a.z; vis.yaw += d; if (doigt) doigt.y += d; if (glisse) glisse.y += d; vis.haut += Q.y0 - P.y0; Q.but = 1; Q.regler(Math.max(P.k, 0.6));
     annoncer(CA.NOMS[a.lieu]); const e = etat(), j = fiche(); if (j) Object.assign(j, { x: moi.x, z: moi.z }); if (e && j && S.role !== 'invite') K.placer(e, moi.id, moi.lieu);
   }
   // Ce que l'on tient, au bord de l'image : la torche à droite, l'accumulateur devant soi.
@@ -890,16 +967,16 @@
   function mains(pied, t, dt) {
     const j = fiche(), ok = pied && !vis.attaque && j && j.debout; if (!torcheMain) return;
     torcheMain.visible = !!(ok && eclaire()); sacMain.visible = !!(ok && j.accu); const b = Math.sin(vis.pas * PI) * 0.012 * vis.bal, c = Math.cos(vis.pas * PI * 0.5) * 0.01 * vis.bal, co = vis.court ? 2 : 1;
-    torcheMain.position.set(0.3 + c * co, -0.31 + b * co + Math.sin(t * 1.1) * 0.003, -0.52); sacMain.position.set(-0.02 - c * co, -0.52 + b * co, -0.62);
+    torcheMain.position.set(0.3 + c * co, -0.31 + b * co + Math.sin(t * 1.1) * 0.003, -0.52); sacMain.position.set(-Math.min(0.37, 0.34 * camera.aspect) - c * co, -0.57 + b * co, -0.8);
   }
 
   // La souris est capturée au clic ; si la page l'interdit, on regarde en la glissant.
   const vue = $('vue');
-  function capturer() { if (capture || $('hud').classList.contains('doigt') || !vue.requestPointerLock || ecran !== 'jeu' || assis()) return; try { const p = vue.requestPointerLock(); if (p && p.catch) p.catch(() => echecs++); } catch (e) { echecs++; } }
+  function capturer() { if (capture || $('hud').classList.contains('doigt') || !vue.requestPointerLock || ecran !== 'jeu' || assis()) return; try { const p = vue.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { echecs++; } }
   function lacherSouris() { if (document.pointerLockElement) { volontaire = true; document.exitPointerLock(); } bord = { x: 0, y: 0 }; }
-  document.addEventListener('pointerlockerror', () => echecs++);
+  let libere = -9999; document.addEventListener('pointerlockerror', () => { if (performance.now() - libere > 2000) echecs++; });
   document.addEventListener('pointerlockchange', () => {
-    const oui = document.pointerLockElement === vue; if (oui) echecs = 0;
+    const oui = document.pointerLockElement === vue; if (oui) echecs = 0; else libere = performance.now();
     if (!oui && capture && !volontaire && ecran === 'jeu' && partie && !partie.aube && !vis.attaque) { capture = false; pause(); }
     capture = oui; volontaire = false; if (ecran === 'jeu') accueil();
   });
@@ -911,7 +988,8 @@
     if (ecran !== 'jeu' || !partie || assis() || vis.attaque) return;
     if (capture) { const s = 0.0022 * (memo.sens / 100); viser(vis.yaw - borne(ev.movementX, -260, 260) * s, vis.pit - borne(ev.movementY, -260, 260) * s); return; }
     if (glisse) { const s = 0.0042 * (memo.sens / 100); viser(glisse.y + (ev.clientX - glisse.x0) * s, glisse.p + (ev.clientY - glisse.y0) * s); if (Math.hypot(ev.clientX - glisse.x0, ev.clientY - glisse.y0) > 7) glisse.bouge = true; bord = { x: 0, y: 0 }; return; }
-    const z = (v) => Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.62) / 0.38, 1.4); bord = { x: z((ev.clientX / innerWidth) * 2 - 1), y: ev.target === vue ? z((ev.clientY / innerHeight) * 2 - 1) : 0 };
+    if (Math.abs(ev.movementX) < 200) viser(vis.yaw - ev.movementX * 0.0022 * (memo.sens / 100), vis.pit - ev.movementY * 0.0022 * (memo.sens / 100)); // sans capture, le regard suit quand même
+    const z = (v) => Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.86) / 0.14, 1.4); bord = { x: z((ev.clientX / innerWidth) * 2 - 1), y: ev.target === vue ? z((ev.clientY / innerHeight) * 2 - 1) : 0 };
   });
   document.addEventListener('mouseleave', () => (bord = { x: 0, y: 0 }));
   vue.addEventListener('pointerdown', (ev) => {
@@ -946,10 +1024,11 @@
   addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key.toLowerCase(); if (ecran === 'jeu' || ecran === 'intro') Son.demarrer();
-    if (k === 'escape') { if (ecran === 'jeu') { if (assis()) faire('asseoir', false); else pause(); } else if (ecran === 'pause') reprendre(); else if (ecran === 'carnet' || ecran === 'options') montrer(retour); else if (ecran === 'libre' || ecran === 'marees') retourMenu(); else if (ecran === 'coop') quitterSalon(); return; }
+    if (k === 'escape') { if (ev.repeat) return; if (ecran === 'jeu') { if (assis()) faire('asseoir', false); else pause(); } else if (ecran === 'pause') reprendre(true); else if (ecran === 'carnet' || ecran === 'options') montrer(retour); else if (ecran === 'libre' || ecran === 'marees') retourMenu(); else if (ecran === 'coop') quitterSalon(); return; }
     if (saisie(ev)) return;
     if (ecran === 'intro' && (k === ' ' || k === 'enter')) { ev.preventDefault(); lancer(); return; }
     if (ecran !== 'jeu' || !partie) return;
+    if (!capture && !ev.repeat && echecs < 4) capturer(); // la première touche de jeu reprend la souris
     if (partie.aube) { if ((k === ' ' || k === 'enter') && vis.finale > 1.5) partie.passer(); return; }
     if (assis()) {
       if (ev.repeat) return;
@@ -969,7 +1048,9 @@
   addEventListener('blur', toutLacher);
 
   function pause() { const e = etat(); if (!e || e.fin || vis.attaque) return; toutLacher(); $('p-coop').hidden = !S.role; $('p-coop').textContent = S.role ? 'La veille continue pendant la pause.' + (S.code ? ' Code de la partie : ' + S.code : '') : ''; $('p-menu').textContent = S.role === 'hote' ? 'Arrêter cette marée' : S.role ? 'Quitter la partie' : 'Quitter vers le menu'; montrer('pause'); if (!S.role) Son.pause(true); }
-  function reprendre() { Son.pause(false); montrer('jeu'); accueil(); majMoniteur(); capturer(); }
+  // Par la touche Échap, on ne redemande pas la souris tout de suite : le navigateur la
+  // rendrait au relâchement de cette même touche, et la pause reviendrait aussitôt.
+  function reprendre(parEchap) { Son.pause(false); montrer('jeu'); accueil(); majMoniteur(); if (parEchap !== true) capturer(); }
 
   // Le mot d'accueil, tant que la cloche n'a pas sonné.
   function accueil() {
@@ -1141,7 +1222,7 @@
   clic('m-coop', () => { dire(''); ouvrirSalon(); }); clic('co-ouvrir', ouvrirPartie); clic('co-entrer', rejoindre); clic('co-marees', marees); clic('co-menu', quitterSalon); clic('co-m-valider', validerManuel);
   $('co-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') rejoindre(); }); $('co-nom').addEventListener('input', (ev) => { memo.surnom = net(ev.target.value); garder(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
   clic('co-m-copier', () => { const t = $('co-m-sort'); t.select(); const ok = () => dire('Code copié. Collez-le dans un message.'); try { navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); }); } catch (e) { document.execCommand('copy'); ok(); } });
-  clic('m-carnet', () => carnet('menu')); clic('m-options', () => options('menu')); clic('p-reprendre', reprendre); clic('p-carnet', () => carnet('pause')); clic('p-options', () => options('pause')); clic('p-menu', retourMenu);
+  clic('m-carnet', () => carnet('menu')); clic('m-options', () => options('menu')); clic('p-reprendre', () => reprendre()); clic('p-carnet', () => carnet('pause')); clic('p-options', () => options('pause')); clic('p-menu', retourMenu);
   clic('d-encore', () => commencer(partie.nuit, partie.niveaux, true)); clic('d-menu', retourMenu); clic('g-suite', () => commencer(partie.nuit + 1)); clic('g-menu', retourMenu); clic('b-pause', pause); clic('l-menu', () => (S.role ? ouvrirSalon() : menu())); clic('r-couper', () => { if (partie) partie.radio = []; cacherRadio(); });
   document.querySelectorAll('.retour').forEach((b) => b.addEventListener('click', () => { if (retour === 'pause' && !partie) retourMenu(); else montrer(retour); }));
   $('e-intro').addEventListener('click', () => { if (ecran === 'intro') { lancer(); capturer(); } });
@@ -1170,7 +1251,7 @@
     for (const q of GA.ORDRE) { gard[q] = GA.creer(q); scene.add(gard[q].objet); }
     for (let i = 0; i < 6; i++) { const o = D.accumulateur(); o.visible = false; scene.add(o); sacs.push(o); }
     for (const l in CA.SALLES) for (const [x, y, z, ry] of CA.SALLES[l].pages) { const m = Tex.dessin(150, 200, (c) => { c.fillStyle = '#d9cfae'; c.fillRect(0, 0, 150, 200); c.fillStyle = 'rgba(40,52,70,.7)'; for (let i = 0; i < 13; i++) c.fillRect(14, 18 + i * 13, 80 + ((i * 29) % 42), 2.4); c.fillStyle = 'rgba(110,80,30,.25)'; c.beginPath(); c.arc(112, 160, 24, 0, 7); c.fill(); }, { side: THREE.DoubleSide, emissive: 0xffe2a0, emissiveIntensity: 0.25 }); m.emissiveMap = m.map; const f = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.26), m); f.position.set(x, y + 0.012, z); f.rotation.set(-PI / 2, 0, ry); f.visible = false; scene.add(f); feuilles[l] = f; }
-    torcheMain = Modeles.creer('torche', { color: 0x8a8a86 }).objet; torcheMain.rotation.set(0.06, PI + 0.1, 0.1); torcheMain.scale.setScalar(0.56); torcheMain.castShadow = false; sacMain = D.accumulateur(); sacMain.traverse((o) => { o.castShadow = false; }); for (const o of [torcheMain, sacMain]) { o.visible = false; camera.add(o); }
+    torcheMain = Modeles.creer('torche', { color: 0x8a8a86 }).objet; torcheMain.rotation.set(0.06, PI + 0.1, 0.1); torcheMain.scale.setScalar(0.56); torcheMain.castShadow = false; sacMain = D.accumulateur(); sacMain.scale.setScalar(0.8); sacMain.rotation.set(0.1, 0.42, 0.03); sacMain.traverse((o) => { o.castShadow = false; }); for (const o of [torcheMain, sacMain]) { o.visible = false; camera.add(o); }
     act = Acteurs.creer(bet, surPas); recenser();
     // premier rendu de chaque salle, pour qu'aucune ne saccade en jeu
     const noms = Object.keys(D.salles);

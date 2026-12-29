@@ -23,7 +23,7 @@ L'écoutille fermée use beaucoup la batterie, la lampe presque pas.
 
 ## Sortir de la cabine
 
-Toutes les salles se visitent à pied : cabine, coursive bâbord, atelier, hall, tunnel, coursive tribord, et retour ; la galerie et la jetée donnent sur le hall, la grotte sur le tunnel. Rien n'oblige à sortir, mais on y trouve :
+Toutes les salles se visitent à pied : cabine, coursive bâbord, atelier, hall, tunnel, coursive tribord, et retour ; la galerie donne sur le hall, la grotte sur le tunnel, et du hall un escalier de trente-quatre marches remonte jusqu'à la jetée. Les portes s'ouvrent sur la salle suivante, que l'on voit avant d'entrer. L'eau monte partout à la fois : quand la cabine se remplit, les autres salles aussi, et l'on y marche plus lentement. Un petit flotteur signale les accumulateurs noyés. Rien n'oblige à sortir, mais on y trouve :
 
 - des **accumulateurs**, à rapporter un par un au râtelier de la cabine (+18 % de batterie) ;
 - trois commandes à tenir : remplir le tube de La Vive (galerie), fermer le clapet du conduit de Coquette (atelier, 60 s), relancer le manège qui rappelle Lison (grotte, 40 s) ;
@@ -67,7 +67,7 @@ node build.js                    # génère dist/minuit-a-kermor.html
 - `src/reseau.js` : liaison entre joueurs ; `src/app.js` : déplacement, gestes, salon, rendu, déroulement
 - `src/modeles.js` : lecture des modèles et des matières rangés dans `assets/`
 - `src/creatures.js`, `src/gardiens.js`, `src/rooms.js`, `src/textures.js` : pensionnaires, joueurs, décors, matières
-- `src/shaders.js` : houle, océan, ciel, lumière volumétrique, brume, ombres de contact, murs ruisselants
+- `src/shaders.js` : houle, océan, ciel, brume et lumière diffusée, débordement des lumières, ombres de contact, murs ruisselants
 - `src/acteurs.js` : mise en scène des déplacements et poursuites ; `src/audio.js` : synthèse sonore ; `src/textes.js` : scénario et crédits
 - `outils/` : préparation des modèles (`recuire.py` refait un scan avec moins de triangles et une texture recuite, `modeles.mjs` allège, articule et range selon `recettes.mjs`, `matieres.py` prépare les surfaces). Les fichiers d'origine ne sont pas dans le dépôt.
 - `vendor/` : three.js r160 (licence MIT) et polices Limelight, Barlow Semi Condensed, Kalam (licence SIL OFL)

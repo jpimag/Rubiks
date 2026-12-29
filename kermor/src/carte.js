@@ -10,7 +10,7 @@
   const espace = (l) => ESPACE[l] || l;
   const zone = (l) => (l === 'porte' ? 'babord' : l === 'seuil' ? 'tribord' : l);
 
-  const NOMS = { cabine: 'Cabine de veille', babord: 'Coursive bâbord', tribord: 'Coursive tribord', atelier: 'Atelier de restauration', hall: 'Hall des visiteurs', galerie: 'Galerie des scaphandres', tunnel: 'Tunnel de verre', grotte: 'Grotte des abysses', jetee: 'La jetée' };
+  const NOMS = { cabine: 'Cabine de veille', babord: 'Coursive bâbord', tribord: 'Coursive tribord', atelier: 'Atelier de restauration', hall: 'Hall des visiteurs', galerie: 'Galerie des scaphandres', tunnel: 'Tunnel de verre', grotte: 'Grotte des abysses', puits: 'Escalier de la jetée', jetee: 'La jetée' };
 
   // portes : vers une salle, position sur le mur, n = direction qui rentre dans la salle.
   // murs : rectangles [x0, z0, x1, z1] ; ronds : [x, z, rayon].
@@ -48,11 +48,11 @@
       ],
       cachettes: [{ x: 1.95, z: 2.78, cap: 0, devant: [1.95, 2.0], nom: 'le casier' }],
       oeuvre: { id: 'clapet', p: [-3.68, 1.2, -1.75] },
-      accus: [[1.0, 0, -1.95], [2.75, 0.74, -2.86], [2.9, 0, 3.05]], pages: [[-1.9, 0.975, -2.42, 0.4]],
+      accus: [[1.0, 0, -1.95], [2.95, 0.922, -2.9, -0.12], [2.9, 0, 3.05]], pages: [[-1.9, 0.975, -2.42, 0.4]],
     },
     hall: {
       boite: [-5.5, -5, 5.5, 5],
-      portes: [{ vers: 'galerie', x: 1.3, z: -5, n: [0, 1] }, { vers: 'atelier', x: 5.5, z: -0.4, n: [-1, 0] }, { vers: 'tunnel', x: 5.5, z: 2.7, n: [-1, 0] }, { vers: 'jetee', x: -1.5, z: 5, n: [0, -1] }],
+      portes: [{ vers: 'galerie', x: 1.3, z: -5, n: [0, 1] }, { vers: 'atelier', x: 5.5, z: -0.4, n: [-1, 0] }, { vers: 'tunnel', x: 5.5, z: 2.7, n: [-1, 0] }, { vers: 'puits', x: -1.5, z: 5, n: [0, -1], titre: 'Jetée' }],
       murs: [[2.1, -3.98, 4.7, -3.22], [-3.78, -1.33, -1.62, -0.57], [-1.42, -4.25, -1.28, -2.83], [-1.42, -2.96, -0.4, -2.84]],
       ronds: [[-4.31, -2, 0.36], [4.31, -2, 0.36], [-0.4, -2.9, 0.34], [0.55, -2.9, 0.1], [-5.0, -3.35, 0.38]],
       meubles: [
@@ -75,7 +75,7 @@
       portes: [{ vers: 'grotte', x: 0, z: -7, n: [0, 1] }, { vers: 'hall', x: -2, z: 6.8, n: [1, 0] }, { vers: 'tribord', x: 2, z: 6.8, n: [-1, 0] }],
       murs: [[-5, -12, -1.14, 5.6], [1.14, -12, 5, 5.6], [-5, -12, -0.6, -7], [0.6, -12, 5, -7], [-5, 5.4, -2, 6.2], [2, 5.4, 5, 6.2], [-5, 7.4, -2, 10], [2, 7.4, 5, 10], [-5, 8, 5, 10]],
       meubles: [['bidon', 1.62, 0, 7.62, 1, 1, 0.31], ['bouee', 0, 1.7, 7.92, PI, 1], ['caisse', -1.18, 0, 7.66, PI / 2, 0.9, [0.7, 0.32]], ['lance', 1.92, 1.4, 5.95, -PI / 2, 0.9]],
-      accus: [[-0.78, 0, -5.6], [-1.3, 0.35, 7.66]], pages: [[0.75, 0.02, -3.0, 0.8]],
+      accus: [[-0.78, 0, -5.6], [-1.3, 0.552, 7.66, 0.08]], pages: [[0.75, 0.02, -3.0, 0.8]],
     },
     grotte: {
       cercle: [0, -0.1, 3.2],
@@ -85,12 +85,20 @@
       oeuvre: { id: 'manege', p: [1.6, 1.05, 2.0] },
       accus: [[0.55, 0, -2.85], [-1.6, 0, 1.75]], pages: [[-2.68, 0.46, -0.75, 1.9]],
     },
+    // La remontée : deux volées de dix-sept marches dans un caisson de fer, du fond à la surface.
+    puits: {
+      boite: [-1.75, -4.6, 1.75, 4.6], volee: { h: 3.2, z: 2.6, marches: 17 },
+      portes: [{ vers: 'hall', x: 0.9, z: 4.6, n: [0, -1] }, { vers: 'jetee', x: -0.9, z: 4.6, n: [0, -1], y: 6.4 }],
+      murs: [[-0.07, -2.72, 0.07, 6.2]],
+      meubles: [['bouee', 0, 4.75, -4.53, 0, 1], ['caisse', 1.3, 3.2, -4.28, 0.04, 0.8, [0.36, 0.28]], ['lance', -1.68, 7.75, 3.4, PI / 2, 0.9]],
+      accus: [[1.3, 3.692, -4.28, 0.1]], pages: [],
+    },
     jetee: {
       sol: 1.2, allee: { x: (z) => Math.sin(((7 - z) / 2.35) * 0.23) * 0.5, l: 1.02, z0: -19.6, z1: 7.7 },
-      portes: [{ vers: 'hall', x: 0, z: 7.9, n: [0, -1] }],
+      portes: [{ vers: 'puits', x: 0, z: 7.9, n: [0, -1], titre: 'Océanarium' }],
       murs: [[-4, 7.9, -0.6, 12], [0.6, 7.9, 4, 12]],
       meubles: [['ancre', 0.95, 1.2, -9.4, -1.2, 0.72, 0.3], ['caisse', 0.72, 1.2, 4.1, 0.05, 0.9, [0.33, 0.7]], ['tonneau', 0.98, 1.2, -14.6, 0.5, 0.95, 0.38], ['bouee', -0.95, 2.7, 7.86, PI, 1]],
-      accus: [[0.72, 1.55, 4.1], [0.7, 1.2, -18.6]], pages: [[0.9, 2.06, -14.6, 0.4]],
+      accus: [[0.72, 1.752, 4.1, 1.6], [0.7, 1.2, -18.6]], pages: [[0.9, 2.06, -14.6, 0.4]],
     },
   };
 
@@ -135,14 +143,23 @@
 
   const lieuDe = (esp, x) => (esp !== 'cabine' ? esp : x < -3.46 ? 'babord' : x > 3.46 ? 'tribord' : 'cabine');
   // La porte franchie, s'il y en a une ; puis l'endroit où l'on ressort.
-  const franchie = (esp, x, z) => SALLES[esp].portes.find((p) => { const e = dansPorte(p, x, z); return e.prof > 0.62 && e.ecart < 0.7; }) || null;
+  // SEUIL : à mi-passage, là où une salle cède la place à l'autre.
+  const SEUIL = 0.62;
+  const franchie = (esp, x, z) => SALLES[esp].portes.find((p) => { const e = dansPorte(p, x, z); return e.prof > SEUIL && e.ecart < 0.7; }) || null;
   const retour = (p) => SALLES[espace(p.vers)].portes.find((q) => q.vers === p.de);
   const arrivee = (p, prof) => { const q = retour(p), k = prof === undefined ? 0.3 : prof; return { lieu: p.vers, x: q.x - q.n[0] * k, z: q.z - q.n[1] * k, cap: Math.atan2(-q.n[0], -q.n[1]), porte: q }; };
+  // Le même point vu de la salle d'en face : les deux moitiés du passage se prolongent.
+  function traverser(p, x, z) {
+    const q = retour(p), dx = x - p.x, dz = z - p.z, lat = -(dx * p.n[1] - dz * p.n[0]), prof = 2 * SEUIL + dx * p.n[0] + dz * p.n[1];
+    return { lieu: p.vers, x: q.x - q.n[0] * prof + q.n[1] * lat, z: q.z - q.n[1] * prof - q.n[0] * lat, porte: q, tour: Math.atan2(q.n[0], q.n[1]) - Math.atan2(-p.n[0], -p.n[1]) };
+  }
   const porteVers = (de, vers) => SALLES[espace(de)].portes.find((p) => p.vers === vers && p.de === zone(de));
 
   // Hauteur du sol : socles de la galerie, estrade du manège, jetée.
   const pas = (a, b, x) => { const t = borne((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, SOCLES = [[-3.35, -2.2], [-1.9, -2.2], [-0.45, -2.2]];
-  const sol = (lieu, x, z) => lieu === 'galerie' ? 0.27 * (1 - pas(0.6, 1.05, Math.min(...SOCLES.map((p) => Math.hypot(x - p[0], z - p[1]))))) : lieu === 'grotte' ? 0.23 * (1 - pas(1.15, 1.6, Math.hypot(x + 0.5, z + 1.1))) : (SALLES[lieu] && SALLES[lieu].sol) || 0;
+  // Les volées du puits, l'une à droite en montant, l'autre à gauche au retour.
+  const volees = (x, z) => { const { h, z: d } = SALLES.puits.volee; return x > 0 ? h * borne((d - z) / (2 * d), 0, 1) : h + h * borne((z + d) / (2 * d), 0, 1); };
+  const sol = (lieu, x, z) => lieu === 'puits' ? volees(x, z) : lieu === 'galerie' ? 0.27 * (1 - pas(0.6, 1.05, Math.min(...SOCLES.map((p) => Math.hypot(x - p[0], z - p[1]))))) : lieu === 'grotte' ? 0.23 * (1 - pas(1.15, 1.6, Math.hypot(x + 0.5, z + 1.1))) : (SALLES[lieu] && SALLES[lieu].sol) || 0;
 
   // --- chemins ------------------------------------------------------------------
   // Une grille par salle, calculée une fois : de quoi contourner les meubles.
@@ -194,6 +211,6 @@
     return [borne(x, b[0] - 0.9, b[2] + 0.9), borne(z, b[1] - 0.9, b[3] + 0.9)];
   }
 
-  root.Carte = { L, ZA, ZB, ZP, X0, X1, DC, SALLES, NOMS, LIENS, espace, zone, buter, lieuDe, franchie, retour, arrivee, porteVers, dansPorte, sol, ecart, borner, chemin, droit, grille };
+  root.Carte = { SEUIL, traverser, L, ZA, ZB, ZP, X0, X1, DC, SALLES, NOMS, LIENS, espace, zone, buter, lieuDe, franchie, retour, arrivee, porteVers, dansPorte, sol, ecart, borner, chemin, droit, grille };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Carte;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

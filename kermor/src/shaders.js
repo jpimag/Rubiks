@@ -1,8 +1,8 @@
-// Shaders : houle de Gerstner, océan, ciel à diffusion atmosphérique, lumière
-// volumétrique et brume au sol, ombres de contact, murs ruisselants, gouttes.
+// Shaders : houle de Gerstner, océan, ciel à diffusion atmosphérique, brume et
+// lumière diffusée, ombres de contact, murs ruisselants, gouttes.
 (function () {
   'use strict';
-  const temps = { value: 0 };
+  const temps = { value: 0 }, niveau = { value: -9 }; // niveau : hauteur de l'eau dans la salle dessinée
 
   // Somme de vagues de Gerstner : renvoie le déplacement et la normale.
   const GERSTNER = `
@@ -56,9 +56,9 @@
   // traînée brillante ; au sol, l'humidité stagne par plaques.
   function mouiller(m, force) {
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uT = temps; sh.uniforms.uMouille = { value: force };
+      sh.uniforms.uT = temps; sh.uniforms.uNiv = niveau; sh.uniforms.uMouille = { value: force };
       sh.vertexShader = 'varying vec3 vPm; varying vec3 vNm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPm = (modelMatrix * vec4(transformed, 1.)).xyz; vNm = mat3(modelMatrix) * objectNormal;');
-      sh.fragmentShader = `uniform float uT, uMouille; varying vec3 vPm; varying vec3 vNm;
+      sh.fragmentShader = `uniform float uT, uMouille, uNiv; varying vec3 vPm; varying vec3 vNm;
         float hm(float n){ return fract(sin(n * 91.345) * 47453.545); }
         float hm2(vec2 p){ p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
         float nm(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hm2(i), hm2(i + vec2(1., 0.)), f.x), mix(hm2(i + vec2(0., 1.)), hm2(i + vec2(1., 1.)), f.x), f.y); }
@@ -76,7 +76,8 @@
           float zone = smoothstep(.38, .62, nm(qm * vec2(.8, .22) + 3.7)), presM = smoothstep(9., 3., length(vViewPosition));
           vec3 fm = (filet(qm, .21, .22, 1.) + filet(qm + 3.3, .13, .34, 40.) * .7) * paroi * zone * uMouille;
           float flaque = solM * smoothstep(.46, .68, nm(vPm.xz * 1.15) * .7 + nm(vPm.xz * 3.1) * .3) * uMouille;
-          float hum = clamp(fm.z + paroi * zone * .30 + flaque, 0., 1.);
+          float li = vPm.y - uNiv, bande = smoothstep(.10 + .22 * nm(qm * vec2(2.6, .7)), 0., li) * step(-.05, li); // l'eau remonte un peu dans les murs
+          float hum = clamp(fm.z + paroi * zone * .30 + flaque + bande * paroi, 0., 1.);
           diffuseColor.rgb *= 1. - .45 * hum; roughnessFactor = mix(roughnessFactor, .07, clamp(fm.x * 1.3 + fm.z * .45 + flaque * .92, 0., .96));`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           { vec3 tm = abs(Nm.x) > abs(Nm.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.);
@@ -191,41 +192,83 @@
         vec3 hor = texture2D(carte, versCarte(normalize(vec3(-v.x, .012, -v.z)))).rgb; c = mix(c, hor, 1. - exp(-D * .0042)); gl_FragColor = vec4(c, 1.); }`,
   });
 
-  // --- lumière volumétrique ------------------------------------------------------
-  // On avance le long de chaque rayon ; à chaque pas, la carte d'ombre dit si
-  // l'air est éclairé. Les silhouettes découpent donc de vrais faisceaux.
+  // --- brume et lumière diffusée ---------------------------------------------------
+  // Un bruit doux qui se répète sans couture : quatre motifs, un par canal.
+  function bruitBrume() {
+    const N = 128, d = new Uint8Array(N * N * 4), g = (n, k) => { const t = new Float32Array(n * n); let s = 7919 * (k + 1) + n; for (let i = 0; i < t.length; i++) { s = (s * 16807) % 2147483647; t[i] = s / 2147483647; } return t; };
+    for (let k = 0; k < 4; k++) {
+      const oct = [4, 8, 16, 32].map((n) => [n, g(n, k)]), v = new Float32Array(N * N); let mn = 9, mx = -9;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let a = 0, p = 0.53; for (const [n, t] of oct) { const u = (x / N) * n, w = (y / N) * n, x0 = u | 0, y0 = w | 0, l = (q) => q * q * (3 - 2 * q), fx = l(u - x0), fy = l(w - y0), x1 = (x0 + 1) % n, y1 = (y0 + 1) % n; a += p * ((t[y0 * n + x0] * (1 - fx) + t[y0 * n + x1] * fx) * (1 - fy) + (t[y1 * n + x0] * (1 - fx) + t[y1 * n + x1] * fx) * fy); p *= 0.5; } v[y * N + x] = a; mn = Math.min(mn, a); mx = Math.max(mx, a); }
+      for (let i = 0; i < v.length; i++) d[i * 4 + k] = Math.round(((v[i] - mn) / (mx - mn)) * 255);
+    }
+    const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  }
+  // On avance le long de chaque rayon. L'air chargé d'eau éteint ce qui est derrière lui
+  // (loi de Beer-Lambert) et renvoie vers l'œil une part de chaque lampe, surtout quand
+  // elle est face à nous (fonction de phase à deux lobes). La carte d'ombre dit à chaque
+  // pas si l'air est éclairé : les silhouettes découpent de vrais faisceaux.
+  // Résultat : rvb = lumière diffusée, a = ce qui passe de la lumière d'arrière-plan.
   function volumetrie() {
-    const m = new THREE.ShaderMaterial({
+    const v3 = () => new THREE.Vector3();
+    return new THREE.ShaderMaterial({
       depthTest: false,
       uniforms: {
-        nappe: { value: 0 }, prof: { value: null }, inv: { value: new THREE.Matrix4() }, oeil: { value: new THREE.Vector3() }, t: temps, nb: { value: 14 }, dens: { value: 1 },
-        lP: { value: [new THREE.Vector3(), new THREE.Vector3()] }, lD: { value: [new THREE.Vector3(), new THREE.Vector3()] }, lC: { value: [new THREE.Vector3(), new THREE.Vector3()] }, lA: { value: [new THREE.Vector2(), new THREE.Vector2()] },
+        nappe: { value: 0 }, sol: { value: 0 }, prof: { value: null }, bruit: { value: bruitBrume() }, inv: { value: new THREE.Matrix4() }, oeil: { value: v3() }, t: temps, nb: { value: 14 }, dens: { value: 0.04 }, port: { value: 16 }, amb: { value: v3() },
+        lP: { value: [v3(), v3()] }, lD: { value: [v3(), v3()] }, lC: { value: [v3(), v3()] }, lA: { value: [new THREE.Vector2(), new THREE.Vector2()] },
         lM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, o0: { value: null }, o1: { value: null },
-        pP: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, pC: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+        pP: { value: [0, 1, 2, 3, 4].map(v3) }, pC: { value: [0, 1, 2, 3, 4].map(v3) },
       },
-      vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      vertexShader: plein,
       fragmentShader: `
         #include <packing>
-        uniform sampler2D prof, o0, o1; uniform mat4 inv; uniform vec3 oeil; uniform float t, dens, nappe; uniform int nb;
-        uniform vec3 lP[2], lD[2], lC[2]; uniform vec2 lA[2]; uniform mat4 lM[2]; uniform vec3 pP[3], pC[3]; varying vec2 u;
-        float hg(float c, float g){ return (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * c, 1.5)); }
+        uniform sampler2D prof, bruit, o0, o1; uniform mat4 inv; uniform vec3 oeil, amb; uniform float t, dens, nappe, sol, port; uniform int nb;
+        uniform vec3 lP[2], lD[2], lC[2]; uniform vec2 lA[2]; uniform mat4 lM[2]; uniform vec3 pP[5], pC[5]; varying vec2 u;
+        float hg(float c, float g){ float k = 1. + g * g - 2. * g * c; return (1. - g * g) / (12.566 * k * sqrt(k)); }
+        float phase(float c){ return .72 * hg(c, .68) + .28 * hg(c, -.22); } // gouttelettes : fort vers l'avant, un peu vers l'arrière
         float jour(sampler2D o, mat4 M, vec3 x){ vec4 s = M * vec4(x, 1.); s.xyz /= s.w; if (s.x < 0. || s.x > 1. || s.y < 0. || s.y > 1. || s.z > 1.) return 1.; return step(s.z - .0015, unpackRGBAToDepth(texture2D(o, s.xy))); }
-        vec3 lampe(int i, vec3 x, vec3 r, float ombre){ vec3 v = x - lP[i]; float d = length(v); v /= d; float c = smoothstep(lA[i].x, lA[i].y, dot(v, lD[i])); return lC[i] * c * ombre * (hg(dot(v, -r), .45) + .03) / (pow(d, 1.6) + .35); }
+        float brume(vec3 x){ // des bancs qui dérivent, plus denses au ras du sol
+          vec2 a = texture2D(bruit, x.xz * .085 + vec2(t * .0065, -t * .0042) + x.y * .031).rg, b = texture2D(bruit, x.zy * vec2(.17, .23) + vec2(-t * .0085, t * .0058) + x.x * .043).ba;
+          float n = a.x * .5 + b.x * .3 + a.y * b.y * .5, h = max(x.y - sol, 0.);
+          return .35 + 1.5 * smoothstep(.22, .86, n) + nappe * exp(-h * 2.1) * (.25 + 1.5 * smoothstep(.3, .8, a.y * .6 + b.y * .4)); }
+        vec3 lampe(int i, vec3 x, vec3 r, float ombre){ vec3 v = x - lP[i]; float d = length(v); v /= d; float c = smoothstep(lA[i].x, mix(lA[i].y, 1., .7), dot(v, lD[i])); return lC[i] * (c * ombre * phase(dot(v, -r)) * exp(-dens * d) / (pow(d, 1.7) + .06) * smoothstep(0., 1.7, d)); }
         void main(){
-          float z = texture2D(prof, u).r; vec4 h = inv * vec4(vec3(u, z) * 2. - 1., 1.); vec3 r = h.xyz / h.w - oeil; float L = min(length(r), 15.); r = normalize(r);
-          float ds = L / float(nb), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec3 s = vec3(0.);
-          for (int i = 0; i < 28; i++) { if (i >= nb) break; vec3 x = oeil + r * (float(i) + j) * ds;
-            float f = .72 + .28 * sin(x.x * 1.9 + t * .21 + sin(x.y * 2.3 - t * .17) * 1.4) * sin(x.z * 1.7 - t * .13 + x.y); // volutes d'humidité
-            f *= 1. + nappe * exp(-max(x.y, 0.) * 2.6) * (.55 + .45 * sin(x.x * 1.3 - t * .33 + sin(x.z * 1.1 + t * .19) * 1.7)); // la brume rampe au ras du sol
-            vec3 l = vec3(0.);
+          float z = texture2D(prof, u).r; vec4 h = inv * vec4(vec3(u, z) * 2. - 1., 1.); vec3 r = h.xyz / h.w - oeil; float L0 = length(r), L = min(L0, port); r = normalize(r);
+          float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), T = 1., a = 0.; vec3 s = vec3(0.);
+          for (int i = 0; i < 28; i++) { if (i >= nb) break; // des pas courts près de l'œil, plus longs au loin
+            float b = pow(float(i + 1) / float(nb), 1.4) * L, ds = b - a; vec3 x = oeil + r * (a + j * ds); a = b;
+            float k = dens * brume(x), e = exp(-k * ds); vec3 l = amb;
             if (lC[0].g > 0.) l += lampe(0, x, r, jour(o0, lM[0], x));
             if (dot(lC[1], vec3(1.)) > 0.) l += lampe(1, x, r, jour(o1, lM[1], x));
-            s += l * f * exp(-(float(i) + j) * ds * .09) * ds; }
-          for (int i = 0; i < 3; i++) { vec3 q = oeil - pP[i]; float b = dot(r, q), hh = sqrt(max(dot(q, q) - b * b, .004)); s += pC[i] * (atan((L + b) / hh) - atan(b / hh)) / hh * .006; } // halo exact d'une source ponctuelle
-          gl_FragColor = vec4(min(s * dens, vec3(6.)), 1.); }`,
+            s += l * T * (1. - e); T *= e; }
+          for (int i = 0; i < 5; i++) { if (dot(pC[i], vec3(1.)) <= 0.) continue; // halo d'une petite lampe : l'intégrale exacte, sans bord visible
+            vec3 q = oeil - pP[i]; float b = dot(r, q), hh = sqrt(max(dot(q, q) - b * b, 0.) + .075), D = length(q);
+            s += pC[i] * (dens * .0796 * 1.35 * exp(-dens * D)) * (atan((L0 + b) / hh) - atan(b / hh)) / hh; }
+          gl_FragColor = vec4(min(s, vec3(8.)), T); }`,
     });
-    return m;
   }
+  // Flou croisé qui respecte les arêtes : la brume ne bave pas d'un objet sur l'autre.
+  const lisserBrume = () => new THREE.ShaderMaterial({
+    depthTest: false, uniforms: { a: { value: null }, prof: { value: null }, d: { value: new THREE.Vector2() }, pf: { value: new THREE.Vector2() } }, vertexShader: plein,
+    fragmentShader: `uniform sampler2D a, prof; uniform vec2 d, pf; varying vec2 u; float dist(vec2 q){ return pf.y / (texture2D(prof, q).r * 2. - 1. + pf.x); }
+      void main(){ float c = dist(u); vec4 s = texture2D(a, u); float w = 1.; for (int i = -4; i <= 4; i++) { if (i == 0) continue; vec2 q = u + d * float(i); float g = dist(q), k = exp(-float(i * i) * .1) / (1. + pow(abs(g - c) / (.08 + c * .05), 2.) * 6.); s += texture2D(a, q) * k; w += k; } gl_FragColor = s / w; }`,
+  });
 
-  window.Nuances = { temps, eau, mouiller, occlusion, lisser, OBJECTIF, ciel, preparerCiel, domeMat, oceanMat, volumetrie };
+  // --- diffusion dans l'objectif et dans l'air ---------------------------------------
+  // L'image est réduite de moitié en moitié, puis remontée : chaque lumière s'étale
+  // d'autant moins fort qu'on s'en éloigne, sans seuil ni bord.
+  const reduire = () => new THREE.ShaderMaterial({
+    depthTest: false, uniforms: { a: { value: null }, d: { value: new THREE.Vector2() }, pre: { value: 0 } }, vertexShader: plein,
+    fragmentShader: `uniform sampler2D a; uniform vec2 d; uniform float pre; varying vec2 u;
+      vec3 l(float x, float y){ vec3 c = texture2D(a, u + d * vec2(x, y)).rgb; float m = c.r + c.g + c.b; return m >= 0. && m < 1e5 ? min(c, vec3(24.)) : vec3(0.); }
+      vec4 g(vec3 a, vec3 b, vec3 c, vec3 e, float k){ vec3 m = (a + b + c + e) * .25; float w = pre > .5 ? k / (1. + max(m.r, max(m.g, m.b))) : k; return vec4(m * w, w); }
+      void main(){ vec3 A = l(-2., 2.), B = l(0., 2.), C = l(2., 2.), D = l(-2., 0.), E = l(0., 0.), F = l(2., 0.), G = l(-2., -2.), H = l(0., -2.), I = l(2., -2.);
+        vec4 s = g(l(-1., 1.), l(1., 1.), l(-1., -1.), l(1., -1.), .5) + g(A, B, D, E, .125) + g(B, C, E, F, .125) + g(D, E, G, H, .125) + g(E, F, H, I, .125); gl_FragColor = vec4(s.rgb / s.a, 1.); }`,
+  });
+  const remonter = () => new THREE.ShaderMaterial({
+    depthTest: false, uniforms: { a: { value: null }, b: { value: null }, d: { value: new THREE.Vector2() }, k: { value: 0.6 } }, vertexShader: plein,
+    fragmentShader: `uniform sampler2D a, b; uniform vec2 d; uniform float k; varying vec2 u; vec3 l(float x, float y){ return texture2D(b, u + d * vec2(x, y)).rgb; }
+      void main(){ vec3 s = l(0., 0.) * .25 + (l(1., 0.) + l(-1., 0.) + l(0., 1.) + l(0., -1.)) * .125 + (l(1., 1.) + l(-1., 1.) + l(1., -1.) + l(-1., -1.)) * .0625; gl_FragColor = vec4(mix(texture2D(a, u).rgb, s, k), 1.); }`,
+  });
+
+  window.Nuances = { temps, niveau, eau, mouiller, occlusion, lisser, OBJECTIF, ciel, preparerCiel, domeMat, oceanMat, volumetrie, lisserBrume, reduire, remonter };
 })();

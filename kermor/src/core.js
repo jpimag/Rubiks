@@ -91,9 +91,9 @@
   // --- hors de la cabine ------------------------------------------------------
   // On peut sortir, chercher des accumulateurs et agir sur les salles, mais ce qui
   // rôde y rôde aussi. Une cabine vide ne se défend pas : elle est saccagée.
-  const DEHORS = ['babord', 'tribord', 'atelier', 'hall', 'galerie', 'tunnel', 'grotte', 'jetee'];
+  const DEHORS = ['babord', 'tribord', 'atelier', 'hall', 'galerie', 'tunnel', 'grotte', 'puits', 'jetee'];
   const CACHETTES = { atelier: 1, hall: 1, galerie: 1 };
-  const ACCUS = { atelier: 3, hall: 3, galerie: 3, tunnel: 2, grotte: 2, jetee: 2 }; // emplacements par salle
+  const ACCUS = { atelier: 3, hall: 3, galerie: 3, tunnel: 2, grotte: 2, puits: 1, jetee: 2 }; // emplacements par salle
   const ACCU = { gain: 18, nombre: 3, retour: 45 };
   // Commandes à tenir dans les salles : remplir le tube de La Vive, fermer le clapet
   // des conduits, relancer le manège pour rappeler Lison.

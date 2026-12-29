@@ -38,6 +38,8 @@
     for (let i = 0; i < f.n; i++) { for (let q = 0; q < 3; q++) { P[i * 3 + q] = f.min[q] + (p[i * 3 + q] / 65535) * f.e; N[i * 3 + q] = m[i * 3 + q] / 127; } U[i * 2] = u[i * 2] / 65535; U[i * 2 + 1] = u[i * 2 + 1] / 65535; }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
     g.setIndex(new THREE.BufferAttribute(vue(f, 'x', f.n > 65535 ? Uint32Array : Uint16Array), 1));
+    // Une normale nulle donne des points noirs : on la remplace par celle de la face.
+    { const X = g.index.array, a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0), nul = (i) => Math.abs(N[i * 3]) + Math.abs(N[i * 3 + 1]) + Math.abs(N[i * 3 + 2]) < 0.3; for (let i = 0; i < X.length; i += 3) for (let q = 0; q < 3; q++) { const k = X[i + q]; if (!nul(k)) continue; a.fromArray(P, X[i] * 3); b.fromArray(P, X[i + 1] * 3).sub(a); c.fromArray(P, X[i + 2] * 3).sub(a); b.cross(c); if (b.lengthSq() > 0) b.normalize().toArray(N, k * 3); else N[k * 3 + 1] = 1; } }
     if (f.os) { g.setAttribute('skinIndex', new THREE.BufferAttribute(vue(f, 'j', Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(vue(f, 'w', Uint8Array), 4, true)); }
     return (geos[nom] = g);
   }
