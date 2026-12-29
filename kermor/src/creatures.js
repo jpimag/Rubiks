@@ -59,10 +59,22 @@
     return geo;
   }
 
-  // --- Anselme : le scaphandre vide, plein d'yeux ---------------------------
+  // --- Les scaphandriers de la galerie ----------------------------------------
+  // Quatre combinaisons, et dans chaque casque un locataire différent :
+  //   anselme  des yeux de coquille Saint-Jacques, tient le volant de la vanne
+  //   odile    une anémone, casque émaillé à large vitre, tient une masse
+  //   firmin   une murène, trapu, casque à cage, tient une gaffe
+  //   barnabe  un seul œil de poulpe, grand, casque de fonte, tient une lanterne
+  const TENUES = {
+    anselme: { graine: 91, taille: [1, 1, 1], casque: 'rond' },
+    odile: { graine: 57, taille: [0.9, 0.97, 0.9], casque: 'email', toile: 0x8fa596, metal: 0xb7c3b6 },
+    firmin: { graine: 33, taille: [1.13, 0.87, 1.13], casque: 'cage', toile: 0xb06a3c, metal: 0x7d5236 },
+    barnabe: { graine: 74, taille: [0.95, 1.1, 0.95], casque: 'fonte', toile: 0x59697c, metal: 0x4b5557 },
+  };
   function scaphandre(opt) {
-    const o = opt || {}, T = Tex.mat;
-    const toile = T('toile', 2, 2), cuivre = T('cuivre', 1, 1, { metalness: 0.75 });
+    const o = Object.assign({ qui: 'anselme' }, opt), tenue = TENUES[o.qui], T = Tex.mat, qui = o.qui; o.graine = o.graine || tenue.graine;
+    const toile = T('toile', 2, 2, tenue.toile ? { color: tenue.toile } : undefined);
+    const cuivre = qui === 'anselme' ? T('cuivre', 1, 1, { metalness: 0.75 }) : qui === 'odile' ? T('porcelaine', 1, 1, { color: tenue.metal, metalness: 0.15 }) : T('rouille', 1, 1, { color: tenue.metal, metalness: 0.6 });
     const plomb = new THREE.MeshStandardMaterial({ color: 0x4a4d50, metalness: 0.7, roughness: 0.62 });
     const laiton = new THREE.MeshStandardMaterial({ color: 0xa8813f, metalness: 0.85, roughness: 0.38 });
     const noir = new THREE.MeshStandardMaterial({ color: 0x030807, roughness: 0.06, metalness: 0.2 });
@@ -115,16 +127,30 @@
       hublots.push(h);
       return { h, vit, d };
     };
-    const face = hublot(0, -0.03, 0.112, false);
-    hublot(1.45, 0, 0.075, true);
-    hublot(-1.45, 0, 0.075, true);
-    hublot(0, 1.05, 0.06, true);
+    const face = hublot(0, -0.03, { anselme: 0.112, odile: 0.142, firmin: 0.118, barnabe: 0.098 }[qui], false);
+    if (qui !== 'barnabe') { hublot(1.45, 0, 0.075, true); hublot(-1.45, 0, 0.075, true); }
+    if (qui !== 'odile') hublot(0, 1.05, 0.06, true);
+    if (qui === 'odile') { // casque émaillé : crête et bandeau rouge
+      const em = new THREE.MeshStandardMaterial({ color: 0x9c2f25, roughness: 0.35, metalness: 0.1 });
+      cas.scale.set(1.02, 1.0, 1.0);
+      const cr = maille(new THREE.TorusGeometry(0.245, 0.022, 10, 40, Math.PI), em, 0, 0.17, 0, tete); cr.rotation.y = Math.PI / 2; cr.scale.z = 1.6;
+      maille(new THREE.TorusGeometry(0.236, 0.013, 8, 40), em, 0, 0.07, 0, tete).rotation.x = Math.PI / 2;
+    } else if (qui === 'firmin') { // cage d'acier autour du casque
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8, q = maille(new THREE.TorusGeometry(0.285, 0.011, 8, 22, Math.PI * 0.62), plomb, 0, 0.17, 0, tete); q.rotation.set(0, a, 0.25); }
+      for (const [y, ra] of [[0.1, 0.285], [0.31, 0.25]]) maille(new THREE.TorusGeometry(ra, 0.011, 8, 40), plomb, 0, y, 0, tete).rotation.x = Math.PI / 2;
+    } else if (qui === 'barnabe') { // cloche de fonte rivetée, visière basse
+      const cl = maille(new THREE.LatheGeometry([[0.262, -0.02], [0.268, 0.06], [0.262, 0.22], [0.235, 0.36], [0.15, 0.46], [0.05, 0.5], [0, 0.5]].map((q) => new THREE.Vector2(q[0], q[1])), 32), cuivre, 0, 0, -0.012, tete); cl.scale.z = 0.94;
+      face.h.position.z = 0.036;
+      for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; if (Math.cos(a) > 0.86) continue; maille(new THREE.SphereGeometry(0.011, 8, 6), laiton, Math.sin(a) * 0.268, 0.05, Math.cos(a) * 0.252 - 0.012, tete); }
+      const vi = maille(new THREE.CylinderGeometry(0.15, 0.16, 0.13, 26, 1, true, -1.1, 2.2), plomb, 0, 0.262, 0.115, tete); vi.rotation.x = 0.38; vi.material = plomb.clone(); vi.material.side = THREE.DoubleSide;
+    }
     const sou = maille(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 12), laiton, 0.2, 0.07, 0.11, tete);
     sou.rotation.z = Math.PI / 2;
 
     // yeux de coquille Saint-Jacques collés à la vitre
-    const yeux = [];
-    if (!o.vide) {
+    const yeux = [], habitant = { anime() {}, peur() {} };
+    if (!o.vide && qui !== 'anselme') Object.assign(habitant, locataire(qui, face));
+    if (!o.vide && qui === 'anselme') {
       const rnd = hasard(o.graine || 91);
       const blanc = new THREE.MeshStandardMaterial({ color: 0x0b2a3a, emissive: 0x2f8fc4, emissiveIntensity: 0.8, roughness: 0.12 });
       const iris = new THREE.MeshStandardMaterial({ color: 0x2f6f86, emissive: 0x3fb0cc, emissiveIntensity: 0.55, roughness: 0.2 });
@@ -180,8 +206,9 @@
       segment(V(-s * 0.05, -0.05, 0.02), V(-s * 0.1, -0.14, 0.07), 0.026, 0.018, caout, po);
       bras.push({ ep, co, po, s });
     }
-    // le volant de la vanne, qu'il n'a jamais lâché
-    if (!o.vide) {
+    // ce que chacun n'a jamais lâché : volant, masse, gaffe, lanterne
+    if (!o.vide && qui !== 'anselme') outil(qui, bras[1].po, { fer: T('rouille', 1, 1, { metalness: 0.4 }), bois: T('bois', 0.4, 1.5), laiton, plomb });
+    if (!o.vide && qui === 'anselme') {
       const vol = new THREE.Group();
       vol.position.set(0, -0.2, 0.06);
       vol.rotation.set(0.2, 0.5, 0);
@@ -245,7 +272,7 @@
     // angles courants, amortis vers la pose ou vers le cycle de marche
     const A = { corpsX: 0, corpsY: 0, corpsZ: 0, teteX: 0, teteY: 0, teteZ: 0, h0: 0, h1: 0, g0: 0, g1: 0, e0: 0, e1: 0, c0: 0, c1: 0 };
     const api = {
-      objet: G, tete, hublots, face,
+      objet: G, tete, hublots, face, taille: tenue.taille, haut: 1.87 * tenue.taille[1],
       pose(n) { nom = n; },
       // La phase suit la distance parcourue : les semelles ne glissent pas.
       avance(d) { const p = phase; phase += d * 4.6; return Math.floor(phase / Math.PI) !== Math.floor(p / Math.PI); },
@@ -277,16 +304,77 @@
           u.p.position.x = cible.x * u.r * 0.5;
           u.p.position.y = cible.y * u.r * 0.5;
         }
+        habitant.anime(t, cible);
       },
       peur(k, t) {
         bras.forEach((b) => { b.co.rotation.x = -0.4 - Math.sin(t * 38 + b.s) * 0.25; });
         tete.rotation.z = Math.sin(t * 52) * 0.2;
         for (const e of yeux) { e.scale.setScalar(1 + k * 0.55); }
+        habitant.peur(k, t);
       },
     };
     api.pose('debout');
     api.anime(0);
     return api;
+  }
+
+  // Peau de murène : brun-vert taché, ventre clair.
+  const marbre = () => Tex.dessin(256, 256, (c, w) => {
+    const r = hasard(21); c.fillStyle = '#4a4526'; c.fillRect(0, 0, w, w);
+    for (let i = 0; i < 900; i++) { const x = r() * w, y = r() * w, d = 2 + r() * 9; c.fillStyle = r() < 0.55 ? 'rgba(24,20,10,.5)' : 'rgba(148,134,78,.32)'; c.beginPath(); c.ellipse(x, y, d, d * (0.5 + r() * 0.6), r() * 3, 0, 7); c.fill(); }
+  }).map;
+
+  // Ce qui vit derrière la vitre du casque.
+  function locataire(qui, face) {
+    const g = new THREE.Group(); g.position.z = face.d + 0.016; face.h.add(g);
+    if (qui === 'odile') { // anémone : une couronne de tentacules qui ondulent
+      const chair = new THREE.MeshStandardMaterial({ color: 0xb8557e, emissive: 0x8a2f66, emissiveIntensity: 0.5, roughness: 0.35 }), bout = new THREE.MeshStandardMaterial({ color: 0xf6d9ea, emissive: 0xff9ad0, emissiveIntensity: 1.1, roughness: 0.3 });
+      maille(new THREE.SphereGeometry(0.03, 16, 12), new THREE.MeshStandardMaterial({ color: 0x1a0510, roughness: 0.15 }), 0, 0, 0, g).scale.set(1, 0.72, 0.5);
+      const l = [];
+      for (let i = 0; i < 34; i++) {
+        const a = i * 2.4, q = i / 34, b = new THREE.Group(); b.position.set(Math.cos(a) * (0.036 + q * 0.062), Math.sin(a) * (0.036 + q * 0.062), 0); b.rotation.z = a; g.add(b);
+        const h = 0.05 + (1 - q) * 0.03; segment(V(0, 0, 0), V(0.012 + q * 0.012, 0, h), 0.0062, 0.0035, chair, b, 7); maille(new THREE.SphereGeometry(0.0062, 8, 6), bout, 0.012 + q * 0.012, 0, h, b).castShadow = false; l.push(b);
+      }
+      return { anime(t) { l.forEach((b, i) => { b.rotation.y = 0.28 + Math.sin(t * 1.5 + i * 0.55) * 0.3; b.rotation.x = Math.cos(t * 1.1 + i * 0.8) * 0.22; }); }, peur(k) { g.scale.set(1 + k * 0.25, 1 + k * 0.25, 1 + k * 2.2); } };
+    }
+    if (qui === 'firmin') { // murène : la tête sort du hublot, puis recule
+      const peau = new THREE.MeshStandardMaterial({ map: marbre(), roughness: 0.46, bumpScale: 1 }), dedans = new THREE.MeshStandardMaterial({ color: 0x5a1a22, roughness: 0.4 }), dent = new THREE.MeshStandardMaterial({ color: 0xe8e4cc, roughness: 0.2 }), or = new THREE.MeshStandardMaterial({ color: 0x6b5a22, emissive: 0xc89a30, emissiveIntensity: 0.22, roughness: 0.08 }), nuit = new THREE.MeshBasicMaterial({ color: 0x020202 });
+      const corps = new THREE.Group(); g.add(corps); const cou = maille(new THREE.CylinderGeometry(0.05, 0.062, 0.2, 18), peau, 0, 0, -0.06, corps); cou.rotation.x = Math.PI / 2;
+      const haut = new THREE.Group(), bas = new THREE.Group(); haut.position.z = bas.position.z = 0.03; corps.add(haut, bas);
+      const cr = maille(deforme(new THREE.SphereGeometry(0.056, 22, 16), (v) => { const k = Math.max(0, v.z) / 0.056; v.z = v.z * (1 + k * 1.05); v.x *= 1 - k * 0.42; v.y = Math.max(v.y, -0.006) * (1 - k * 0.3) + 0.006; }), peau, 0, 0.004, 0, haut); cr.castShadow = false;
+      const ma = maille(deforme(new THREE.SphereGeometry(0.05, 22, 14), (v) => { const k = Math.max(0, v.z) / 0.05; v.z = v.z * (1 + k * 1.1); v.x *= 1 - k * 0.45; v.y = Math.min(v.y, 0.004) * (0.62 - k * 0.2); }), peau, 0, -0.012, 0, bas); ma.castShadow = false;
+      maille(new THREE.SphereGeometry(0.036, 14, 10), dedans, 0, -0.004, 0.012, corps).scale.set(0.9, 0.5, 1.4);
+      for (const c of [-1, 1]) {
+        const e = maille(new THREE.SphereGeometry(0.0098, 14, 10), or, c * 0.031, 0.031, 0.05, haut); maille(new THREE.SphereGeometry(0.0062, 12, 10), nuit, c * 0.0032, 0.0004, 0.0052, e);
+        for (let i = 0; i < 6; i++) { const z = 0.045 + i * 0.012, x = c * (0.034 - i * 0.0042); segment(V(x, 0.006, z), V(x * 0.96, -0.012, z + 0.004), 0.0028, 0.0004, dent, haut, 5); segment(V(x * 0.9, -0.01, z - 0.006), V(x * 0.86, 0.006, z - 0.003), 0.0024, 0.0004, dent, bas, 5); }
+      }
+      return { anime(t, c) { const s = 0.5 + 0.5 * Math.sin(t * 0.55); corps.position.z = -0.045 + 0.085 * s * s; corps.rotation.set(-c.y * 0.5, c.x * 0.9, Math.sin(t * 0.8) * 0.12); const b = 0.16 + 0.12 * Math.sin(t * 1.9); haut.rotation.x = -b * 0.5; bas.rotation.x = b; }, peur(k, t) { corps.position.z = 0.02 + k * 0.17; corps.rotation.set(0, Math.sin(t * 23) * 0.12, 0); haut.rotation.x = -0.55 * k; bas.rotation.x = 0.75 * k; } };
+    }
+    // Barnabé : un œil de poulpe unique, à pupille barrée
+    const iris = Tex.dessin(256, 256, (c, w) => {
+      const h = w / 2, r = hasard(8), q = c.createRadialGradient(h, h, 6, h, h, h); q.addColorStop(0, '#2a1206'); q.addColorStop(0.28, '#8a4a14'); q.addColorStop(0.55, '#a86a20'); q.addColorStop(0.72, '#4a2410'); q.addColorStop(0.8, '#b8a890'); q.addColorStop(1, '#8a7466'); c.fillStyle = q; c.fillRect(0, 0, w, w);
+      for (let i = 0; i < 260; i++) { const a = r() * 6.283, d0 = h * (0.16 + r() * 0.2), d1 = h * (0.5 + r() * 0.24); c.strokeStyle = r() < 0.5 ? 'rgba(230,170,80,.28)' : 'rgba(30,10,4,.38)'; c.lineWidth = 1 + r() * 1.6; c.beginPath(); c.moveTo(h + Math.cos(a) * d0, h + Math.sin(a) * d0); c.lineTo(h + Math.cos(a + 0.05) * d1, h + Math.sin(a + 0.05) * d1); c.stroke(); }
+      for (let i = 0; i < 22; i++) { let a = r() * 6.283, d = h; c.strokeStyle = 'rgba(130,20,18,.65)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(h + Math.cos(a) * d, h + Math.sin(a) * d); while (d > h * 0.78) { d -= 5; a += (r() - 0.5) * 0.1; c.lineTo(h + Math.cos(a) * d, h + Math.sin(a) * d); } c.stroke(); }
+    }, { roughness: 0.08, emissive: 0xffc070, emissiveIntensity: 0.28 }); iris.emissiveMap = iris.map; const pau = new THREE.MeshStandardMaterial({ color: 0x5b3040, roughness: 0.35 });
+    const oe = new THREE.Group(); g.add(oe); const bo = new THREE.SphereGeometry(0.076, 34, 26), uv = bo.attributes.uv, bp = bo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + bp.getX(i) / 0.152, 0.5 + bp.getY(i) / 0.152); // l'iris se projette de face
+    const gl = maille(bo, iris, 0, 0, -0.02, oe); gl.scale.z = 0.62; gl.castShadow = false;
+    const pu = maille(new THREE.SphereGeometry(0.05, 20, 14), new THREE.MeshBasicMaterial({ color: 0x010101 }), 0, 0, 0.004, oe); pu.scale.set(0.95, 0.3, 0.52); pu.castShadow = false;
+    const pa = [1, -1].map((c) => { const q = maille(new THREE.SphereGeometry(0.092, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2), pau, 0, 0, -0.026, g); q.scale.z = 0.72; q.userData.c = c; q.castShadow = false; return q; });
+    return { anime(t, c) { oe.rotation.set(-c.y * 0.6, c.x * 0.8, 0); const f = t % 5.3, o = f < 0.26 ? Math.abs(f - 0.13) / 0.13 : 1; pa.forEach((q) => { q.rotation.x = q.userData.c > 0 ? -0.62 * o + 0.0 : Math.PI + 0.62 * o; }); pu.scale.y = 0.26 + 0.07 * Math.sin(t * 0.9); }, peur(k) { pu.scale.y = 0.3 + 0.18 * k; g.scale.setScalar(1 + k * 0.22); pa.forEach((q) => { q.rotation.x = q.userData.c > 0 ? -1.05 : Math.PI + 1.05; }); } };
+  }
+
+  // L'outil tenu dans la main gauche.
+  function outil(qui, po, m) {
+    const g = new THREE.Group(); g.position.set(0, -0.17, 0.05); po.add(g);
+    if (qui === 'odile') { // masse à river
+      g.rotation.set(1.25, 0, 0.1); segment(V(0, -0.2, 0), V(0, 0.52, 0), 0.018, 0.016, m.bois, g, 10); maille(new THREE.BoxGeometry(0.1, 0.11, 0.24), m.plomb, 0, 0.52, 0, g); maille(new THREE.CylinderGeometry(0.03, 0.03, 0.13, 10), m.laiton, 0, 0.52, 0, g);
+    } else if (qui === 'firmin') { // gaffe à crochet
+      g.rotation.set(0.2, 0, 0.06); segment(V(0, -0.52, 0), V(0, 1.05, 0), 0.016, 0.013, m.bois, g, 10); segment(V(0, 1.0, 0), V(0, 1.26, 0), 0.016, 0.003, m.fer, g, 8); const c = maille(new THREE.TorusGeometry(0.07, 0.011, 8, 20, 4), m.fer, 0.065, 1.06, 0, g); c.rotation.z = -0.4;
+    } else { // lanterne sourde, une braise verte au fond
+      const br = new THREE.MeshStandardMaterial({ color: 0x0a1408, emissive: 0x9fe070, emissiveIntensity: 1.6 }); maille(new THREE.TorusGeometry(0.05, 0.006, 8, 20), m.fer, 0, -0.03, 0, g);
+      maille(new THREE.CylinderGeometry(0.03, 0.075, 0.05, 14), m.fer, 0, -0.1, 0, g); maille(new THREE.CylinderGeometry(0.075, 0.08, 0.035, 14), m.fer, 0, -0.29, 0, g); maille(new THREE.SphereGeometry(0.026, 12, 10), br, 0, -0.22, 0, g).castShadow = false;
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; segment(V(Math.cos(a) * 0.068, -0.12, Math.sin(a) * 0.068), V(Math.cos(a) * 0.072, -0.28, Math.sin(a) * 0.072), 0.005, 0.005, m.fer, g, 6); }
+    }
   }
 
   // --- Lison : la baudroie du manège ----------------------------------------
@@ -713,5 +801,5 @@
     };
   }
 
-  window.Creatures = { scaphandre, baudroie, crabe, meduse, visage, maille, tube, segment, deforme, hasard, V };
+  window.Creatures = { scaphandre, TENUES, baudroie, crabe, meduse, visage, maille, tube, segment, deforme, hasard, V };
 })();

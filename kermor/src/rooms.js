@@ -150,32 +150,29 @@
 
     // === 1. Galerie des scaphandres ==========================================
     {
-      const s = salle('galerie', { cam: [[3.4, 2.75, 3.2], [-0.7, 0.95, -1.6]], hemi: [0x3a6a62, 0x0b1412, 0.55],
+      const s = salle('galerie', { nappe: 1.2, cam: [[3.4, 2.75, 3.2], [-0.7, 0.95, -1.6]], hemi: [0x3a6a62, 0x0b1412, 0.55],
         cle: { p: [0.4, 3.0, 1.2], v: [0.4, 0.5, -2.2], c: 0xffd9a0, i: 34, a: 0.95 },
         second: { p: [-3.9, 3.0, 2.6], v: [0.9, 0.5, -2.2], c: 0x74c8e0, i: 34, a: 0.5 }, points: [[-3.2, 2.1, -1.2, 0x52c8b0, 3.2], [3, 1.4, -1.9, 0xff7850, 2.2]] });
       passage(s.g, -4.47, 2.8, PI / 2);
       const g = s.g;
       coque(g, 9, 3.3, 7, T('damier', 4, 3), T('tole', 3, 1.2), T('beton', 3, 3));
       boite(9, 0.16, 0.06, T('bois', 4, 0.2), 0, 1.0, -3.46, g);
-      s.socles = [];
-      for (let i = 0; i < 4; i++) {
+      // quatre socles, quatre scaphandriers ; la vitrine se lève quand son occupant sort
+      s.vitrines = {};
+      [['odile', 'Odile', 'soudeuse · 1938 – 1987'], ['firmin', 'Firmin', 'renfloueur · 1926 – 1987'], ['anselme', 'Anselme', 'scaphandrier · 1931 – 1987'], ['barnabe', 'Barnabé', 'gardien de nuit · 1919 – 1987']].forEach(([cle, nom, sous], i) => {
         const x = -3.1 + i * 1.85;
         cyl(0.62, 0.7, 0.24, T('bois', 2, 0.5), x, 0.12, -2.2, g, 28);
         cyl(0.63, 0.63, 0.03, laiton, x, 0.25, -2.2, g, 28);
-        if (i !== 2) { // vitrines ; la troisième est brisée et vide
+        if (cle !== 'anselme') {
           const v = maille(new THREE.CylinderGeometry(0.6, 0.6, 2.35, 32, 1, true), verre, x, 1.42, -2.2, g);
-          v.castShadow = false;
-          const d = Creatures.scaphandre({ vide: true, graine: 40 + i });
-          d.objet.position.set(x, 0.26, -2.2); d.objet.rotation.y = (i - 1.5) * -0.22; d.pose(i === 1 ? 'guette' : 'debout');
-          d.anime(i * 9); g.add(d.objet);
-        } else {
+          v.castShadow = false; s.vitrines[cle] = v;
+        } else { // la sienne est brisée depuis longtemps
           const rr = hasard(5);
           for (let k = 0; k < 16; k++) { const e = maille(new THREE.CircleGeometry(0.05 + rr() * 0.12, 3), verre, x + (rr() - 0.5) * 1.8, 0.012, -1.5 + rr() * 1.1, g); e.rotation.x = -PI / 2; e.rotation.z = rr() * 6; e.castShadow = false; }
-          const pl = maille(new THREE.PlaneGeometry(0.62, 0.24), plaque('Anselme', 'scaphandrier · 1931 – 1987', 0.62, 0.24), x, 0.14, -1.49, g); pl.rotation.x = -0.12;
         }
+        const pl = maille(new THREE.PlaneGeometry(0.62, 0.24), plaque(nom, sous, 0.62, 0.24), x, 0.14, -1.49, g); pl.rotation.x = -0.12;
         cyl(0.66, 0.66, 0.1, laiton, x, 2.64, -2.2, g, 28);
-      }
-      s.place = V(0.6, 0.27, -2.2);
+      });
       [0, 1, 2].forEach((i) => { const a = plan(0.95, 1.35, affiches[i], -4.47, 1.75, 1.7 - i * 1.35, 0, PI / 2, g); a.rotation.z = (i - 1) * 0.02; });
       tuyau(g, [[-4.3, 3.05, -3.2], [4.3, 3.05, -3.2], [4.3, 3.05, 3]], 0.07);
       s.lum = lampe(g, 0.4, 2.85, 1.2, 0xffd9a0, 0.45);
@@ -184,7 +181,7 @@
 
     // === 2. Hall des visiteurs ===============================================
     {
-      const s = salle('hall', { cam: [[-4.4, 3.5, 4.2], [0.7, 1.2, -1.2]], hemi: [0x35615c, 0x0b1210, 0.5],
+      const s = salle('hall', { nappe: 0.8, cam: [[-4.4, 3.5, 4.2], [0.7, 1.2, -1.2]], hemi: [0x35615c, 0x0b1210, 0.5],
         cle: { p: [1.4, 4.2, 1.8], v: [-0.3, 0.2, -0.8], c: 0xcfeee0, i: 46, a: 0.9 },
         second: { p: [4.7, 4.25, -4.3], v: [-1.6, 0, 1.2], c: 0x90d0ea, i: 95, a: 0.6 }, points: [[4.2, 1.3, -2.6, 0xff9a50, 5], [-3.8, 2.4, -3, 0x3fb8a8, 4]] });
       passage(s.g, 1.3, -4.97, 0); passage(s.g, 5.47, -0.4, -PI / 2); passage(s.g, 5.47, 2.7, -PI / 2);
@@ -219,7 +216,7 @@
 
     // === 3. Atelier ==========================================================
     {
-      const s = salle('atelier', { cam: [[3.1, 2.7, 2.9], [-0.5, 0.9, -1.2]], fov: 76, hemi: [0x46584a, 0x0c0f0c, 0.45],
+      const s = salle('atelier', { nappe: 1.0, cam: [[3.1, 2.7, 2.9], [-0.5, 0.9, -1.2]], fov: 76, hemi: [0x46584a, 0x0c0f0c, 0.45],
         cle: { p: [-0.7, 2.7, 0.1], v: [-0.7, 0, -0.5], c: 0xffc27a, i: 30, a: 1.08 },
         second: { p: [3.5, 2.75, -2.3], v: [-1.6, 0.1, 0.4], c: 0x58d0ba, i: 34, a: 0.6 }, points: [[2.6, 1.5, -2.4, 0x4ad0b4, 2.4], [-2.9, 1.2, 1.6, 0xff6a40, 1.6]] });
       passage(s.g, -3.77, 2.5, PI / 2, 1.0); passage(s.g, 3.77, -1.2, -PI / 2);
@@ -248,7 +245,7 @@
 
     // === 4 et 7. Coursives ===================================================
     const coursive = (nom, mur, teinte, cote) => {
-      const s = salle(nom, { cam: [[cote * 0.95, 2.35, 4.1], [-cote * 0.1, 0.95, -2.4]], fov: 70, brume: 0.13, hemi: [0x33564e, 0x0a100e, 0.4],
+      const s = salle(nom, { cam: [[cote * 0.95, 2.35, 4.1], [-cote * 0.1, 0.95, -2.4]], fov: 70, brume: 0.13, nappe: 2.6, hemi: [0x33564e, 0x0a100e, 0.4],
         cle: { p: [0, 2.5, 0.6], v: [0, 0, -1.5], c: teinte, i: 24, a: 1.0 },
         second: { p: [0, 2.36, -4.5], v: [0, 0.4, 0], c: 0xff4326, i: 46, a: 0.52 }, phare: true, points: [[0, 2.2, -3.6, 0xff5a3a, 2], [cote * -0.9, 0.5, 2.4, 0x3ab8a4, 1.6]] });
       const g = s.g;
@@ -298,7 +295,7 @@
 
     // === 6. Grotte des abysses ===============================================
     {
-      const s = salle('grotte', { cam: [[2.9, 2.75, 3.3], [-0.35, 0.95, -1.1]], fov: 74, brume: 0.085, teinte: 0x030c10, hemi: [0x24505a, 0x080c0c, 0.55],
+      const s = salle('grotte', { nappe: 2.2, cam: [[2.9, 2.75, 3.3], [-0.35, 0.95, -1.1]], fov: 74, brume: 0.085, teinte: 0x030c10, hemi: [0x24505a, 0x080c0c, 0.55],
         cle: { p: [-0.6, 3.6, 1.2], v: [-0.6, 0.3, -1.2], c: 0x8fd4e0, i: 38, a: 0.75 },
         second: { p: [2.9, 2.7, -2.7], v: [-1.2, 0.2, 0.2], c: 0x78b8d8, i: 36, a: 0.55 }, volume: 1.3, points: [[-2.7, 0.8, -1.9, 0xff6a9a, 5], [2.4, 0.7, -2.2, 0x48e0c0, 5]] });
       const g = s.g, r = hasard(61);
@@ -351,7 +348,7 @@
 
     // === 9. La jetée : la mer, le phare et le ciel ============================
     {
-      const s = salle('jetee', { cam: [[-3.2, 4.3, 9.5], [3.2, 2.6, -20]], fov: 58, brume: 0.0009, teinte: 0x0a1c20, hemi: [0x5a8a96, 0x0a1416, 0.5], loin: 1500, volume: 0,
+      const s = salle('jetee', { contact: 0.6, cam: [[-3.2, 4.3, 9.5], [3.2, 2.6, -20]], fov: 58, brume: 0.0009, teinte: 0x0a1c20, hemi: [0x5a8a96, 0x0a1416, 0.5], loin: 1500, volume: 0,
         cle: { p: [42, 46, -60], v: [0, 0, -12], c: 0xb8dcec, i: 1.5, a: 0.42, d: 0, loin: 170 }, points: [] });
       const g = s.g, r = hasard(97);
       s.dome = new THREE.Mesh(new THREE.SphereGeometry(1200, 48, 32), Nuances.domeMat()); s.dome.frustumCulled = false; s.dome.renderOrder = -5; g.add(s.dome);
@@ -394,7 +391,7 @@
     // === La cabine de veille =================================================
     const C = cabine();
     function cabine() {
-      const s = salle('cabine', { cam: [[0, 1.32, 1.0], [0, 1.3, -2]], fov: 68, brume: 0.05, teinte: 0x031010, hemi: [0x3a6a62, 0x0c1210, 0.35],
+      const s = salle('cabine', { cam: [[0, 1.32, 1.0], [0, 1.3, -2]], fov: 68, brume: 0.05, nappe: 0.5, teinte: 0x031010, hemi: [0x3a6a62, 0x0c1210, 0.35],
         cle: { p: [0.1, 2.32, -0.2], v: [0.1, 0, -0.35], c: 0xffc88a, i: 40, a: 1.36 },
         second: { p: [-2.52, 2.3, -0.45], v: [-5.4, 0.5, -0.45], c: 0xe6f0d6, i: 0, a: 0.72 }, volume: 1.1, points: [[-3.6, 2.0, -0.45, 0xe6f0cf, 0], [3.4, 1.7, -0.45, 0xffd487, 0], [0, 1.6, -3.4, 0x2fb8a6, 3.4]] });
       const g = s.g, tole = T('tole', 2, 1.3), h = 2.6;
@@ -425,16 +422,16 @@
 
       // bassin derrière la vitre
       const fond = new THREE.Mesh(new THREE.PlaneGeometry(26, 16), new THREE.ShaderMaterial({
-        uniforms: { t: eauU.t, j: (s.jour = { value: 0 }) }, depthWrite: true,
+        uniforms: { t: eauU.t, j: (s.jour = { value: 0 }), k: (s.clarte = { value: 1 }) }, depthWrite: true,
         vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: `uniform float t; uniform float j; varying vec2 u;
+        fragmentShader: `uniform float t; uniform float j; uniform float k; varying vec2 u;
           void main(){ float x=(u.x-.5)*26.; float r=0.; for(float i=0.;i<5.;i++){ float a=x*(.5+i*.17)+(1.-u.y)*(1.2+i*.5)+i*2.7; r+=pow(.5+.5*sin(a+t*(.05+i*.02)),7.); }
-            vec3 c=mix(vec3(.001,.012,.013),vec3(.008,.085,.078),smoothstep(.15,1.,u.y)); c+=vec3(.012,.085,.075)*r*smoothstep(.2,1.05,u.y)*.55; c=mix(c,vec3(.38,.5,.42)*(.4+u.y),j); gl_FragColor=vec4(c,1.); }`,
+            vec3 c=mix(vec3(.001,.012,.013),vec3(.008,.085,.078),smoothstep(.15,1.,u.y)); c+=vec3(.012,.085,.075)*r*smoothstep(.2,1.05,u.y)*.55; c*=k; c=mix(c,vec3(.38,.5,.42)*(.4+u.y),j); gl_FragColor=vec4(c,1.); }`,
       }));
       fond.position.set(0, 2.6, -11); g.add(fond);
       plan(26, 9, T('roche', 9, 4), 0, -0.6, -6.8, -PI / 2, 0, g);
       const k1 = kelp(g, 11, -4.4, -1.2, -6.4, -3.6, 3.4, -0.6), k2 = kelp(g, 11, 1.2, 4.6, -6.8, -3.8, 3.2, -0.6), pf = poissons(g, 16, 2.4, 0, 2.0, -5.6);
-      plancton(260, 7, 5, 4, g, 8).position.set(0, 1.8, -4.6);
+      s.neigeMarine = plancton(260, 7, 5, 4, g, 8); s.neigeMarine.position.set(0, 1.8, -4.6);
 
       // pupitre
       const pu = boite(3.5, 0.8, 0.62, T('tole', 2, 0.6), 0, 0.4, -1.86, g); pu.castShadow = true;
@@ -458,7 +455,7 @@
       // moniteur à tube, radio, tasse, photo, magnétophone
       const mo = new THREE.Group(); mo.position.set(0.18, 1.02, -1.74); mo.rotation.x = -0.12; g.add(mo);
       boite(0.46, 0.36, 0.32, fonte, 0, 0, 0, mo); s.ecran = Tex.dessin(256, 192, (c, w, hh) => {
-        c.fillStyle = '#06201d'; c.fillRect(0, 0, w, hh); c.fillStyle = '#7fe0cc'; c.font = '600 27px Barlow, sans-serif'; c.fillText('KERMOR', 24, 52); c.fillText('9 CAMÉRAS', 24, 92);
+        c.fillStyle = '#06201d'; c.fillRect(0, 0, w, hh); c.fillStyle = '#7fe0cc'; c.font = '600 27px Barlow, sans-serif'; c.fillText('KERMOR', 24, 52); c.fillText('10 CAMÉRAS', 24, 92);
         c.fillRect(24, 124, 118, 7); c.fillRect(24, 142, 78, 7); c.strokeStyle = '#7fe0cc'; c.lineWidth = 4; c.strokeRect(178, 116, 50, 42);
         c.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 0; y < hh; y += 4) c.fillRect(0, y, w, 1.6);
       }, { emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.15 }); s.ecran.emissiveMap = s.ecran.map;

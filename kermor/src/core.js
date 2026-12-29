@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
 
-  const DUREE = 300; // secondes de la pleine mer à la basse mer
+  const DUREE = 240; // secondes de la pleine mer à la basse mer
 
   const SALLES = {
     galerie: 'Galerie des scaphandres',
@@ -18,32 +18,37 @@
     jetee: 'La jetée',
   };
 
+  // Les quatre scaphandriers de la galerie. Ils sortent à tour de rôle : jamais
+  // deux fois de suite le même, et parfois deux à la fois.
+  const EQUIPE = ['anselme', 'odile', 'firmin', 'barnabe'];
+
   // Niveau de chaque pensionnaire (0 = endormi, 20 = sans répit) et vitesse de l'eau.
+  // « galerie » vaut pour les quatre scaphandriers.
   const NUITS = [
-    { anselme: 5, lison: 0, coquette: 0, gelee: 0, eau: 0.75 },
-    { anselme: 6, lison: 6, coquette: 0, gelee: 0, eau: 0.85 },
-    { anselme: 7, lison: 7, coquette: 8, gelee: 0, eau: 0.92 },
-    { anselme: 8, lison: 8, coquette: 9, gelee: 8, eau: 1.0 },
-    { anselme: 12, lison: 11, coquette: 13, gelee: 12, eau: 1.1 },
-    { anselme: 16, lison: 15, coquette: 17, gelee: 17, eau: 1.25 },
+    { galerie: 5, lison: 0, coquette: 0, gelee: 0, eau: 0.94 },
+    { galerie: 6, lison: 6, coquette: 0, gelee: 0, eau: 1.06 },
+    { galerie: 7, lison: 7, coquette: 8, gelee: 0, eau: 1.15 },
+    { galerie: 8, lison: 8, coquette: 9, gelee: 8, eau: 1.25 },
+    { galerie: 12, lison: 11, coquette: 13, gelee: 12, eau: 1.38 },
+    { galerie: 16, lison: 15, coquette: 17, gelee: 17, eau: 1.56 },
   ];
 
   // Consommation, en % de batterie par seconde.
   const CONSO = {
-    base: 0.09,
-    lampe: 0.045,
-    moniteur: 0.08,
-    ecoutille: 0.2,
-    projecteur: 0.2,
-    pompe: 0.24,
-    vapeur: 0.6,
+    base: 0.11,
+    lampe: 0.055,
+    moniteur: 0.1,
+    ecoutille: 0.24,
+    projecteur: 0.24,
+    pompe: 0.3,
+    vapeur: 0.7,
   };
 
   // --- système de tics ------------------------------------------------------
   // Chaque pensionnaire a son propre métronome. À chaque tic, il lance un dé à
   // vingt faces : si le résultat ne dépasse pas son niveau, il se déplace vers
   // une salle voisine tirée au sort (avec un flair plus ou moins sûr).
-  const TICS = { anselme: 4.7, lison: 5.3, coquette: 5.7, gelee: 6.1 };
+  const TICS = { galerie: 3.9, plongeur: 4, lison: 4.5, coquette: 4.9, gelee: 5.2 };
 
   const VOISINS = {
     galerie: ['hall'],
@@ -56,7 +61,7 @@
   };
   // Distance à la cabine, qui délimite aussi le territoire de chacun.
   const PISTES = {
-    anselme: { porte: 0, babord: 1, atelier: 2, hall: 3, galerie: 4, tunnel: 4 },
+    galerie: { porte: 0, babord: 1, atelier: 2, hall: 3, galerie: 4, tunnel: 4 },
     lison: { seuil: 0, tribord: 1, tunnel: 2, grotte: 3, hall: 3 },
   };
   // Réseau des conduits : 0 = atelier, 4 = grille de la cabine, 5 et 6 = culs-de-sac.
@@ -65,6 +70,10 @@
 
   // Vapeur : une réserve de pression qu'on vide en maintenant la commande.
   const VAPEUR = { fuite: 19, recharge: 7.5, seuil: 25 };
+
+  // À l'écoutille ouverte, un scaphandrier attend d'abord sur le seuil, puis se
+  // penche dans la cabine : ENTREE secondes pour lui fermer la porte au nez.
+  const ENTREE = 2.8;
 
   // Générateur pseudo-aléatoire reproductible (mulberry32).
   function alea(graine) {
@@ -78,6 +87,8 @@
   }
 
   const borne = (x, a, b) => Math.max(a, Math.min(b, x));
+
+  const plongeur = (nom) => ({ nom, lieu: 'galerie', eveil: false, tic: TICS.plongeur, de: 0, porte: 0, entre: 0, penche: false, coup: 0, exige: 0, frappes: 0 });
 
   function create(opts) {
     const o = opts || {};
@@ -107,7 +118,8 @@
       prochaineFissure: 0,
       fin: null, // null | {gagne:true} | {gagne:false, par:'...'}
       // pensionnaires
-      anselme: { lieu: 'galerie', tic: TICS.anselme, de: 0, porte: 0, coup: 0, exige: 0, frappes: 0 },
+      equipe: EQUIPE.map(plongeur),
+      galerie: { tic: TICS.galerie, de: 0, dernier: o.dernier || null }, // dernier sorti
       lison: { lieu: 'grotte', tic: TICS.lison, de: 0, colere: 0, calme: 0, exige: 0 },
       coquette: { noeud: 0, tic: TICS.coquette, de: 0, grille: 0, brulure: 0, exige: 0 },
       gelee: { i: 0, tic: TICS.gelee, de: 0, reste: 0, emprise: 0 },
@@ -127,7 +139,7 @@
   }
 
   function ou(s, nom) {
-    if (nom === 'anselme') return s.anselme.lieu;
+    if (EQUIPE.includes(nom)) return s.equipe[EQUIPE.indexOf(nom)].lieu;
     if (nom === 'lison') return s.lison.lieu;
     if (nom === 'coquette') return s.coquette.noeud === 4 ? 'grille' : s.coquette.noeud === 0 ? 'atelier' : 'conduit' + s.coquette.noeud;
     if (nom === 'gelee') return s.gelee.i >= 3 ? 'vitre' : 'bassin' + s.gelee.i;
@@ -135,11 +147,11 @@
   }
 
   // Le tic : renvoie true si le pensionnaire a le droit de bouger.
-  function tic(s, nom, dt, malus) {
-    const m = s[nom];
+  function tic(s, nom, dt, malus, qui) {
+    const m = qui || s[nom];
     m.tic -= dt;
     if (m.tic > 0) return false;
-    m.tic += TICS[nom];
+    m.tic += qui ? TICS.plongeur : TICS[nom];
     m.de = 1 + Math.floor(s.rnd() * 20);
     return m.de <= niveau(s, nom) - (malus || 0);
   }
@@ -212,7 +224,7 @@
     // Eau : monte vite à pleine mer, presque plus à basse mer.
     const avant = s.eau;
     s.eau += (0.45 + 0.75 * maree(s)) * s.niveaux.eau * dt;
-    if (s.pompe && !s.panne) s.eau -= 6.5 * dt;
+    if (s.pompe && !s.panne) s.eau -= 8 * dt;
     s.eau = borne(s.eau, 0, 100);
     if (avant < 60 && s.eau >= 60) ev.push({ type: 'eauHaute' });
     if (s.pompe && s.eau <= 0) {
@@ -249,7 +261,8 @@
       return ev; // dans le noir complet, seule la mer agit
     }
 
-    anselme(s, dt, ev);
+    galerie(s, dt, ev);
+    for (const a of s.equipe) if (!s.fin && a.eveil) ronde(s, a, dt, ev);
     if (!s.fin) lison(s, dt, ev);
     if (!s.fin) coquette(s, dt, ev);
     if (!s.fin) gelee(s, dt, ev);
@@ -258,50 +271,80 @@
 
   const regarde = (s, salle) => s.moniteur && s.cam === salle;
 
-  // Anselme fait sa ronde au hasard des salles. Seule l'écoutille l'arrête, et
-  // il s'acharne : elle doit rester fermée jusqu'à ce que ses pas s'éloignent.
-  function anselme(s, dt, ev) {
-    const a = s.anselme;
-    const n = niveau(s, 'anselme');
-    if (!n) return;
+  // La galerie a son propre tic : s'il tombe bien, quelqu'un descend de son socle.
+  // Jamais celui qui est sorti juste avant. Le second a plus de mal à se décider.
+  const dehors = (s) => s.equipe.filter((a) => a.eveil);
+  function galerie(s, dt, ev) {
+    const n = niveau(s, 'galerie'), k = dehors(s).length;
+    if (!n || k >= 2) return;
+    if (!tic(s, 'galerie', dt, (k ? n * 0.35 : -5) + (regarde(s, 'galerie') ? 3 : 0))) return;
+    const l = s.equipe.filter((a) => !a.eveil && a.nom !== s.galerie.dernier);
+    if (!l.length) return;
+    const a = l[Math.floor(s.rnd() * l.length)];
+    a.eveil = true;
+    a.tic = TICS.plongeur;
+    s.galerie.dernier = a.nom;
+    ev.push({ type: 'plongeurEveil', nom: a.nom });
+  }
+
+  // Un scaphandrier fait sa ronde au hasard des salles. Seule l'écoutille l'arrête,
+  // et il s'acharne : elle doit rester fermée jusqu'à ce que ses pas s'éloignent.
+  function ronde(s, a, dt, ev) {
+    const n = niveau(s, 'galerie'), nom = a.nom;
     if (a.lieu === 'porte') {
       if (s.ecoutille) {
+        a.penche = false;
+        a.entre = Math.min(ENTREE, a.entre + dt * 0.4); // pas de délai neuf à chaque claquement
         a.coup += dt;
-        if (Math.floor(a.coup / 1.7) > a.frappes) {
+        if (Math.floor(a.coup / 1.6) > a.frappes) {
           a.frappes++;
-          ev.push({ type: 'anselmeFrappe', n: a.frappes });
+          ev.push({ type: 'plongeurFrappe', nom, n: a.frappes });
         }
         if (a.coup >= a.exige) {
-          a.lieu = tirer(s, [['babord', 0.25], ['atelier', 0.4], ['hall', 0.35]]);
-          a.tic = TICS.anselme;
-          ev.push({ type: 'anselmeRepart', lieu: a.lieu });
+          a.lieu = tirer(s, [['babord', 0.15], ['atelier', 0.35], ['hall', 0.2], ['galerie', 0.3]]);
+          a.tic = TICS.plongeur;
+          ev.push({ type: 'plongeurRepart', nom, lieu: a.lieu });
+          if (a.lieu === 'galerie') dormir(a, ev);
         }
       } else {
         if (a.coup > 0) {
-          // rouvrir trop tôt : il est toujours là, et il n'attend plus
-          a.porte = Math.min(a.porte, 1.8);
-          a.coup *= 0.5;
-          a.frappes = Math.floor(a.coup / 1.7);
-          if (a.coup < 0.05) a.coup = 0;
+          // rouvrir trop tôt : il est toujours là, et il n'attend presque plus
+          a.porte = Math.min(a.porte, 1.6);
+          a.coup = Math.max(0, a.coup - dt * 0.6);
+          a.frappes = Math.floor(a.coup / 1.6);
         }
-        a.porte -= dt;
-        if (a.porte <= 0) perdre(s, 'anselme', ev);
+        if (a.porte > 0) a.porte -= dt;
+        else {
+          if (!a.penche) {
+            a.penche = true;
+            ev.push({ type: 'plongeurEntre', nom });
+          }
+          a.entre -= dt;
+          if (a.entre <= 0) perdre(s, nom, ev);
+        }
       }
       return;
     }
     // Une caméra braquée le gêne, le bruit de la pompe l'attire.
     const malus = (regarde(s, a.lieu) ? n * 0.5 : 0) - (s.pompe ? 4 : 0);
-    if (!tic(s, 'anselme', dt, malus)) return;
+    if (!tic(s, 'galerie', dt, malus, a)) return;
     const de = a.lieu;
-    a.lieu = choisir(s, VOISINS[de], PISTES.anselme, flair(n) + (s.pompe ? 0.15 : 0));
-    ev.push({ type: 'anselmeBouge', de, lieu: a.lieu });
+    a.lieu = choisir(s, VOISINS[de], PISTES.galerie, flair(n) + (s.pompe ? 0.15 : 0));
+    ev.push({ type: 'plongeurBouge', nom, de, lieu: a.lieu });
+    if (a.lieu === 'galerie') dormir(a, ev);
     if (a.lieu === 'porte') {
-      a.porte = borne(9.5 - n * 0.24, 4.6, 9.5);
-      a.coup = 0;
-      a.frappes = 0;
-      a.exige = 4.6 + n * 0.17 + s.rnd() * 3;
-      ev.push({ type: 'anselmePorte' });
+      a.porte = borne(11 - n * 0.26, 5.6, 11);
+      a.entre = ENTREE;
+      a.penche = false;
+      a.coup = a.frappes = 0;
+      a.exige = 4 + n * 0.15 + s.rnd() * 2.4;
+      ev.push({ type: 'plongeurPorte', nom });
     }
+  }
+  // De retour sur son socle, il se fige : la prochaine sortie sera pour un autre.
+  function dormir(a, ev) {
+    a.eveil = false;
+    ev.push({ type: 'plongeurDort', nom: a.nom });
   }
 
   // Lison suit la lumière. La moindre lueur efface tout le noir déjà accumulé.
@@ -426,8 +469,8 @@
   }
 
   root.Kermor = {
-    DUREE, SALLES, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR,
-    create, step, bascule, projeter, purger, maree, niveau, ou, appareils, consommation,
+    DUREE, SALLES, EQUIPE, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR,
+    create, step, bascule, projeter, purger, maree, niveau, ou, dehors, appareils, consommation,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Kermor;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -169,7 +169,7 @@
     }, 0.8),
   };
 
-  const cache = {};
+  const cache = {}, MOUILLE = { tole: 0.9, carreaux: 1, beton: 0.8, damier: 0.7 };
   function mat(nom, rx, ry, extra) {
     const cle = nom + rx + '/' + ry + JSON.stringify(extra || {});
     if (cache[cle]) return cache[cle];
@@ -182,6 +182,7 @@
     const m = new THREE.MeshStandardMaterial(Object.assign({
       map: dup(t.map), roughnessMap: dup(t.roughnessMap), normalMap: dup(t.normalMap), metalness: 0, roughness: 1,
     }, extra));
+    if (MOUILLE[nom]) Nuances.mouiller(m, MOUILLE[nom]);
     return (cache[cle] = m);
   }
 

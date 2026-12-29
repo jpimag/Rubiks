@@ -138,6 +138,10 @@
     porte: () => { souffle('lowpass', 420, 160, 1, 0.55, 0.9, { pan: -0.7, echo: 0.5 }); metal(96, 1.7, 0.3, { pan: -0.7, echo: 0.6, dans: 0.42 }); note('sine', 60, 34, 0.35, 0.7, { pan: -0.6, dans: 0.42 }); },
     pas: (k, pan) => { note('sine', 72, 32, 0.24, 0.75 * k, { pan, echo: 0.7 }); souffle('lowpass', 700, 180, 1, 0.16, 0.5 * k, { pan, echo: 0.7 }); metal(310, 0.35, 0.05 * k, { pan, echo: 0.8, dans: 0.04 }); },
     marche: (k, pan) => { for (let i = 0; i < 3; i++) setTimeout(() => ctx && sons.pas(k * (0.75 + i * 0.12), pan), i * 780); },
+    // souffle rauque dans un casque : inspirer, expirer, bulles
+    haleine: (k, pan) => { const o = { pan, echo: 0.5 }; souffle('bandpass', 520, 1150, 2.2, 0.75, 0.55 * k, Object.assign({ att: 0.28 }, o)); souffle('bandpass', 760, 260, 1.6, 1.0, 0.7 * k, Object.assign({ att: 0.12, dans: 1.0 }, o)); note('sine', 92, 58, 0.9, 0.16 * k, Object.assign({ dans: 1.0, att: 0.2 }, o)); for (let i = 0; i < 6; i++) { const f = 240 + Math.random() * 420; note('sine', f, f * 1.6, 0.06, 0.06 * k, Object.assign({ dans: 1.1 + Math.random() * 0.8 }, o)); } },
+    // quelqu'un descend de son socle : verre, chaîne, semelle
+    reveil: (k) => { const o = { pan: -0.5, echo: 1.5 }; for (let i = 0; i < 5; i++) metal(1300 + Math.random() * 900, 0.3, 0.03 * k, Object.assign({ dans: i * 0.09 }, o)); note('sine', 64, 30, 0.4, 0.3 * k, Object.assign({ dans: 0.7 }, o)); metal(240, 0.8, 0.05 * k, Object.assign({ dans: 0.7 }, o)); },
     coup: (k) => { const o = { pan: -0.7, echo: 0.6 }; metal(112 + Math.random() * 12, 1.2, 0.36 * (k || 1), o); note('sine', 82, 36, 0.24, 0.8 * (k || 1), o); souffle('lowpass', 900, 200, 1, 0.12, 0.4, o); },
     cliquetis: (pan) => { for (let i = 0; i < 9; i++) souffle('bandpass', 2800 + Math.random() * 1500, 1800, 9, 0.03, 0.5, { pan, echo: 0.5, dans: i * 0.07 + Math.random() * 0.03 }); },
     vapeur: () => { souffle('highpass', 1200, 3400, 0.5, 0.35, 0.5, { pan: 0.25, echo: 0.3 }); metal(420, 0.4, 0.05, { pan: 0.25 }); },
@@ -168,7 +172,7 @@
     radio: (n) => { // voix brouillée du talkie
       const t = Math.min(26, n); for (let i = 0; i < t; i++) { const f = 165 + Math.random() * 85; note('sawtooth', f, f * (0.85 + Math.random() * 0.3), 0.075 + Math.random() * 0.06, 0.05, { filtre: 700 + Math.random() * 1700, pan: 0.35, dans: i * 0.115 + (i % 6 === 5 ? 0.05 : 0) }); } souffle('bandpass', 1900, 1900, 1.2, 0.09, 0.2, { pan: 0.35 }); souffle('bandpass', 1900, 1500, 1.2, 0.12, 0.25, { pan: 0.35, dans: t * 0.115 + 0.1 }); },
     attaque: (qui) => {
-      const v = doux ? 0.26 : 0.85, b = { anselme: 130, lison: 260, coquette: 420, gelee: 330, mer: 70 }[qui] || 200;
+      const v = doux ? 0.26 : 0.85, b = { anselme: 130, odile: 165, firmin: 145, barnabe: 98, lison: 260, coquette: 420, gelee: 330, mer: 70 }[qui] || 200;
       for (let i = 0; i < 6; i++) { const f = b * (1 + i * 0.52 + Math.random() * 0.12), s = note('sawtooth', f * 2.4, f * (0.55 + Math.random() * 0.4), 1.25, v * 0.17, { echo: 0.25, att: 0.008 }); if (s && ctx) { const l = ctx.createOscillator(), g = ctx.createGain(); l.frequency.value = 27 + i * 9; g.gain.value = f * 0.38; l.connect(g); g.connect(s.frequency); l.start(); l.stop(ctx.currentTime + 1.6); } }
       souffle(qui === 'mer' ? 'lowpass' : 'bandpass', qui === 'mer' ? 900 : 2400, qui === 'mer' ? 200 : 600, 0.8, qui === 'mer' ? 2.8 : 1.2, v); note('sine', 95, 28, 0.9, v);
     },

@@ -1,12 +1,12 @@
 // Affichage, commandes et déroulement de « Minuit à Kermor ».
 (function () {
   'use strict';
-  const K = window.Kermor, X = window.Textes, $ = (i) => document.getElementById(i);
+  const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 
   // --- sauvegarde ------------------------------------------------------------
-  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, radio: true };
+  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, radio: true, dernier: null };
   try { Object.assign(memo, JSON.parse(localStorage.getItem('kermor') || '{}')); } catch (e) { /* stockage indisponible */ }
   if (!Array.isArray(memo.faites)) memo.faites = [];
   // sauvegardes d'avant le choix libre des marées
@@ -27,7 +27,7 @@
   }
 
   // --- rendu -----------------------------------------------------------------
-  let vol, blanc, act, R, scene, camera, D, vueNom = null, rig, rt = {}, post, postScene, postCam, quad, mats, caus, echelle = 1, bet = {};
+  let vol, occ, lisse, blanc, act, R, scene, camera, D, vueNom = null, rig, rt = {}, post, postScene, postCam, quad, mats, caus, echelle = 1, bet = {};
   function preparerRendu() {
     R = new THREE.WebGLRenderer({ canvas: $('vue'), antialias: false, powerPreference: 'high-performance' });
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.autoClear = true;
@@ -55,7 +55,7 @@
     scene.add(rig.proj, rig.proj.target, rig.hemi, rig.cle, rig.cle.target, rig.caus, rig.caus.target, ...rig.pts);
 
     Nuances.preparerCiel();
-    vol = Nuances.volumetrie(); blanc = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanc.needsUpdate = true;
+    vol = Nuances.volumetrie(); occ = Nuances.occlusion(); lisse = Nuances.lisser(); blanc = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanc.needsUpdate = true;
     postScene = new THREE.Scene(); postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; postScene.add(quad);
     const vs = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
@@ -63,10 +63,11 @@
       clair: new THREE.ShaderMaterial({ uniforms: { a: { value: null } }, vertexShader: vs, depthTest: false, fragmentShader: 'uniform sampler2D a; varying vec2 u; void main(){ vec3 c=min(texture2D(a,u).rgb,vec3(12.)); float l=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(.75,2.4,l),1.); }' }),
       flou: new THREE.ShaderMaterial({ uniforms: { a: { value: null }, d: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, fragmentShader: 'uniform sampler2D a; uniform vec2 d; varying vec2 u; void main(){ vec3 c=texture2D(a,u).rgb*.2; for(int i=1;i<6;i++){ float k=float(i); float w=.18*exp(-k*k*.09); c+=(texture2D(a,u+d*k*1.4).rgb+texture2D(a,u-d*k*1.4).rgb)*w; } gl_FragColor=vec4(c*.82,1.); }' }),
       fin: new THREE.ShaderMaterial({
-        uniforms: { a: { value: null }, b: { value: null }, v: { value: null }, vk: { value: 1 }, t: { value: 0 }, cam: { value: 0 }, neige: { value: 0 }, hyp: { value: 0 }, nuit: { value: 1 }, sous: { value: 0 }, eclair: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } },
+        uniforms: { a: { value: null }, b: { value: null }, v: { value: null }, vk: { value: 1 }, o: { value: null }, ok: { value: 0 }, obs: { value: 0 }, vue: { value: 0 }, gout: { value: 0 }, chal: { value: new THREE.Vector3() }, t: { value: 0 }, cam: { value: 0 }, neige: { value: 0 }, hyp: { value: 0 }, nuit: { value: 1 }, sous: { value: 0 }, eclair: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } },
         vertexShader: vs, depthTest: false,
-        fragmentShader: `uniform sampler2D a,b,v; uniform float vk,t,cam,neige,hyp,nuit,sous,eclair; uniform vec2 res; varying vec2 u;
+        fragmentShader: `uniform sampler2D a,b,v,o; uniform float vk,ok,obs,vue,gout,t,cam,neige,hyp,nuit,sous,eclair; uniform vec2 res; uniform vec3 chal; varying vec2 u;
           float h(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
+          ${Nuances.OBJECTIF}
           vec3 tm(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
           void main(){ vec2 p=u, q=u-.5; float r2=dot(q,q);
             p=.5+q*(1.+cam*(r2*.17-.03));
@@ -74,15 +75,20 @@
             p.y+=neige*.05*sin(t*37.);
             float an=atan(q.y,q.x), l=length(q); p+=hyp*vec2(cos(an),sin(an))*sin(l*34.-t*5.)*.013*smoothstep(.02,.4,l); p+=hyp*.012*vec2(sin(t*2.+q.y*9.),cos(t*1.7+q.x*8.));
             p+=sous*.012*vec2(sin(u.y*17.+t*4.),cos(u.x*14.+t*3.));
+            vec2 pe=p, as=vec2(res.x/res.y,1.); if(gout>.01) p+=gouttes(u*as,t)*gout; // gouttes sur l'objectif ou buée sur la visière
+            if(chal.z>.01){ float dc=length((u-chal.xy)*as); p+=chal.z*.0055*vec2(sin(u.y*74.-t*21.)+sin(u.y*33.+u.x*41.-t*14.),cos(u.x*63.+t*12.)*.6)*smoothstep(.6,0.,dc); } // air brûlant
             float ca=.0011+cam*.0016+neige*.006+hyp*.006; vec2 d=q*ca*4.;
-            vec3 c=vec3(texture2D(a,p+d).r,texture2D(a,p).g,texture2D(a,p-d).b)+texture2D(b,p).rgb*(.75+hyp*1.4)+texture2D(v,p).rgb*vk;
+            vec3 c=vec3(texture2D(a,p+d).r,texture2D(a,p).g,texture2D(a,p-d).b); if(ok>0.){ float oc=texture2D(o,p).r; c*=mix(1.,mix(oc,1.,smoothstep(.5,2.2,max(c.r,max(c.g,c.b)))),ok); }
+            c+=texture2D(b,p).rgb*(.75+hyp*1.4)+texture2D(v,p).rgb*vk;
             c=mix(c,vec3(.02,.13,.12)*(.4+c.g),sous*.65);
             c+=vec3(.08,.30,.27)*hyp*(.12+.6*r2);
-            c=tm(c*(1.25+cam*.55)*nuit); c=pow(c,vec3(1./2.2));
+            c=tm(c*(1.25+cam*.55)*nuit*mix(1.,mix(.45,1.1,vue),obs)); c=pow(c,vec3(1./2.2));
             float g=h(u*res*.5+fract(t)*91.)-.5; float lum=dot(c,vec3(.3,.6,.1));
+            // dans le noir, l'œil perd les couleurs et ne garde que des masses bleutées
+            { float ba=obs*(1.-smoothstep(.10,.42,lum)); c=mix(c,vec3(lum)*vec3(.58,.86,1.02),ba*.85); c=max(c-ba*(.012+.03*r2),0.); c*=1.-ba*.35*smoothstep(.02,.3,r2); }
             vec3 tube=mix(vec3(lum),c,.34)*vec3(.80,1.06,.96); tube*=.90+.10*sin(p.y*res.y*1.6); tube+=.02*smoothstep(.0,.04,abs(fract(p.y*.5-t*.09)-.5)-.46);
-            c=mix(c,tube,cam); c+=g*(.045+cam*.075); c=mix(c,vec3(h(u*res*.33+t*7.))*vec3(.7,.86,.8),clamp(neige,0.,1.)*.8);
-            c*=1.-smoothstep(.13,.62,r2)*(.78+cam*.2); if(cam>.5){ vec2 e=abs(p-.5); c*=1.-smoothstep(.49,.503,max(e.x,e.y)); }
+            c=mix(c,tube,cam); c+=g*(.045+cam*.075)*mix(1.,clamp(lum*9.+.16,0.,1.),obs); c=mix(c,vec3(h(u*res*.33+t*7.))*vec3(.7,.86,.8),clamp(neige,0.,1.)*.8);
+            c*=1.-smoothstep(.13,.62,r2)*(.78+cam*.2); if(cam>.5){ vec2 e=abs(pe-.5); c*=1.-smoothstep(.49,.503,max(e.x,e.y)); }
             c=mix(c,vec3(.88,1.,.95),eclair); gl_FragColor=vec4(c,1.); }`,
       }),
     };
@@ -99,6 +105,7 @@
     rt.a.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     const dv = q === 'haute' ? 2 : q === 'basse' ? 4 : 3, wv = Math.max(1, Math.round(W / dv)), hv = Math.max(1, Math.round(H / dv));
     rt.v = new THREE.WebGLRenderTarget(wv, hv, Object.assign({ depthBuffer: false }, o)); rt.w = new THREE.WebGLRenderTarget(wv, hv, Object.assign({ depthBuffer: false }, o));
+    if (q !== 'basse') for (const k of ['o', 'p']) rt[k] = new THREE.WebGLRenderTarget(W >> 1 || 1, H >> 1 || 1, Object.assign({ depthBuffer: false }, o));
     vol.uniforms.nb.value = q === 'haute' ? 26 : q === 'basse' ? 9 : 15;
     const om = q === 'haute' ? 2048 : q === 'basse' ? 512 : 1024;
     for (const l of [rig.cle, rig.proj]) if (l.shadow.mapSize.x !== om) { l.shadow.mapSize.set(om, om); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } }
@@ -108,7 +115,7 @@
   function lumiereVolumique(s) {
     const k = s.volume === undefined ? 1 : s.volume; mats.fin.uniforms.vk.value = k; mats.fin.uniforms.v.value = rt.v.texture;
     if (!k) return;
-    const u = vol.uniforms; u.prof.value = rt.a.depthTexture; u.inv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.oeil.value.copy(camera.position);
+    const u = vol.uniforms; u.nappe.value = s.nappe || 0; u.prof.value = rt.a.depthTexture; u.inv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.oeil.value.copy(camera.position);
     [rig.cle, rig.proj].forEach((l, i) => {
       u.lP.value[i].copy(l.position); u.lD.value[i].copy(l.target.position).sub(l.position).normalize(); u.lC.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * (i ? 0.02 : 0.011));
       u.lA.value[i].set(Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra))); u.lM.value[i].copy(l.shadow.matrix); u['o' + i].value = l.shadow.map ? l.shadow.map.texture : blanc;
@@ -117,6 +124,12 @@
     passe(vol, rt.v); const f = mats.flou.uniforms;
     f.a.value = rt.v.texture; f.d.value.set(0.75 / rt.v.width, 0); passe(mats.flou, rt.w); f.a.value = rt.w.texture; f.d.value.set(0, 0.75 / rt.v.height); passe(mats.flou, rt.v);
   }
+  // Ombres de contact : calculées à demi-résolution, puis lissées sans baver sur les arêtes.
+  function contact(s) {
+    const f = mats.fin.uniforms; f.ok.value = rt.o ? (s.contact === undefined ? 0.9 : s.contact) : 0; if (!rt.o) { f.o.value = blanc; return; }
+    const u = occ.uniforms; u.prof.value = rt.a.depthTexture; u.pInv.value.copy(camera.projectionMatrixInverse); u.px.value.set(1 / rt.o.width, 1 / rt.o.height); u.ech.value.set(camera.projectionMatrix.elements[0] / 2, camera.projectionMatrix.elements[5] / 2);
+    passe(occ, rt.o); const l = lisse.uniforms; l.a.value = rt.o.texture; l.d.value.set(1 / rt.o.width, 0); passe(lisse, rt.p); l.a.value = rt.p.texture; l.d.value.set(0, 1 / rt.o.height); passe(lisse, rt.o); f.o.value = rt.o.texture;
+  }
   const passe = (m, cible) => { quad.material = m; R.setRenderTarget(cible); R.render(postScene, postCam); };
   function rendre(t) {
     const s = D.salles[vueNom];
@@ -124,17 +137,22 @@
     if (vueNom === 'jetee') { R.setRenderTarget(Nuances.ciel.rt); R.render(Nuances.ciel.scene, postCam); }
     rig.proj.shadow.autoUpdate = rig.proj.intensity > 0.01;
     R.setRenderTarget(rt.a); R.render(scene, camera);
-    lumiereVolumique(s);
+    lumiereVolumique(s); contact(s);
     mats.clair.uniforms.a.value = rt.a.texture; passe(mats.clair, rt.b);
     const f = mats.flou.uniforms, px = 1 / rt.b.width, py = 1 / rt.b.height;
     for (const k of [1, 2.2]) { f.a.value = rt.b.texture; f.d.value.set(px * k, 0); passe(mats.flou, rt.c); f.a.value = rt.c.texture; f.d.value.set(0, py * k); passe(mats.flou, rt.b); }
     const u = mats.fin.uniforms; u.a.value = rt.a.texture; u.b.value = rt.b.texture; u.t.value = t % 100; passe(mats.fin, null);
   }
 
+  // Les reflets d'ambiance éclairent tout, même lampe éteinte : on les coupe avec elle.
+  let refletsMat = [], reflet = 1;
+  function recenser() { const vus = new Map(); scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) vus.set(m, m.envMapIntensity); }); refletsMat = [...vus]; }
+  function refleter(k) { if (Math.abs(k - reflet) < 0.004) return; reflet = k; for (const [m, v] of refletsMat) m.envMapIntensity = v * k; }
+
   function choisirVue(nom) {
     if (vueNom === nom) return;
     if (vueNom) D.salles[vueNom].g.visible = false;
-    vueNom = nom;
+    vueNom = nom; if (nom !== 'cabine') refleter(1);
     const s = D.salles[nom]; s.g.visible = true;
     scene.fog.color.set(s.teinte); scene.fog.density = s.brume; scene.background.set(s.teinte);
     rig.hemi.color.set(s.hemi[0]); rig.hemi.groundColor.set(s.hemi[1]); rig.hemi.intensity = s.hemi[2];
@@ -146,7 +164,7 @@
   }
 
   // --- état d'affichage --------------------------------------------------------
-  const vis = { yaw: 0, pit: 0, cy: 0, cp: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, gp: V(-0.9, 5, -5.6), amb: 3 };
+  const vis = { yaw: 0, pit: 0, cy: 0, cp: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3 };
   let temps = 0, dernier = 0;
 
   const SCENE = { porte: 'cabine', seuil: 'cabine' }, tourner = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -158,13 +176,15 @@
     const g = bet.gelee, nage = (x, y, z, ry, ech, eclat, allure) => { g.objet.visible = true; g.objet.position.set(x, y, z); g.objet.rotation.set(0, ry, 0); g.objet.scale.setScalar(ech); g.u.eclat.value = eclat; g.u.k.value = 0; g.anime(t, dt, allure); };
     if (menu) { if (nomVue === 'cabine') nage(0.75 + Math.sin(t * 0.13) * 0.5, 1.95 + Math.sin(t * 0.21) * 0.22, -4.3 + Math.sin(t * 0.09) * 0.4, Math.sin(t * 0.1) * 0.4, 1, 0.9, 0.2); return; }
     const lc = K.ou(e, 'coquette'), lg = K.ou(e, 'gelee'); let leurre = null;
+    if (nomVue === 'galerie') for (const q in s.vitrines) { const a = act.acteurs[q], v = s.vitrines[q], c = !a.dort || a.salle !== 'galerie' || a.mode !== 'pause' ? 3.62 : 1.42; v.position.y += borne(c - v.position.y, -dt * 1.5, dt * 2.2); }
     for (const nom in act.acteurs) {
-      const a = act.acteurs[nom], b = bet[nom];
+      const a = act.acteurs[nom], b = bet[nom], g = EQUIPE.includes(nom) ? e.equipe[EQUIPE.indexOf(nom)] : null;
       if (a.mode === 'absent' || (SCENE[a.salle] || a.salle) !== nomVue || (nom === 'coquette' && !(e.niveaux.coquette > 0))) continue;
-      const colle = nom === 'lison' && a.salle === 'seuil' ? borne(e.lison.colere / 5, 0, 1) * 0.5 : 0, fixe = a.mode === 'pause';
-      if (nom === 'anselme') b.pose(a.mode === 'poste' ? (e.anselme.coup > 0.3 && e.ecoutille ? 'frappe' : 'guette') : a.salle === 'atelier' && fixe ? 'penche' : a.y > 0.1 ? 'debout' : 'guette');
+      if (g) { const q = g.penche && g.lieu === 'porte' ? 1 : 0; vis.penche[nom] = mix(vis.penche[nom] || 0, q, Math.min(1, dt * (q ? 1.8 : 6))); }
+      const pl = g && a.salle === 'porte' ? vis.penche[nom] : 0, colle = nom === 'lison' && a.salle === 'seuil' ? borne(e.lison.colere / 5, 0, 1) * 0.5 : -0.62 * pl, fixe = a.mode === 'pause';
+      if (g) b.pose(a.mode === 'poste' ? (g.coup > 0.3 && e.ecoutille ? 'frappe' : pl > 0.25 ? 'penche' : 'guette') : a.salle === 'atelier' && fixe ? 'penche' : a.y > 0.1 ? 'debout' : 'guette');
       if (nom === 'lison') b.pose(a.salle === 'seuil' ? 'seuil' : a.salle === 'grotte' && fixe && a.y > 0.1 ? 'repos' : 'debout');
-      b.objet.visible = true; b.objet.position.set(a.x - colle, a.y, a.z); b.objet.rotation.set(0, a.cap, 0); b.objet.scale.setScalar(nom === 'lison' && a.salle === 'seuil' ? 1.1 : nom === 'coquette' ? 0.85 : 1);
+      b.objet.visible = true; b.objet.position.set(a.x - colle, a.y, a.z); b.objet.rotation.set(0, a.cap, 0); if (g) b.objet.scale.set(...b.taille); else b.objet.scale.setScalar(nom === 'lison' && a.salle === 'seuil' ? 1.1 : nom === 'coquette' ? 0.85 : 1);
       b.anime(t, dt, a.allure, tourner(Math.atan2(camera.position.x - a.x, camera.position.z - a.z) - a.cap));
       if (nom === 'lison') leurre = b.lumiere;
       if (a.y < 0.1) for (const f of D.flaques) if (f.parent === s.g) f.material.userData.u.uPas.value.set(a.x, a.z, 0.12 + a.allure * 0.75, 0);
@@ -178,7 +198,7 @@
       if (vis.gvit > 0.02) nage(Math.sin(t * 0.4) * 0.1, mix(-1.4, 1.72, vis.gvit) + Math.sin(t * 0.8) * 0.04, mix(-5, -3.12, vis.gvit), Math.sin(t * 0.2) * 0.15, 1.02, 0.75 + e.gelee.emprise * 1.1, borne(Math.abs(vis.gvit - av) / dt * 2, 0, 1));
     }
     if (nomVue === 'bassin' && lg !== 'vitre' && e.niveaux.gelee > 0) nage(vis.gp.x + Math.sin(t * 0.3) * 0.25, vis.gp.y + Math.sin(t * 0.5) * 0.18, vis.gp.z, t * 0.05, 1.15, 0.8 + e.gelee.i * 0.25, vis.gallure || 0);
-    if (leurre) { rig.pts[1].position.copy(leurre); rig.pts[1].color.set(0xffd487); rig.pts[1].intensity = nomVue === 'cabine' ? 3.6 : 3; }
+    if (leurre) { rig.pts[1].position.copy(leurre); rig.pts[1].color.set(0xffd487); rig.pts[1].intensity = nomVue === 'cabine' ? mix(1.5, 3.6, vis.lampe) : 3; }
     else { const q = s.points[1]; if (nomVue !== 'cabine' && q) { rig.pts[1].position.set(q[0], q[1], q[2]); rig.pts[1].color.set(q[3]); rig.pts[1].intensity = q[4]; } }
   }
 
@@ -192,8 +212,8 @@
       vis.eau = Math.min(2.7, vis.eau + dt * (0.5 + a.t * 1.5)); vis.sous = borne((vis.eau - 1.2) * 3, 0, 1);
       if (!doux) vis.secousse = 0.6; if (a.t > 2.7) finir(); return;
     }
-    const F = { anselme: [1.7, 0.98, -0.43, 'attaque'], lison: [1.9, 1.1, 0.1, 'attaque'], coquette: [1.7, 0.92, 0.74], gelee: [1.6, 0.95, 1.16] }[a.par], b = bet[a.par], d = mix(F[0], F[1], q);
-    b.objet.visible = true; b.objet.scale.setScalar(1);
+    const h = EQUIPE.includes(a.par), F = h ? [1.7, 0.98, 1.44 - bet[a.par].haut, 'attaque'] : { lison: [1.9, 1.1, 0.1, 'attaque'], coquette: [1.7, 0.92, 0.74], gelee: [1.6, 0.95, 1.16] }[a.par], b = bet[a.par], d = mix(F[0], F[1], q);
+    b.objet.visible = true; if (h) b.objet.scale.set(...b.taille); else b.objet.scale.setScalar(1);
     b.objet.position.copy(camera.position).addScaledVector(f, d); b.objet.position.y = F[2] + (1 - q) * -0.35;
     b.objet.rotation.set(0, vis.yaw, 0); rig.proj.intensity = 0; if (F[3]) b.pose(F[3]); b.anime(t, undefined, 0, 0); b.peur(doux ? 0.5 : q, doux ? t * 0.2 : t); if (b.u) b.u.eclat.value = 0.24;
     rig.pts[0].position.copy(camera.position).addScaledVector(f, -0.05); rig.pts[0].position.y += 0.35; rig.pts[0].color.set(0xeaf6e6); rig.pts[0].intensity = doux ? 0.9 : 1.5 + Math.sin(t * 70) * 0.9;
@@ -229,11 +249,13 @@
 
   function animerCabine(t, dt) {
     const s = D.salles.cabine, e = partie && ecran !== 'menu' ? partie.etat : null, a = Math.min(1, dt * 9);
-    const lum = e ? e.lampe && !e.panne : true, vacille = lum && (Math.sin(t * 1.7) * Math.sin(t * 11.3) > 0.93 || (e && e.eau > 60 && Math.random() < 0.06)) ? 0.35 : 1;
+    const lum = e ? e.lampe && !e.panne : true, entre = e && !e.fin && e.equipe.some((q) => q.penche && q.lieu === 'porte'), vacille = lum && ((entre && Math.sin(t * 31) * Math.sin(t * 13.7) > -0.1) || Math.sin(t * 1.7) * Math.sin(t * 11.3) > 0.93 || (e && e.eau > 60 && Math.random() < 0.06)) ? 0.35 : 1;
     vis.lampe += ((lum ? 1 : 0) - vis.lampe) * Math.min(1, dt * 16);
     const L = vis.lampe * vacille;
     rig.cle.intensity = (ecran === 'menu' ? 9 : s.cle.i) * L; s.ampoule.emissiveIntensity = 0.05 + 6 * L;
-    rig.hemi.intensity = mix(0.13, 0.85, L);
+    // lampe éteinte : presque rien, puis l'œil s'habitue un peu
+    rig.hemi.intensity = mix(0.006, 0.85, L); refleter(mix(0.02, 1, L)); s.clarte.value = mix(0.10, 1, L); s.neigeMarine.material.uniforms.c.value.setRGB(0.34, 0.69, 0.6).multiplyScalar(mix(0.05, 1, L));
+    vis.vue = L > 0.5 ? 0 : Math.min(1, vis.vue + dt / 9);
     const bal = Math.sin(t * 1.15) * 0.05; s.balancier.rotation.set(Math.sin(t * 0.9) * 0.03, 0, bal);
     rig.cle.position.set(0.1 + Math.sin(bal) * 0.3, 2.3, -0.2); rig.cle.target.position.set(0.1 + bal * 7, 0, -0.35 + Math.sin(t * 0.9) * 0.2);
     // écoutille
@@ -247,14 +269,14 @@
       if (e && K.ou(e, 'coquette') === 'grille' && !e.projecteur) { rig.pts[0].position.set(0.7, 2.12, -0.55); rig.pts[0].color.set(0xffb890); rig.pts[0].intensity = 0.35 + 0.75 * L; }
       if (!(e && K.ou(e, 'lison') === 'seuil')) { rig.pts[1].intensity = s.jourP || 0; }
     }
-    const g = vis.gvit; rig.pts[2].intensity = 2.2 + g * (3.5 + (e ? e.gelee.emprise * 7 : 0)); rig.pts[2].position.set(0, 1.6, mix(-3.4, -2.55, g)); rig.pts[2].color.set(g > 0.3 ? 0x74dccc : 0x2fb8a6);
+    const g = vis.gvit; rig.pts[2].intensity = mix(0.05, 2.2, L) + g * mix(0.7, 3.5 + (e ? e.gelee.emprise * 7 : 0), 0.12 + 0.88 * L); rig.pts[2].position.set(0, 1.6, mix(-3.4, -2.55, g)); rig.pts[2].color.set(g > 0.3 ? 0x74dccc : 0x2fb8a6);
     if (ecran === 'menu') rig.pts[2].intensity = 5;
     s.jour.value += ((partie && partie.aube ? 1 : 0) - s.jour.value) * Math.min(1, dt * 0.7);
     // eau et bateau
     const h = e ? 0.02 + (e.eau / 100) * 1.2 : 0.02; if (!vis.attaque) vis.eau += (h - vis.eau) * Math.min(1, dt * 2);
     s.niveau.position.y = vis.eau; s.niveau.material.userData.u.uAmp.value = vis.attaque ? 0.05 : 0.006 + borne(vis.eau, 0, 1) * 0.03 + (e && e.pompe ? 0.006 : 0);
     s.bateau.position.set(-0.55 + Math.sin(t * 0.11) * 0.45, Math.max(0.02, vis.eau) + Math.sin(t * 1.6) * 0.008, -0.72 + Math.cos(t * 0.09) * 0.3); s.bateau.rotation.set(Math.sin(t * 1.3) * 0.05, t * 0.07, Math.sin(t * 1.7) * 0.06);
-    if (e) { s.cadrans.bat(e.batterie / 100); s.cadrans.mer(K.maree(e)); s.cadrans.eau(e.eau / 100); s.ecran.emissiveIntensity = e.panne ? 0 : 0.5 + Math.sin(t * 30) * 0.05; }
+    if (e) { s.cadrans.bat(e.batterie / 100); s.cadrans.mer(K.maree(e)); s.cadrans.eau(e.eau / 100); s.ecran.emissiveIntensity = e.panne ? 0 : (0.5 + Math.sin(t * 30) * 0.05) * mix(0.16, 1, L); }
     vis.jet = e && e.vapeur ? 0.75 + 0.25 * Math.sin(t * 40) : Math.max(0, vis.jet - dt * 0.9); s.jet.visible = vis.jet > 0.01; if (s.jet.visible) { s.jet.material.uniforms.c.value.setRGB(vis.jet * 0.13, vis.jet * 0.145, vis.jet * 0.14); s.jet.scale.set(1 + (1 - vis.jet) * 1.6, 1 + (1 - vis.jet) * 0.8, 1 + (1 - vis.jet) * 1.6); }
   }
 
@@ -283,6 +305,12 @@
       const u = mats.fin.uniforms;
       vis.neige = Math.max(cam ? 0.03 + (e.eau > 60 ? 0.16 : 0) : 0, vis.neige - dt * 2.6);
       vis.noir += (1 - vis.noir) * Math.min(1, dt * 1.6);
+      // buée et gouttes : caméras exposées, cabine noyée, vapeur lâchée
+      vis.buee = e && e.vapeur ? Math.min(1, vis.buee + dt * 0.5) : Math.max(0, vis.buee - dt * 0.09);
+      const go = vis.finale !== null ? 0 : cam ? ({ jetee: 0.75, babord: 0.4, tribord: 0.4, tunnel: 0.3, hall: 0.22, grotte: 0.35 }[nom] || 0) + (e.eau > 60 ? 0.35 : 0) : vis.buee * 0.55 + (vis.attaque && vis.attaque.par === 'mer' ? 0.8 : 0);
+      vis.gout += (go - vis.gout) * Math.min(1, dt * 3); u.gout.value = sonar ? 0 : vis.gout;
+      if (nom === 'cabine' && vis.jet > 0.01) { const q = V(0.95, 2.1, -1.15).project(camera); u.chal.value.set(q.x * 0.5 + 0.5, q.y * 0.5 + 0.5, q.z < 1 ? vis.jet : 0); } else u.chal.value.z = 0;
+      u.obs.value = nom === 'cabine' && ecran === 'jeu' && !vis.attaque ? 1 - borne(vis.lampe, 0, 1) : 0; u.vue.value = vis.vue;
       u.cam.value = cam ? 1 : 0; u.neige.value = sonar ? 0 : Math.min(1, vis.neige); u.hyp.value = e && ecran === 'jeu' && !vis.attaque ? e.gelee.emprise : 0;
       u.nuit.value = vis.noir * (sonar ? 0.06 : 1); u.sous.value = vis.sous || 0; u.eclair.value = vis.eclair;
       if (ecran === 'jeu' || ecran === 'menu') rendre(temps);
@@ -294,8 +322,8 @@
 
   // --- partie ------------------------------------------------------------------
   function commencer(nuit, niveaux) {
-    partie = { nuit, niveaux, etat: K.create({ nuit, niveaux, graine: (Math.random() * 1e9) | 0 }), radio: niveaux || !memo.radio ? [] : (X.radio[nuit - 1] || []).slice(), aube: false, ambiance: 4 }; act.remettre();
-    Object.assign(vis, { yaw: 0, pit: 0, cy: 0, cp: 0, porte: 0, lampe: 1, neige: 0, noir: 0, attaque: null, sous: 0, eau: 0.05, gvit: 0, eclair: 0, jet: 0, grille: 0, coup: 0, finale: null }); vis.gp.copy(D.salles.bassin.places[0]);
+    partie = { nuit, niveaux, etat: K.create({ nuit, niveaux, graine: (Math.random() * 1e9) | 0, dernier: memo.dernier }), radio: niveaux || !memo.radio ? [] : (X.radio[nuit - 1] || []).slice(), aube: false, ambiance: 4 }; act.remettre();
+    Object.assign(vis, { yaw: 0, pit: 0, cy: 0, cp: 0, porte: 0, lampe: 1, neige: 0, noir: 0, attaque: null, sous: 0, eau: 0.05, gvit: 0, eclair: 0, jet: 0, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {} }); if (D.salles.galerie.vitrines) for (const q in D.salles.galerie.vitrines) D.salles.galerie.vitrines[q].position.y = 1.42; vis.gp.copy(D.salles.bassin.places[0]);
     D.salles.cabine.rouler(0); D.fissures(0); D.salles.cabine.jour.value = 0; cacherRadio();
     const m = niveaux ? ['Marée libre', 'À vos risques.'] : X.marees[nuit - 1];
     $('i-num').textContent = niveaux ? 'Kermor' : 'Marée ' + nuit; $('i-titre').textContent = m[0]; $('i-texte').textContent = m[1];
@@ -311,7 +339,7 @@
     if (tenuProj && !e.moniteur) K.projeter(e, cote()); else K.projeter(e, null);
     K.purger(e, tenuVap && e.niveaux.coquette > 0);
     for (const ev of K.step(e, dt)) evenement(ev, e);
-    const c = K.ou(e, 'coquette'); act.maj({ anselme: e.anselme.lieu, lison: e.lison.lieu, coquette: c.startsWith('conduit') ? 'conduit' : c }, dt, e.niveaux);
+    const c = K.ou(e, 'coquette'); const lieux = { lison: e.lison.lieu, coquette: c.startsWith('conduit') ? 'conduit' : c }, eveil = {}; for (const q of e.equipe) { lieux[q.nom] = q.lieu; eveil[q.nom] = q.eveil; } act.maj(lieux, dt, e.niveaux, eveil);
     if (e.gelee.i < 3) { const q = D.salles.bassin.places[e.gelee.i], d = vis.gp.distanceTo(q); vis.gallure = borne(d, 0, 1); vis.gp.lerp(q, Math.min(1, dt * 0.55)); }
     // radio
     if (partie.radio.length && e.t >= partie.radio[0][0]) { const l = partie.radio.shift(); direRadio(l[1]); }
@@ -325,7 +353,8 @@
     Son.niveau('lampe', e.lampe && cab ? 0.16 : 0); Son.niveau('neige', e.moniteur ? 0.1 + vis.neige * 0.6 : 0); Son.niveau('fuite', e.vapeur ? 0.6 : 0, 0.05);
     Son.niveau('pompe', e.pompe ? 0.5 : 0); Son.niveau('projo', e.projecteur ? 0.6 : 0); Son.niveau('gratte', K.ou(e, 'coquette') === 'grille' ? (e.vapeur ? 0.8 : 0.5) : 0);
     Son.niveau('chant', seuil ? 0.5 : tri ? 0.09 : 0, 0.4); Son.niveau('gelee', e.gelee.i >= 3 ? 0.35 + e.gelee.emprise * 0.8 : 0, 0.5);
-    Son.niveau('coeur', Math.max(e.gelee.emprise, seuil ? e.lison.colere / 6 : 0, e.eau > 75 ? 0.6 : 0, e.panne ? 0.8 : 0) * 0.8, 0.3); Son.niveau('menu', 0);
+    const entrant = e.equipe.some((q) => q.penche && q.lieu === 'porte');
+    Son.niveau('coeur', Math.max(e.gelee.emprise, entrant ? 1 : 0, seuil ? e.lison.colere / 6 : 0, e.eau > 75 ? 0.6 : 0, e.panne ? 0.8 : 0) * 0.8, 0.3); Son.niveau('menu', 0);
     majHud(e);
   }
 
@@ -342,16 +371,19 @@
     const e = partie.etat, pres = salle === 'porte' || salle === 'seuil', g = nom === 'lison' ? 0.75 : -0.75;
     let k = pres ? borne(1.15 - (Math.abs(a.x) - 3.3) / 5, 0.3, 1) : LOINTAIN[salle] || 0.05, pan = g;
     if (e.moniteur && e.cam === salle) { k = 0.42; pan = borne(a.x * 0.12, -0.6, 0.6); }
-    if (nom === 'anselme') { Son.jouer('pas', k * 0.9, pan); if (a.y < 0.1 && k > 0.1) Son.jouer('plouf', k, pan); } else if (k > 0.06) Son.jouer('patte', k * 0.8, pan);
+    if (EQUIPE.includes(nom)) { Son.jouer('pas', k * 0.9, pan); if (a.y < 0.1 && k > 0.1) Son.jouer('plouf', k, pan); } else if (k > 0.06) Son.jouer('patte', k * 0.8, pan);
   }
 
   function evenement(ev, e) {
     const vu = (...l) => { if (e.moniteur && l.includes(e.cam)) vis.neige = Math.max(vis.neige, 0.42); };
     switch (ev.type) {
-      case 'anselmeBouge': case 'lisonBouge': vu(ev.de, ev.lieu); break;
-      case 'anselmePorte': case 'lisonSeuil': if (Math.random() < 0.6) Son.jouer('grincement', 0.8, ev.type === 'lisonSeuil' ? 0.7 : -0.7); break;
-      case 'anselmeFrappe': Son.jouer('coup', 1); vis.coup = 1; if (!memo.doux) vis.secousse = Math.max(vis.secousse, 0.16); break;
-      case 'anselmeRepart': Son.jouer('charniere', 0.6, -0.7); break;
+      case 'plongeurBouge': case 'lisonBouge': vu(ev.de, ev.lieu); break;
+      case 'plongeurEveil': memo.dernier = ev.nom; garder(); Son.jouer('reveil', e.moniteur && e.cam === 'galerie' ? 1 : 0.35); vu('galerie'); break;
+      case 'lisonSeuil': if (Math.random() < 0.6) Son.jouer('grincement', 0.8, 0.7); break;
+      case 'plongeurPorte': Son.jouer('haleine', 0.6, -0.75); if (Math.random() < 0.5) Son.jouer('grincement', 0.7, -0.7); break;
+      case 'plongeurEntre': Son.jouer('haleine', 1.3, -0.5); Son.jouer('charniere', 0.9, -0.6); if (!memo.doux) vis.secousse = Math.max(vis.secousse, 0.22); alerte('Quelqu’un se penche à bâbord : fermez l’écoutille !'); break;
+      case 'plongeurFrappe': Son.jouer('coup', 1); vis.coup = 1; if (!memo.doux) vis.secousse = Math.max(vis.secousse, 0.16); break;
+      case 'plongeurRepart': Son.jouer('charniere', 0.6, -0.7); break;
       case 'lisonRepart': Son.jouer('cliquetis', 0.8); break;
       case 'coquetteBouge': if (ev.noeud) Son.jouer('cliquetis', 0.3); vu('atelier'); break;
       case 'coquetteFuit': Son.jouer('crabe'); Son.jouer('galop', 0.9, 0.3); break;
@@ -480,7 +512,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && ecran === 'jeu') pause(); });
   addEventListener('blur', () => { projo(false); vapeur(false); fleche.g = fleche.d = 0; });
 
-  const NOMS = { anselme: 'Anselme', lison: 'Lison', coquette: 'Coquette', gelee: 'Dame Gelée' };
+  const NOMS = { galerie: 'Les scaphandriers', lison: 'Lison', coquette: 'Coquette', gelee: 'Dame Gelée' };
   // --- menus -----------------------------------------------------------------------
   function menu() {
     partie = null; Son.pause(false); Son.silence(); Son.niveau('menu', 0.6, 1.2); Son.niveau('mer', 0.3, 1);
@@ -493,7 +525,7 @@
     const l = $('liste-marees'); l.textContent = '';
     X.marees.forEach(([titre, texte], i) => {
       const n = i + 1, b = document.createElement('button'), q = K.NUITS[i], qui = Object.keys(NOMS).filter((k) => q[k] > 0).map((k) => NOMS[k]);
-      b.type = 'button'; b.className = 'maree'; for (const [balise, contenu] of [['b', n], ['strong', titre], ['span', texte], ['i', (memo.faites.includes(n) ? 'Tenue · ' : '') + (qui.length === 4 ? 'Tous les quatre' : qui.join(', '))]]) { const x = document.createElement(balise); x.textContent = contenu; b.append(x); }
+      b.type = 'button'; b.className = 'maree'; for (const [balise, contenu] of [['b', n], ['strong', titre], ['span', texte], ['i', (memo.faites.includes(n) ? 'Tenue · ' : '') + (qui.length === 4 ? 'Tout le monde' : qui.join(', '))]]) { const x = document.createElement(balise); x.textContent = contenu; b.append(x); }
       b.addEventListener('click', () => { Son.demarrer(); Son.jouer('clic'); memo.nuit = n; garder(); commencer(n); }); l.append(b);
     });
     montrer('marees');
@@ -528,9 +560,9 @@
     await pas(0.68, 'On réveille les pensionnaires…');
     D = Decors.creer(scene);
     await pas(0.78);
-    bet.anselme = Creatures.scaphandre(); bet.lison = Creatures.baudroie(); bet.coquette = Creatures.crabe(); bet.gelee = Creatures.meduse();
+    for (const q of EQUIPE) bet[q] = Creatures.scaphandre({ qui: q }); bet.lison = Creatures.baudroie(); bet.coquette = Creatures.crabe(); bet.gelee = Creatures.meduse();
     for (const k in bet) scene.add(bet[k].objet);
-    act = Acteurs.creer(bet, surPas);
+    act = Acteurs.creer(bet, surPas); recenser();
     // premier rendu de chaque salle, pour qu'aucune ne saccade en jeu
     const noms = Object.keys(D.salles);
     for (let i = 0; i < noms.length; i++) { choisirVue(noms[i]); cadrer(noms[i], 0, 0.02); if (noms[i] === 'jetee') D.salles.jetee.regler(0, 0, 0); for (const k in bet) bet[k].objet.position.set(0, 0, 0); rendre(0); R.clear(); await pas(0.8 + (0.2 * (i + 1)) / noms.length, 'On ferme les écoutilles…'); }

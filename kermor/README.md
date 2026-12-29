@@ -6,11 +6,11 @@ Personnages, décors, textes, musique et sons sont propres à ce jeu. Les modèl
 
 ## But
 
-Tenir de la pleine mer à la basse mer (environ 5 minutes), Les six marées et la marée libre sont ouvertes dès le début, dans l'ordre qu'on veut.
+Tenir de la pleine mer à la basse mer (4 minutes). Les six marées et la marée libre sont ouvertes dès le début, dans l'ordre qu'on veut.
 
 | Pensionnaire | Arrive par | Parade |
 | --- | --- | --- |
-| Anselme, le scaphandre | l'écoutille bâbord (gauche) | garder l'écoutille fermée jusqu'à ce que ses pas s'éloignent |
+| Anselme, Odile, Firmin et Barnabé, les scaphandriers | l'écoutille bâbord (gauche) | garder l'écoutille fermée jusqu'à ce que tous les pas s'éloignent |
 | Lison, la baudroie | tribord (droite) | lampe éteinte et moniteur baissé, longtemps ; la moindre lueur remet sa patience à zéro |
 | Coquette, le crabe | le conduit du plafond | maintenir la vapeur jusqu'à ce qu'elle lâche (réserve limitée) |
 | Dame Gelée, la méduse | le hublot | ne pas la regarder ; chaque regard la retient |
@@ -18,7 +18,9 @@ Tenir de la pleine mer à la basse mer (environ 5 minutes), Les six marées et l
 
 ## Déplacements : des tics et un dé
 
-Chaque pensionnaire a son métronome (4,7 à 6,1 s). À chaque tic, il lance un dé à vingt faces : si le résultat ne dépasse pas son niveau, il passe dans une salle voisine tirée au sort, avec un « flair » qui le rapproche plus ou moins souvent de la cabine. Le plan, les niveaux et les durées sont en tête de `src/core.js`.
+Chaque pensionnaire a son métronome (3,9 à 5,2 s). À chaque tic, il lance un dé à vingt faces : si le résultat ne dépasse pas son niveau, il passe dans une salle voisine tirée au sort, avec un « flair » qui le rapproche plus ou moins souvent de la cabine. Le plan, les niveaux et les durées sont en tête de `src/core.js`.
+
+Dans la galerie, un tic décide si quelqu'un descend de son socle : jamais le dernier sorti (même d'une partie à l'autre), et deux scaphandriers dehors au maximum. À l'écoutille ouverte, un scaphandrier attend sur le seuil, puis se penche dans la cabine : il reste alors 2,8 s pour fermer.
 
 ## Commandes
 
@@ -34,9 +36,9 @@ node build.js                    # génère dist/minuit-a-kermor.html
 
 - `src/core.js` : règles, sans affichage
 - `src/textures.js`, `src/creatures.js`, `src/rooms.js` : textures, créatures, décors
-- `src/shaders.js` : houle de Gerstner, océan, ciel à diffusion atmosphérique (Rayleigh et Mie), lumière volumétrique à travers les cartes d'ombre
+- `src/shaders.js` : houle de Gerstner, océan, ciel à diffusion atmosphérique (Rayleigh et Mie), lumière volumétrique à travers les cartes d'ombre, brume au ras du sol, ombres de contact, murs ruisselants, gouttes sur l'objectif
 - `src/acteurs.js` : mise en scène des déplacements (portes, promenades, pas)
 - `src/audio.js` : synthèse sonore (ressac, clapotis, grincements, ambiance)
 - `src/textes.js` : scénario
-- `src/app.js`, `src/page.html`, `src/style.css` : rendu, interface, déroulement
+- `src/app.js`, `src/page.html`, `src/style.css` : rendu (dont la vision dans le noir), interface, déroulement
 - `vendor/` : three.js r160 (licence MIT) et polices Limelight, Barlow Semi Condensed, Kalam (licence SIL OFL)

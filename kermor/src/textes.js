@@ -13,8 +13,8 @@ window.Textes = {
       [3, 'Allô, la cabine ? Ici Maëlle, l’équipe de jour. Bienvenue à Kermor.'],
       [10, 'La mer entre par le sous-sol à chaque grande marée. Votre travail : garder la cabine au sec jusqu’à la basse mer.'],
       [20, 'Quand l’eau monte à vos genoux, lancez la pompe. Elle consomme, et elle fait du bruit. Coupez-la dès que c’est sec.'],
-      [31, 'Il y a un vieux scaphandre dans la galerie. Anselme. Il est vide. Enfin… il fait sa ronde quand même.'],
-      [42, 'Suivez-le au moniteur. S’il arrive à bâbord, fermez l’écoutille et gardez-la fermée. Il insiste. N’ouvrez que si ses pas s’éloignent.'],
+      [31, 'Il y a quatre vieux scaphandres dans la galerie : Anselme, Odile, Firmin, Barnabé. Ils sont vides. Enfin… ils font leur ronde quand même. Chacun son tour, et parfois à deux.'],
+      [42, 'Suivez-les au moniteur. Celui qui arrive à bâbord attend un peu avant d’entrer. Fermez l’écoutille, gardez-la fermée, et n’ouvrez que si les pas s’éloignent.'],
       [54, 'Dans le doute, tournez-vous à gauche et allumez le projecteur. Et surveillez la batterie. Sans courant, la vitre ne tient pas.'],
     ],
     [
@@ -50,7 +50,10 @@ window.Textes = {
   finale: ['Bassin n° 5', 'Le Gardien — espèce unique, depuis 1987. Actif à marée haute. Merci de ne pas taper sur la vitre.'],
   finGrande: ['Dernière page. La mer s’est retirée si loin que l’on voyait le chemin jusqu’à la côte.', 'J’ai ouvert l’écoutille. Anselme m’attendait. Il m’a tendu le volant de la vanne, et il a retiré son casque.', 'Cette fois, c’est moi qui ai fermé derrière nous.'],
   morts: {
-    anselme: ['Anselme est entré', 'Il a trouvé l’écoutille ouverte. Il l’a refermée derrière lui.', 'Des pas lourds à gauche ? Fermez l’écoutille et ne rouvrez que lorsque ses pas s’éloignent.'],
+    anselme: ['Anselme est entré', 'Il a trouvé l’écoutille ouverte. Il l’a refermée derrière lui.', 'Des pas lourds à gauche ? Fermez l’écoutille. S’il se penche dans la cabine, il reste trois secondes pour la lui claquer au nez.'],
+    odile: ['Odile est entrée', 'Elle cherchait une fuite à colmater. Elle vous a trouvé.', 'Des pas lourds à gauche ? Fermez l’écoutille. S’il se penche dans la cabine, il reste trois secondes pour la lui claquer au nez.'],
+    firmin: ['Firmin est entré', 'Il a ouvert son hublot pour mieux vous voir. Ce n’était pas lui, dedans.', 'Des pas lourds à gauche ? Fermez l’écoutille. S’il se penche dans la cabine, il reste trois secondes pour la lui claquer au nez.'],
+    barnabe: ['Barnabé est entré', 'Il prend la relève. Il la prend chaque nuit depuis 1987.', 'Des pas lourds à gauche ? Fermez l’écoutille. S’il se penche dans la cabine, il reste trois secondes pour la lui claquer au nez.'],
     lison: ['Lison a trouvé la lumière', 'Son ampoule s’est éteinte. La vôtre aussi.', 'Dès qu’elle chante à droite : lampe éteinte, moniteur baissé, et patience.'],
     coquette: ['Coquette a choisi un visage', 'Il lui en manquait un. Il lui va très bien.', 'Ça gratte au plafond ? Maintenez la vapeur jusqu’à ce qu’elle lâche la grille.'],
     gelee: ['Dame Gelée vous garde', 'C’était si beau que vous avez oublié de respirer.', 'Quand elle est au hublot, regardez sur les côtés ou levez le moniteur.'],
@@ -58,7 +61,7 @@ window.Textes = {
   },
   carnet: [
     [1, 'La cabine', 'La pompe vide l’eau, le projecteur éclaire la coursive que vous regardez. Chaque appareil use la batterie. Au-dessus de 60 % d’eau, tout consomme davantage.', 'Tout couper dès que possible.'],
-    [1, 'Anselme', 'Scaphandre vide de 1931. Erre au hasard entre la galerie, le hall, l’atelier et le tunnel, puis vient à bâbord. Il cogne longtemps, et rouvrir trop tôt ne pardonne pas. Le bruit de la pompe l’attire, une caméra braquée le ralentit.', 'Fermer l’écoutille jusqu’à ce que ses pas s’éloignent.'],
+    [1, 'Les scaphandriers', 'Anselme, Odile, Firmin et Barnabé, les quatre scaphandres de la galerie. Jamais deux fois de suite le même, parfois deux à la fois. Ils errent au hasard, puis viennent à bâbord. À la porte, ils attendent un moment, puis se penchent : c’est votre dernier délai. Le bruit de la pompe les attire, une caméra braquée les ralentit.', 'Fermer l’écoutille jusqu’à ce que tous les pas s’éloignent.'],
     [2, 'Lison', 'Baudroie du manège. Vient de la grotte, se perd parfois dans le hall, puis s’arrête à tribord. Elle suit toute lumière, moniteur compris, et chaque lueur remet sa patience à zéro.', 'Lampe et moniteur éteints.'],
     [3, 'Coquette', 'Crabe décorateur, collectionne les visages. Part de l’atelier, puis rampe au hasard des conduits ; seul le sonar l’y voit. Elle s’accroche à la grille.', 'Maintenir la vapeur jusqu’à ce qu’elle lâche.'],
     [4, 'Dame Gelée', 'Méduse du Grand Bassin. Monte et redescend, se colle au hublot, hypnotise. Chaque regard la retient.', 'Ne pas la regarder.'],
