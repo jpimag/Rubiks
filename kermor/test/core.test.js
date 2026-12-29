@@ -22,49 +22,110 @@ test('sans danger, la basse mer finit par arriver', () => {
   assert.ok(s.batterie > 40);
 });
 
+test('à chaque tic, un dé à vingt faces décide du déplacement', () => {
+  // niveau 5 sur 20 : environ un tic sur quatre fait bouger Anselme
+  let tics = 0, pas = 0;
+  for (let g = 1; g <= 400; g++) {
+    const s = partie({ anselme: 5 }, g);
+    const ev = avance(s, K.TICS.anselme + 0.1);
+    assert.ok(s.anselme.de >= 1 && s.anselme.de <= 20);
+    tics++;
+    pas += ev.filter((e) => e.type === 'anselmeBouge').length;
+  }
+  assert.ok(Math.abs(pas / tics - 0.25) < 0.06, String(pas / tics));
+});
+
+test('les trajets sont aléatoires mais passent toujours par une salle voisine', () => {
+  const trajets = new Set();
+  for (let g = 1; g <= 30; g++) {
+    const s = partie({ anselme: 14, lison: 14 }, g);
+    s.ecoutille = true; s.lampe = false;
+    let t = '';
+    for (const e of avance(s, 90)) {
+      if (e.type !== 'anselmeBouge' && e.type !== 'lisonBouge') continue;
+      assert.ok(K.VOISINS[e.de].includes(e.lieu), e.de + ' -> ' + e.lieu);
+      if (e.type === 'anselmeBouge') t += e.lieu + ' ';
+    }
+    trajets.add(t);
+  }
+  assert.ok(trajets.size > 25, String(trajets.size));
+});
+
+const jusqua = (s, nom, lieu) => { while (K.ou(s, nom) !== lieu) { assert.ok(!s.fin); K.step(s, 0.05); } };
+
 test('Anselme entre si l’écoutille reste ouverte', () => {
   const s = partie({ anselme: 20 });
-  avance(s, 120);
+  avance(s, 290);
   assert.strictEqual(s.fin.par, 'anselme');
 });
 
-test('l’écoutille fermée renvoie Anselme', () => {
+test('Anselme s’acharne : il faut garder l’écoutille fermée', () => {
   const s = partie({ anselme: 20 });
-  while (K.ou(s, 'anselme') !== 'porte') K.step(s, 0.05);
+  jusqua(s, 'anselme', 'porte');
   assert.ok(K.bascule(s, 'ecoutille'));
-  const ev = avance(s, 4);
-  assert.ok(ev.some((e) => e.type === 'anselmeRepart'));
-  assert.notStrictEqual(K.ou(s, 'anselme'), 'porte');
+  assert.ok(avance(s, 4).some((e) => e.type === 'anselmeFrappe'));
+  assert.strictEqual(K.ou(s, 'anselme'), 'porte');
+  assert.ok(avance(s, 8).some((e) => e.type === 'anselmeRepart'));
 });
 
-test('Lison attaque à la lumière et repart dans le noir', () => {
+test('rouvrir trop tôt à Anselme est puni', () => {
+  const s = partie({ anselme: 20 });
+  jusqua(s, 'anselme', 'porte');
+  K.bascule(s, 'ecoutille');
+  avance(s, 3);
+  K.bascule(s, 'ecoutille');
+  avance(s, 2.2);
+  assert.strictEqual(s.fin.par, 'anselme');
+});
+
+test('Lison attaque à la lumière et repart après un long noir', () => {
   const a = partie({ lison: 20 });
-  avance(a, 120);
+  avance(a, 290);
   assert.strictEqual(a.fin.par, 'lison');
   const b = partie({ lison: 20 });
-  while (K.ou(b, 'lison') !== 'seuil') K.step(b, 0.05);
+  jusqua(b, 'lison', 'seuil');
   K.bascule(b, 'lampe');
-  const ev = avance(b, 7);
-  assert.ok(ev.some((e) => e.type === 'lisonRepart'));
+  assert.ok(!avance(b, 5).some((e) => e.type === 'lisonRepart'));
+  assert.ok(avance(b, 8).some((e) => e.type === 'lisonRepart'));
   assert.strictEqual(b.fin, null);
+});
+
+test('rallumer une seconde remet la patience de Lison à zéro', () => {
+  const s = partie({ lison: 20 });
+  jusqua(s, 'lison', 'seuil');
+  K.bascule(s, 'lampe');
+  avance(s, 5);
+  K.bascule(s, 'moniteur');
+  avance(s, 0.2);
+  assert.strictEqual(s.lison.calme, 0);
 });
 
 test('le moniteur allumé compte comme une lumière', () => {
   const s = partie({ lison: 20 });
-  while (K.ou(s, 'lison') !== 'seuil') K.step(s, 0.05);
+  jusqua(s, 'lison', 'seuil');
   K.bascule(s, 'lampe');
   K.bascule(s, 'moniteur');
   avance(s, 10);
   assert.strictEqual(s.fin.par, 'lison');
 });
 
-test('la vapeur chasse Coquette de la grille, puis doit se recharger', () => {
+test('Coquette ne lâche la grille que sous une vapeur maintenue', () => {
   const s = partie({ coquette: 20 });
-  while (K.ou(s, 'coquette') !== 'grille') K.step(s, 0.05);
-  const ev = K.vapeur(s);
-  assert.ok(ev.some((e) => e.type === 'coquetteFuit'));
-  assert.strictEqual(K.ou(s, 'coquette'), 'conduit0');
-  assert.strictEqual(K.vapeur(s)[0].type, 'vapeurVide');
+  jusqua(s, 'coquette', 'grille');
+  const purge = (sec) => { const ev = []; for (let t = 0; t < sec; t += 0.05) { K.purger(s, true); ev.push(...K.step(s, 0.05)); } K.purger(s, false); return ev; };
+  assert.ok(!purge(1).some((e) => e.type === 'coquetteFuit'));
+  assert.ok(purge(3).some((e) => e.type === 'coquetteFuit'));
+  assert.notStrictEqual(K.ou(s, 'coquette'), 'grille');
+});
+
+test('la réserve de vapeur se vide, se bloque, puis remonte', () => {
+  const s = partie({});
+  let vide = false;
+  for (let t = 0; t < 8; t += 0.05) { K.purger(s, true); vide = K.step(s, 0.05).some((e) => e.type === 'pressionVide') || vide; }
+  assert.ok(vide);
+  assert.strictEqual(K.purger(s, true), false);
+  avance(s, 5);
+  assert.strictEqual(K.purger(s, true), true);
 });
 
 test('Dame Gelée ne prend que ceux qui la regardent', () => {
@@ -73,7 +134,7 @@ test('Dame Gelée ne prend que ceux qui la regardent', () => {
   avance(a, 299);
   assert.strictEqual(a.fin, null);
   const b = partie({ gelee: 20 });
-  avance(b, 120);
+  avance(b, 290);
   assert.strictEqual(b.fin.par, 'gelee');
 });
 
@@ -116,11 +177,11 @@ function joueur(nuit, graine, reflexe, oubli) {
   while (!s.fin) {
     const porte = K.ou(s, 'anselme') === 'porte';
     if (reagit('a', porte, dt)) s.ecoutille = !s.panne;
-    else if (!porte && s.ecoutille && rnd() < 0.02) s.ecoutille = false;
+    else if (!porte && s.ecoutille && rnd() < 0.04) s.ecoutille = false;
     const seuil = K.ou(s, 'lison') === 'seuil';
     const noir = reagit('l', seuil, dt);
     if (!s.panne) s.lampe = !noir;
-    if (reagit('c', K.ou(s, 'coquette') === 'grille', dt)) K.vapeur(s);
+    K.purger(s, reagit('c', K.ou(s, 'coquette') === 'grille', dt));
     const vitre = reagit('g', K.ou(s, 'gelee') === 'vitre', dt);
     s.regard = vitre ? 60 : 0;
     // un coup d'œil au moniteur et au projecteur de temps en temps

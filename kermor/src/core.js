@@ -15,32 +15,56 @@
     tribord: 'Coursive tribord',
     bassin: 'Grand Bassin',
     conduits: 'Conduits (sonar)',
+    jetee: 'La jetée',
   };
 
   // Niveau de chaque pensionnaire (0 = endormi, 20 = sans répit) et vitesse de l'eau.
   const NUITS = [
     { anselme: 5, lison: 0, coquette: 0, gelee: 0, eau: 0.75 },
-    { anselme: 6, lison: 7, coquette: 0, gelee: 0, eau: 0.85 },
-    { anselme: 8, lison: 7, coquette: 8, gelee: 0, eau: 0.95 },
-    { anselme: 9, lison: 9, coquette: 9, gelee: 9, eau: 1.0 },
-    { anselme: 12, lison: 11, coquette: 11, gelee: 12, eau: 1.1 },
-    { anselme: 16, lison: 15, coquette: 15, gelee: 16, eau: 1.25 },
+    { anselme: 6, lison: 6, coquette: 0, gelee: 0, eau: 0.85 },
+    { anselme: 7, lison: 7, coquette: 8, gelee: 0, eau: 0.92 },
+    { anselme: 8, lison: 8, coquette: 9, gelee: 8, eau: 1.0 },
+    { anselme: 12, lison: 11, coquette: 13, gelee: 12, eau: 1.1 },
+    { anselme: 16, lison: 15, coquette: 17, gelee: 17, eau: 1.25 },
   ];
 
   // Consommation, en % de batterie par seconde.
   const CONSO = {
-    base: 0.095,
-    lampe: 0.05,
-    moniteur: 0.09,
-    ecoutille: 0.24,
-    projecteur: 0.24,
-    pompe: 0.26,
+    base: 0.09,
+    lampe: 0.045,
+    moniteur: 0.08,
+    ecoutille: 0.2,
+    projecteur: 0.2,
+    pompe: 0.24,
+    vapeur: 0.6,
   };
-  const COUT_VAPEUR = 3.5;
-  const RECHARGE_VAPEUR = 11;
 
-  const CHEMIN_ANSELME = ['galerie', 'hall', 'atelier', 'babord', 'porte'];
-  const CHEMIN_LISON = ['grotte', 'tunnel', 'tribord', 'seuil'];
+  // --- système de tics ------------------------------------------------------
+  // Chaque pensionnaire a son propre métronome. À chaque tic, il lance un dé à
+  // vingt faces : si le résultat ne dépasse pas son niveau, il se déplace vers
+  // une salle voisine tirée au sort (avec un flair plus ou moins sûr).
+  const TICS = { anselme: 4.7, lison: 5.3, coquette: 5.7, gelee: 6.1 };
+
+  const VOISINS = {
+    galerie: ['hall'],
+    hall: ['galerie', 'atelier', 'tunnel'],
+    atelier: ['hall', 'babord'],
+    babord: ['atelier', 'porte'],
+    tunnel: ['hall', 'grotte', 'tribord'],
+    grotte: ['tunnel'],
+    tribord: ['tunnel', 'seuil'],
+  };
+  // Distance à la cabine, qui délimite aussi le territoire de chacun.
+  const PISTES = {
+    anselme: { porte: 0, babord: 1, atelier: 2, hall: 3, galerie: 4, tunnel: 4 },
+    lison: { seuil: 0, tribord: 1, tunnel: 2, grotte: 3, hall: 3 },
+  };
+  // Réseau des conduits : 0 = atelier, 4 = grille de la cabine, 5 et 6 = culs-de-sac.
+  const CONDUITS = { 0: [1], 1: [0, 2, 5], 2: [1, 3, 6], 3: [2, 4], 5: [1], 6: [2] };
+  const LOIN = { 0: 4, 1: 3, 2: 2, 3: 1, 4: 0, 5: 4, 6: 3 };
+
+  // Vapeur : une réserve de pression qu'on vide en maintenant la commande.
+  const VAPEUR = { fuite: 19, recharge: 7.5, seuil: 25 };
 
   // Générateur pseudo-aléatoire reproductible (mulberry32).
   function alea(graine) {
@@ -74,17 +98,19 @@
       cam: 'galerie',
       projecteur: null, // null | 'g' | 'd'
       pompe: false,
-      vapeurPrete: 0,
+      vapeur: false,
+      pression: 100,
+      bloquee: false, // réserve vidée : attendre qu'elle remonte
       regard: 0, // angle en degrés, négatif = bâbord
       panne: false,
       vitre: 0, // fissures pendant la panne
       prochaineFissure: 0,
       fin: null, // null | {gagne:true} | {gagne:false, par:'...'}
       // pensionnaires
-      anselme: { i: 0, tic: 5, porte: 0, coup: 0 },
-      lison: { i: 0, tic: 6, colere: 0, calme: 0 },
-      coquette: { i: 0, tic: 7, grille: 0 },
-      gelee: { i: 0, tic: 8, reste: 0, emprise: 0 },
+      anselme: { lieu: 'galerie', tic: TICS.anselme, de: 0, porte: 0, coup: 0, exige: 0, frappes: 0 },
+      lison: { lieu: 'grotte', tic: TICS.lison, de: 0, colere: 0, calme: 0, exige: 0 },
+      coquette: { noeud: 0, tic: TICS.coquette, de: 0, grille: 0, brulure: 0, exige: 0 },
+      gelee: { i: 0, tic: TICS.gelee, de: 0, reste: 0, emprise: 0 },
     };
   }
 
@@ -101,17 +127,41 @@
   }
 
   function ou(s, nom) {
-    if (nom === 'anselme') return CHEMIN_ANSELME[s.anselme.i];
-    if (nom === 'lison') return CHEMIN_LISON[s.lison.i];
-    if (nom === 'coquette') return s.coquette.i >= 4 ? 'grille' : 'conduit' + s.coquette.i;
+    if (nom === 'anselme') return s.anselme.lieu;
+    if (nom === 'lison') return s.lison.lieu;
+    if (nom === 'coquette') return s.coquette.noeud === 4 ? 'grille' : s.coquette.noeud === 0 ? 'atelier' : 'conduit' + s.coquette.noeud;
     if (nom === 'gelee') return s.gelee.i >= 3 ? 'vitre' : 'bassin' + s.gelee.i;
     return null;
+  }
+
+  // Le tic : renvoie true si le pensionnaire a le droit de bouger.
+  function tic(s, nom, dt, malus) {
+    const m = s[nom];
+    m.tic -= dt;
+    if (m.tic > 0) return false;
+    m.tic += TICS[nom];
+    m.de = 1 + Math.floor(s.rnd() * 20);
+    return m.de <= niveau(s, nom) - (malus || 0);
+  }
+
+  // Choisit une issue au hasard ; le flair (0..1) la rapproche de la cabine.
+  function choisir(s, issues, distance, flair) {
+    const l = issues.filter((x) => distance[x] !== undefined);
+    if (s.rnd() < flair) return l.reduce((a, b) => (distance[b] < distance[a] ? b : a));
+    return l[Math.floor(s.rnd() * l.length)];
+  }
+  const flair = (n) => borne(0.34 + n * 0.022, 0, 0.78);
+  // Tirage pondéré : [[valeur, poids], ...]
+  function tirer(s, l) {
+    let x = s.rnd() * l.reduce((t, q) => t + q[1], 0);
+    for (const [v, p] of l) if ((x -= p) < 0) return v;
+    return l[0][0];
   }
 
   function appareils(s) {
     if (s.panne) return 0;
     return (s.lampe ? 1 : 0) + (s.moniteur ? 1 : 0) + (s.ecoutille ? 1 : 0) +
-      (s.projecteur ? 1 : 0) + (s.pompe ? 1 : 0);
+      (s.projecteur ? 1 : 0) + (s.pompe ? 1 : 0) + (s.vapeur ? 1 : 0);
   }
 
   function consommation(s) {
@@ -121,6 +171,7 @@
     if (s.ecoutille) c += CONSO.ecoutille;
     if (s.projecteur) c += CONSO.projecteur;
     if (s.pompe) c += CONSO.pompe;
+    if (s.vapeur) c += CONSO.vapeur;
     if (s.eau > 60) c *= 1.35; // l'eau atteint les câbles
     return c;
   }
@@ -129,30 +180,6 @@
     if (s.fin) return;
     s.fin = { gagne: false, par };
     ev.push({ type: 'attaque', par });
-  }
-
-  // --- commandes du joueur -------------------------------------------------
-  function vapeur(s) {
-    const ev = [];
-    if (s.fin || s.panne) return ev;
-    if (s.vapeurPrete > 0) {
-      ev.push({ type: 'vapeurVide' });
-      return ev;
-    }
-    s.vapeurPrete = RECHARGE_VAPEUR;
-    s.batterie = Math.max(0, s.batterie - COUT_VAPEUR);
-    ev.push({ type: 'vapeur' });
-    const c = s.coquette;
-    if (c.i >= 4) {
-      c.i = 0;
-      c.tic = 9;
-      c.grille = 0;
-      ev.push({ type: 'coquetteFuit' });
-    } else if (c.i === 3) {
-      c.i = 2;
-      c.tic = 5;
-    }
-    return ev;
   }
 
   // --- avancement ----------------------------------------------------------
@@ -166,7 +193,21 @@
       return ev;
     }
     const r = s.rnd;
-    s.vapeurPrete = Math.max(0, s.vapeurPrete - dt);
+
+    // Pression de vapeur.
+    if (s.vapeur && (s.panne || s.bloquee)) s.vapeur = false;
+    if (s.vapeur) {
+      s.pression -= VAPEUR.fuite * dt;
+      if (s.pression <= 0) {
+        s.pression = 0;
+        s.vapeur = false;
+        s.bloquee = true;
+        ev.push({ type: 'pressionVide' });
+      }
+    } else if (!s.panne) {
+      s.pression = Math.min(100, s.pression + VAPEUR.recharge * dt);
+      if (s.bloquee && s.pression >= VAPEUR.seuil) s.bloquee = false;
+    }
 
     // Eau : monte vite à pleine mer, presque plus à basse mer.
     const avant = s.eau;
@@ -189,7 +230,7 @@
       if (s.batterie <= 0) {
         s.batterie = 0;
         s.panne = true;
-        s.lampe = s.moniteur = s.ecoutille = s.pompe = false;
+        s.lampe = s.moniteur = s.ecoutille = s.pompe = s.vapeur = false;
         s.projecteur = null;
         s.prochaineFissure = 4 + r() * 3;
         ev.push({ type: 'panne' });
@@ -217,105 +258,117 @@
 
   const regarde = (s, salle) => s.moniteur && s.cam === salle;
 
-  // Anselme fait sa ronde jusqu'à l'écoutille bâbord. Seule l'écoutille l'arrête.
+  // Anselme fait sa ronde au hasard des salles. Seule l'écoutille l'arrête, et
+  // il s'acharne : elle doit rester fermée jusqu'à ce que ses pas s'éloignent.
   function anselme(s, dt, ev) {
     const a = s.anselme;
     const n = niveau(s, 'anselme');
     if (!n) return;
-    if (CHEMIN_ANSELME[a.i] === 'porte') {
-      a.porte -= dt;
+    if (a.lieu === 'porte') {
       if (s.ecoutille) {
         a.coup += dt;
-        if (a.coup > 2.6) {
-          a.i = r01(s) < 0.6 ? 0 : 1;
-          a.tic = 7;
-          a.coup = 0;
-          ev.push({ type: 'anselmeRepart' });
+        if (Math.floor(a.coup / 1.7) > a.frappes) {
+          a.frappes++;
+          ev.push({ type: 'anselmeFrappe', n: a.frappes });
+        }
+        if (a.coup >= a.exige) {
+          a.lieu = tirer(s, [['babord', 0.25], ['atelier', 0.4], ['hall', 0.35]]);
+          a.tic = TICS.anselme;
+          ev.push({ type: 'anselmeRepart', lieu: a.lieu });
         }
       } else {
-        if (a.coup > 0) a.coup = 0;
+        if (a.coup > 0) {
+          // rouvrir trop tôt : il est toujours là, et il n'attend plus
+          a.porte = Math.min(a.porte, 1.8);
+          a.coup *= 0.5;
+          a.frappes = Math.floor(a.coup / 1.7);
+          if (a.coup < 0.05) a.coup = 0;
+        }
+        a.porte -= dt;
         if (a.porte <= 0) perdre(s, 'anselme', ev);
       }
       return;
     }
-    a.tic -= dt;
-    if (a.tic > 0) return;
-    a.tic = 4.6;
-    // La pompe fait du bruit et l'attire ; une caméra braquée le ralentit.
-    let chance = (n + (s.pompe ? 4 : 0)) / 20;
-    if (regarde(s, CHEMIN_ANSELME[a.i])) chance *= 0.45;
-    if (r01(s) >= chance) return;
-    if (a.i > 0 && a.i < 3 && r01(s) < 0.14) a.i--;
-    else a.i++;
-    const lieu = CHEMIN_ANSELME[a.i];
-    ev.push({ type: 'anselmeBouge', lieu });
-    if (lieu === 'porte') {
-      a.porte = borne(9.5 - n * 0.28, 4, 9.5);
+    // Une caméra braquée le gêne, le bruit de la pompe l'attire.
+    const malus = (regarde(s, a.lieu) ? n * 0.5 : 0) - (s.pompe ? 4 : 0);
+    if (!tic(s, 'anselme', dt, malus)) return;
+    const de = a.lieu;
+    a.lieu = choisir(s, VOISINS[de], PISTES.anselme, flair(n) + (s.pompe ? 0.15 : 0));
+    ev.push({ type: 'anselmeBouge', de, lieu: a.lieu });
+    if (a.lieu === 'porte') {
+      a.porte = borne(9.5 - n * 0.24, 4.6, 9.5);
       a.coup = 0;
+      a.frappes = 0;
+      a.exige = 4.6 + n * 0.17 + s.rnd() * 3;
       ev.push({ type: 'anselmePorte' });
     }
   }
 
-  // Lison suit la lumière. Dans le noir, moniteur baissé, elle repart.
+  // Lison suit la lumière. La moindre lueur efface tout le noir déjà accumulé.
   function lison(s, dt, ev) {
     const l = s.lison;
     const n = niveau(s, 'lison');
     if (!n) return;
-    if (CHEMIN_LISON[l.i] === 'seuil') {
+    if (l.lieu === 'seuil') {
       const lum = (s.lampe ? 1 : 0) + (s.moniteur ? 0.8 : 0) + (s.projecteur === 'd' ? 1.6 : 0);
       if (lum > 0) {
         l.colere += dt * lum;
-        l.calme = Math.max(0, l.calme - dt * 0.6);
+        l.calme = 0;
       } else {
         l.calme += dt;
       }
-      if (l.colere >= borne(9.5 - n * 0.27, 4, 9.5)) perdre(s, 'lison', ev);
-      else if (l.calme >= 4 + n * 0.08) {
-        l.i = 0;
-        l.tic = 9;
+      if (l.colere >= borne(9.5 - n * 0.25, 4.4, 9.5)) perdre(s, 'lison', ev);
+      else if (l.calme >= l.exige) {
+        l.lieu = tirer(s, [['tribord', 0.2], ['tunnel', 0.5], ['grotte', 0.3]]);
+        l.tic = TICS.lison;
         l.colere = l.calme = 0;
-        ev.push({ type: 'lisonRepart' });
+        ev.push({ type: 'lisonRepart', lieu: l.lieu });
       }
       return;
     }
-    l.tic -= dt;
-    if (l.tic > 0) return;
-    l.tic = 5.2;
-    let chance = n / 20;
-    if (!s.lampe && !s.moniteur) chance *= 0.5;
-    if (r01(s) >= chance) return;
-    l.i++;
-    const lieu = CHEMIN_LISON[l.i];
-    ev.push({ type: 'lisonBouge', lieu });
-    if (lieu === 'seuil') {
+    const malus = !s.lampe && !s.moniteur ? n * 0.4 : 0;
+    if (!tic(s, 'lison', dt, malus)) return;
+    const de = l.lieu;
+    l.lieu = choisir(s, VOISINS[de], PISTES.lison, flair(n));
+    ev.push({ type: 'lisonBouge', de, lieu: l.lieu });
+    if (l.lieu === 'seuil') {
       l.colere = l.calme = 0;
+      l.exige = 5.6 + n * 0.16 + s.rnd() * 2.5;
       ev.push({ type: 'lisonSeuil' });
     }
   }
 
-  // Coquette rampe dans les conduits. La vapeur la chasse de la grille.
+  // Coquette rampe au hasard des conduits. Accrochée à la grille, elle ne lâche
+  // que si la vapeur est maintenue assez longtemps.
   function coquette(s, dt, ev) {
     const c = s.coquette;
     const n = niveau(s, 'coquette');
     if (!n) return;
-    if (c.i >= 4) {
-      c.grille -= dt;
-      if (c.grille <= 0) perdre(s, 'coquette', ev);
+    if (c.noeud === 4) {
+      if (s.vapeur) c.brulure += dt;
+      else c.brulure = Math.max(0, c.brulure - dt * 0.6);
+      c.grille -= dt * (s.vapeur ? 0.3 : 1);
+      if (c.brulure >= c.exige) {
+        c.noeud = tirer(s, [[3, 0.12], [2, 0.33], [6, 0.25], [1, 0.3]]);
+        c.tic = TICS.coquette;
+        c.brulure = 0;
+        ev.push({ type: 'coquetteFuit' });
+      } else if (c.grille <= 0) perdre(s, 'coquette', ev);
       return;
     }
-    c.tic -= dt;
-    if (c.tic > 0) return;
-    c.tic = 5.6;
-    if (r01(s) >= n / 20) return;
-    c.i++;
-    ev.push({ type: 'coquetteBouge', i: c.i });
-    if (c.i >= 4) {
-      c.grille = borne(10.5 - n * 0.25, 5, 10.5);
+    if (!tic(s, 'coquette', dt, 0)) return;
+    c.noeud = choisir(s, CONDUITS[c.noeud], LOIN, flair(n));
+    ev.push({ type: 'coquetteBouge', noeud: c.noeud });
+    if (c.noeud === 4) {
+      c.grille = borne(11 - n * 0.24, 5.6, 11);
+      c.brulure = 0;
+      c.exige = 1.7 + n * 0.06 + s.rnd() * 0.5;
       ev.push({ type: 'coquetteGrille' });
     }
   }
 
-  // Dame Gelée se colle au hublot. Son éclat hypnotise qui la regarde.
+  // Dame Gelée dérive entre le fond et le hublot. Son éclat hypnotise, et
+  // chaque regard la retient.
   function gelee(s, dt, ev) {
     const g = s.gelee;
     const n = niveau(s, 'gelee');
@@ -327,32 +380,26 @@
         return;
       }
     } else {
-      g.emprise = Math.max(0, g.emprise - dt * 0.35);
+      g.emprise = Math.max(0, g.emprise - dt * 0.3);
     }
     if (!n) return;
     if (g.i >= 3) {
-      g.reste -= dt;
+      if (!face) g.reste -= dt;
       if (g.reste <= 0) {
-        g.i = 0;
-        g.tic = 9;
+        g.i = s.rnd() < 0.5 ? 0 : 1;
+        g.tic = TICS.gelee;
         ev.push({ type: 'geleeRepart' });
       }
       return;
     }
-    g.tic -= dt;
-    if (g.tic > 0) return;
-    g.tic = 6;
-    if (r01(s) >= n / 20) return;
-    g.i++;
+    if (!tic(s, 'gelee', dt, 0)) return;
+    if (g.i > 0 && s.rnd() > flair(n) + 0.25) g.i--;
+    else g.i++;
     ev.push({ type: 'geleeBouge', i: g.i });
     if (g.i >= 3) {
-      g.reste = 8 + n * 0.25;
+      g.reste = 8.5 + n * 0.32 + s.rnd() * 3;
       ev.push({ type: 'geleeVitre' });
     }
-  }
-
-  function r01(s) {
-    return s.rnd();
   }
 
   // Basculer une commande ; renvoie true si elle a pris effet.
@@ -372,9 +419,15 @@
     s.projecteur = cote;
   }
 
+  // Commande maintenue : renvoie true si la vapeur sort.
+  function purger(s, tenue) {
+    s.vapeur = !!tenue && !s.fin && !s.panne && !s.bloquee && s.pression > 0;
+    return s.vapeur;
+  }
+
   root.Kermor = {
-    DUREE, SALLES, NUITS, CONSO, RECHARGE_VAPEUR,
-    create, step, bascule, projeter, vapeur, maree, niveau, ou, appareils, consommation,
+    DUREE, SALLES, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR,
+    create, step, bascule, projeter, purger, maree, niveau, ou, appareils, consommation,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Kermor;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

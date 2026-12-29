@@ -17,7 +17,7 @@
   <div id="moniteur" hidden>
     <div class="cam"><b id="m-nom"></b><span id="m-etat">En direct</span></div>
     <canvas id="sonar" width="720" height="460" hidden></canvas>
-    <svg id="plan" viewBox="0 0 340 250" role="group" aria-label="Plan de l’océanarium"></svg>
+    <svg id="plan" viewBox="0 -40 340 286" role="group" aria-label="Plan de l’océanarium"></svg>
   </div>
 
   <p id="alerte" role="status"></p>
@@ -46,13 +46,19 @@
     <p class="accroche">L’océanarium est fermé depuis 1987. À chaque grande marée, la mer y entre. Eux aussi.</p>
     <div class="choix">
       <button type="button" id="m-continuer" class="fort"></button>
-      <button type="button" id="m-nouvelle">Nouvelle partie</button>
-      <button type="button" id="m-grande" hidden>Marée 6 : la grande marée</button>
-      <button type="button" id="m-libre" hidden>Marée libre</button>
+      <button type="button" id="m-marees">Choisir une marée</button>
+      <button type="button" id="m-libre">Marée libre</button>
       <button type="button" id="m-carnet">Carnet de veille</button>
       <button type="button" id="m-options">Options</button>
     </div>
     <p class="avis">Casque conseillé. Sursauts, sons forts et lumières qui clignotent : réglables dans Options.</p>
+  </section>
+
+  <section id="e-marees" class="ecran voile" hidden>
+    <h2>Choisir une marée</h2>
+    <p>Toutes sont ouvertes : commencez par celle que vous voulez.</p>
+    <div class="marees" id="liste-marees"></div>
+    <div class="choix"><button type="button" id="s-menu" class="fort">Menu</button></div>
   </section>
 
   <section id="e-intro" class="ecran noir" hidden><p id="i-num"></p><h2 id="i-titre"></h2><p id="i-texte"></p></section>

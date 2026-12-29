@@ -240,28 +240,40 @@
       frappe: { t: [0.1, 0, 0.18], b: [[-1.5, 0.25, 0.9], [-0.2, -0.2, 0.4]], c: [0.1, 0], j: [-0.15, 0.2, 0.1, 0.1] },
       attaque: { t: [0.05, 0, 0.1], b: [[-1.75, 0.4, 0.5], [-1.6, -0.4, 0.55]], c: [0.3, 0], j: [-0.5, 0.4, 0.3, 0.3] },
     };
-    let nom = 'debout';
+    let nom = 'debout', phase = 0;
     const cible = { x: 0, y: 0 };
+    // angles courants, amortis vers la pose ou vers le cycle de marche
+    const A = { corpsX: 0, corpsY: 0, corpsZ: 0, teteX: 0, teteY: 0, teteZ: 0, h0: 0, h1: 0, g0: 0, g1: 0, e0: 0, e1: 0, c0: 0, c1: 0 };
     const api = {
       objet: G, tete, hublots, face,
-      pose(n) {
-        nom = n;
-        const p = poses[n];
-        bras.forEach((b, i) => { b.ep.rotation.set(p.b[i][0], 0, p.b[i][1] * -1 * -b.s * -1); b.co.rotation.x = -p.b[i][2]; });
-        jambes[0].ha.rotation.x = p.j[0]; jambes[0].ge.rotation.x = p.j[1];
-        jambes[1].ha.rotation.x = p.j[2]; jambes[1].ge.rotation.x = p.j[3];
-        tete.rotation.set(p.t[0], p.t[1], p.t[2]);
-        corps.rotation.set(p.c[0], 0, p.c[1]);
-      },
-      anime(t) {
-        const p = poses[nom];
-        corps.position.y = 0.98 + Math.sin(t * 0.9) * 0.006;
-        tete.rotation.z = p.t[2] + Math.sin(t * 0.7) * 0.02 + (Math.sin(t * 0.31) > 0.985 ? Math.sin(t * 60) * 0.06 : 0);
-        lambeaux.forEach((l, i) => (l.rotation.x = Math.sin(t * 1.1 + i) * 0.05));
+      pose(n) { nom = n; },
+      // La phase suit la distance parcourue : les semelles ne glissent pas.
+      avance(d) { const p = phase; phase += d * 4.6; return Math.floor(phase / Math.PI) !== Math.floor(p / Math.PI); },
+      anime(t, dt, allure, regard) {
+        const p = poses[nom], a = allure || 0, i = 1 - a, k = dt === undefined ? 1 : 1 - Math.exp(-dt * 9);
+        const v = (n, x) => (A[n] += (x - A[n]) * k);
+        const s = Math.sin(phase), pas = (o) => { const q = phase + o; return [-0.42 * Math.sin(q) - 0.06, 0.14 + 0.8 * Math.max(0, Math.cos(q + 0.35))]; };
+        const [ha, ga] = pas(0), [hb, gb] = pas(Math.PI);
+        v('h0', p.j[0] * i + ha * a); v('g0', p.j[1] * i + ga * a);
+        v('h1', p.j[2] * i + hb * a); v('g1', p.j[3] * i + gb * a);
+        // la frappe : l'avant-bras s'abat sur l'écoutille
+        const coup = nom === 'frappe' ? Math.pow(Math.max(0, Math.sin(t * 3.7)), 6) : 0;
+        v('e0', p.b[0][0] * i + (0.4 * s - 0.1) * a + coup * 0.8); v('e1', p.b[1][0] * i + (-0.4 * s - 0.1) * a);
+        v('c0', p.b[0][2] * i + (0.42 - 0.2 * s) * a - coup * 0.5); v('c1', p.b[1][2] * i + (0.42 + 0.2 * s) * a);
+        v('corpsX', p.c[0] * i + 0.13 * a); v('corpsY', 0.11 * s * a); v('corpsZ', p.c[1] * i + 0.065 * Math.sin(phase + 0.5) * a);
+        v('teteX', p.t[0] * i + 0.06 * a); v('teteY', regard === undefined ? p.t[1] : Math.max(-1.1, Math.min(1.1, regard))); v('teteZ', p.t[2] * i - 0.09 * s * a);
+        bras.forEach((b, j) => { b.ep.rotation.set(A['e' + j], 0, b.s * (Math.abs(p.b[j][1]) + 0.05)); b.co.rotation.x = -A['c' + j]; });
+        jambes.forEach((q, j) => { q.ha.rotation.x = A['h' + j]; q.ge.rotation.x = A['g' + j]; });
+        corps.rotation.set(A.corpsX, A.corpsY, A.corpsZ);
+        // le bassin descend quand les jambes s'écartent, chaque pas retombe lourdement
+        corps.position.y = 0.98 + Math.sin(t * 0.9) * 0.006 * i - 0.86 * (1 - Math.cos(0.42 * s)) * a - 0.02 * Math.pow(Math.abs(s), 8) * a;
+        const tic = Math.sin(t * 0.31) > 0.985 ? Math.sin(t * 60) * 0.06 : 0;
+        tete.rotation.set(A.teteX, A.teteY, A.teteZ + Math.sin(t * 0.7) * 0.02 + tic);
+        lambeaux.forEach((l, j) => (l.rotation.x = Math.sin(t * 1.1 + j) * 0.05 + Math.sin(phase * 2 + j) * 0.16 * a));
         cible.x = Math.sin(t * 0.6) * 0.4; cible.y = Math.sin(t * 0.43 + 1) * 0.3;
         for (const e of yeux) {
           const u = e.userData, f = (t + u.cl) % u.v;
-          e.scale.y = f < 0.14 ? 0.12 : 1;
+          e.scale.set(1, f < 0.14 ? 0.12 : 1, 1);
           u.p.position.x = cible.x * u.r * 0.5;
           u.p.position.y = cible.y * u.r * 0.5;
         }
@@ -273,6 +285,7 @@
       },
     };
     api.pose('debout');
+    api.anime(0);
     return api;
   }
 
@@ -408,22 +421,34 @@
       pattes.push(hanche);
     }
 
-    let ouverture = 0.28;
+    let nom = 'debout', phase = 0;
+    const B = { ouv: 0.28, y: 1.18, incl: 0, plie: 0, tour: 0 };
     const api = {
       objet: G, ampoule, lumiere: new THREE.Vector3(),
-      pose(n) {
-        ouverture = { repos: 0.12, debout: 0.28, seuil: 0.42, attaque: 1.0 }[n] || 0.28;
-        corps.rotation.set(n === 'repos' ? 0.12 : 0, 0, n === 'seuil' ? 0.12 : 0);
-        corps.position.y = n === 'repos' ? 0.72 : 1.18;
-        pattes.forEach((p, i) => (p.rotation.z = n === 'repos' ? (i < 3 ? -0.42 : 0.42) : 0));
-      },
-      anime(t) {
-        mach.rotation.x = ouverture + Math.sin(t * 0.8) * 0.04;
-        tige.rotation.set(Math.sin(t * 0.9) * 0.06, 0, Math.sin(t * 0.63) * 0.14);
-        nag.forEach((m, i) => (m.rotation.x = -0.5 + Math.sin(t * 1.4 + i) * 0.12));
+      pose(n) { nom = n; },
+      avance(d) { const p = phase; phase += d * 7.6; return Math.floor(phase / Math.PI) !== Math.floor(p / Math.PI); },
+      anime(t, dt, allure, regard) {
+        const a = allure || 0, k = dt === undefined ? 1 : 1 - Math.exp(-dt * 7), repos = nom === 'repos' && a < 0.05;
+        const v = (n, x) => (B[n] += (x - B[n]) * k);
+        v('ouv', { repos: 0.12, debout: 0.28, seuil: 0.42, attaque: 1.0 }[nom] || 0.28);
+        v('y', repos ? 0.72 : 1.18); v('plie', repos ? 0.42 : 0); v('incl', repos ? 0.12 : 0);
+        v('tour', regard === undefined ? 0 : Math.max(-0.45, Math.min(0.45, regard)));
+        // trépied alterné : trois pattes portent, trois avancent
+        pattes.forEach((p, i) => {
+          const s = i < 3 ? -1 : 1, q = phase + ((i % 3) + (i < 3 ? 0 : 1)) % 2 * Math.PI, leve = Math.max(0, Math.cos(q));
+          p.rotation.y = Math.sin(t * 0.5 + i * 1.9) * 0.02 * (1 - a) - s * 0.27 * Math.sin(q) * a;
+          p.rotation.z = s * (B.plie + 0.26 * leve * a);
+        });
+        const rebond = Math.abs(Math.sin(phase)) * a;
+        corps.position.y = B.y + rebond * 0.045 + Math.sin(t * 0.9) * 0.01;
+        corps.rotation.set(B.incl + Math.sin(phase * 2) * 0.05 * a, B.tour + Math.sin(phase) * 0.05 * a, (nom === 'seuil' ? 0.12 : 0) + Math.sin(phase) * 0.06 * a);
+        mach.rotation.x = B.ouv + Math.sin(t * 0.8) * 0.04 + rebond * 0.13;
+        tige.rotation.set(Math.sin(t * 0.9) * 0.06 + Math.sin(phase * 2 - 0.8) * 0.16 * a, 0, Math.sin(t * 0.63) * 0.14 + Math.sin(phase - 0.6) * 0.2 * a);
+        nag.forEach((m, i) => (m.rotation.x = -0.5 + Math.sin(t * (1.4 + a * 3) + i) * (0.12 + a * 0.12)));
         queue.rotation.x = -Math.PI / 2 + Math.sin(t * 1.1) * 0.1;
-        pattes.forEach((p, i) => (p.rotation.y = Math.sin(t * 0.5 + i * 1.9) * 0.02));
+        queue.rotation.y = Math.sin(phase) * 0.35 * a;
         verre.emissiveIntensity = 4.2 + Math.sin(t * 2.1) * 0.9 + (Math.sin(t * 13) > 0.97 ? -3 : 0);
+        G.updateMatrixWorld();
         ampoule.getWorldPosition(api.lumiere);
       },
       peur(k, t) {
@@ -433,6 +458,7 @@
       },
     };
     api.pose('debout');
+    api.anime(0);
     return api;
   }
 
@@ -572,15 +598,27 @@
     }
     function bosseP(v) { v.multiplyScalar(1 + (Tex.champ('b', (v.x + 1) * 300, (v.z + v.y + 1) * 300) - 0.5) * 0.35); }
 
+    let phase = 0;
     return {
       objet: G,
       pose() {},
-      anime(t) {
-        corps.position.y = 0.52 + Math.sin(t * 1.3) * 0.012;
-        pinces.forEach((p, i) => { const o = 0.18 + 0.16 * Math.max(0, Math.sin(t * 1.7 + i * 2)); p.h.rotation.x = -o; p.l.rotation.x = o * 0.5; });
+      avance(d) { const p = phase; phase += d * 11; return Math.floor(phase / Math.PI) !== Math.floor(p / Math.PI); },
+      // `agite` : secoue la grille ou se débat dans la vapeur
+      anime(t, dt, allure, regard, agite) {
+        const a = allure || 0, ag = agite || 0;
+        corps.position.y = 0.52 + Math.sin(t * 1.3) * 0.012 + Math.abs(Math.sin(phase * 2)) * 0.03 * a;
+        corps.rotation.set(Math.sin(t * 31) * 0.05 * ag, Math.sin(phase) * 0.05 * a, Math.sin(phase * 2) * 0.045 * a + Math.sin(t * 23) * 0.09 * ag);
+        pinces.forEach((p, i) => {
+          const o = 0.18 + 0.16 * Math.max(0, Math.sin(t * (1.7 + ag * 9) + i * 2)) + a * 0.08;
+          p.b.rotation.x = -0.18 * a + Math.sin(t * 17 + i * 2.4) * 0.3 * ag; p.h.rotation.x = -o; p.l.rotation.x = o * 0.5;
+        });
         bouche.forEach((b, i) => (b.rotation.z = Math.sin(t * 7 + i) * 0.16));
         yeux.forEach((y, i) => (y.rotation.x = Math.sin(t * 0.9 + i) * 0.16));
-        pattes.forEach((p, i) => (p.rotation.z = Math.sin(t * 0.8 + i * 1.3) * 0.025));
+        // marche de côté : les pattes tirent et poussent en vague, de l'avant vers l'arrière
+        pattes.forEach((p, i) => {
+          const s = i < 4 ? -1 : 1, q = phase + (i % 4) * 1.57 + (s > 0 ? Math.PI : 0);
+          p.rotation.z = Math.sin(t * 0.8 + i * 1.3) * 0.025 + (s * 0.24 * Math.max(0, Math.cos(q)) + 0.17 * Math.sin(q)) * a + Math.sin(t * 27 + i * 2) * 0.16 * ag;
+        });
       },
       peur(k, t) {
         corps.rotation.x = 0.95 * k;
@@ -660,11 +698,14 @@
       G.add(new THREE.Mesh(g, dentelle));
     }
     G.traverse((m) => { m.frustumCulled = false; });
+    let temps = 0;
     return {
       objet: G, u,
       pose() {},
-      anime(t) {
-        u.t.value = t;
+      avance() { return false; },
+      anime(t, dt, allure) {
+        temps = dt === undefined ? t : temps + dt * (1 + (allure || 0) * 1.5);
+        u.t.value = temps;
         nag.rotation.y = Math.sin(t * 0.3) * 0.25;
         nag.position.y = 0.12 + Math.sin(t * 1.7) * 0.03;
       },

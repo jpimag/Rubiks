@@ -1,7 +1,7 @@
 // Tout le son est synthétisé : aucun fichier audio.
 (function () {
   'use strict';
-  let ctx = null, sortie, sec, reverb, bruitB, brunB, volume = 0.8, doux = false;
+  let ctx = null, sortie, sec, reverb, bruitB, brunB, ressacB, clapotB, volume = 0.8, doux = false;
   const boucles = {};
 
   function demarrer() {
@@ -21,8 +21,50 @@
     reverb = ctx.createConvolver(); reverb.buffer = ir;
     const rg = ctx.createGain(); rg.gain.value = 0.55; reverb.connect(rg); rg.connect(comp);
     bruitB = tampon((d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
+    ressacB = ressac(); clapotB = clapotis();
     brunB = tampon((d) => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } });
   }
+  // Ressac : chaque vague enfle, se brise, puis se retire en crépitant sur les galets.
+  function ressac() {
+    const sr = ctx.sampleRate, D = 23, n = sr * D, b = ctx.createBuffer(2, n, sr), vagues = [];
+    for (let t = 0; t < D; ) { vagues.push({ t, f: 0.45 + Math.random() * 0.55, m: 1.5 + Math.random() * 1.2, r: 2.6 + Math.random() * 1.8, p: Math.random() }); t += 3.4 + Math.random() * 2.4; }
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c); let l1 = 0, l2 = 0, brun = 0, h = 0, env = 0, coupe = 0.05, galets = 0;
+      for (let i = 0; i < n; i++) {
+        if (i % 64 === 0) { // enveloppe et couleur du bruit, en boucle sur la durée
+          const t = i / sr; env = 0.05; coupe = 0.035; galets = 0;
+          for (const v of vagues) { const x = (((t - v.t) % D) + D) % D, q = c ? 0.55 + v.p * 0.45 : 1 - v.p * 0.45; if (x < v.m) { const k = x / v.m; env += v.f * q * k * k * k * 0.8; coupe += k * k * 0.16 * v.f; } else { const k = (x - v.m) / v.r; if (k < 2.4) { const e = Math.exp(-k * 2.3); env += v.f * q * e * 0.8; coupe += (0.16 + 0.34 * Math.exp(-k * 7)) * e * v.f; galets += v.f * q * Math.exp(-k * 1.5) * Math.min(1, k * 4); } } }
+        }
+        const w = Math.random() * 2 - 1; l1 += (w - l1) * coupe; l2 += (l1 - l2) * Math.min(0.9, coupe * 1.7); brun = (brun + 0.02 * w) / 1.02; h += (w - h) * 0.45;
+        const g = galets > 0.02 && Math.random() < 0.006 * galets ? (Math.random() * 2 - 1) * 0.5 : 0;
+        d[i] = (l2 * 1.9 + brun * 1.3) * env * 1.5 + (w - h) * galets * 0.045 + g * galets * 0.5;
+      }
+    }
+    return b;
+  }
+  // Clapotis : le bruit de l'eau, ce sont des bulles qui sonnent (fréquence selon leur taille).
+  function clapotis() {
+    const sr = ctx.sampleRate, D = 11, n = sr * D, b = ctx.createBuffer(2, n, sr), L = b.getChannelData(0), R = b.getChannelData(1);
+    for (let k = 0; k < 330; k++) {
+      const gerbe = Math.floor(Math.random() * 15) / 15 * D, t0 = (gerbe + Math.pow(Math.random(), 2) * 0.9) % D, f = 260 * Math.pow(9, Math.random()), am = 9 + f * 0.022, mo = 0.4 + Math.random() * 2.2, v = Math.pow(Math.random(), 1.6) * 0.2, pan = Math.random(), long = Math.min(sr * 0.4, (6 / am) * sr) | 0; let ph = 0;
+      for (let i = 0; i < long; i++) { const t = i / sr; ph += (f * (1 + mo * t * 6) * 6.2832) / sr; const x = Math.sin(ph) * Math.exp(-am * t) * v * Math.min(1, i / 40), j = ((t0 * sr) | 0) + i; L[j % n] += x * (1 - pan * 0.7); R[j % n] += x * (0.3 + pan * 0.7); }
+    }
+    let a = 0, c = 0; for (let i = 0; i < n; i++) { const t = i / n * 6.2832, e = 0.35 + 0.3 * Math.sin(t * 5) + 0.25 * Math.sin(t * 8 + 1); a += (Math.random() * 2 - 1 - a) * 0.022; c += (Math.random() * 2 - 1 - c) * 0.022; L[i] += a * e * 0.6; R[i] += c * e * 0.6; }
+    return b;
+  }
+  // Grincement : frottement par à-coups (adhérence, glissement) dans une tôle qui résonne.
+  function grince(o) {
+    const sr = ctx.sampleRate, D = o.d, n = (sr * D) | 0, b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); let pr = 0, v = o.v0;
+    for (let i = 0; i < n; i++) {
+      const k = i / n; if (i % 400 === 0) v = Math.max(9, o.v0 + (o.v1 - o.v0) * k + Math.sin(k * 11 + o.v0) * o.v0 * 0.28 + (Math.random() - 0.5) * o.v0 * 0.35);
+      if (--pr <= 0) { pr = (sr / v) * (0.8 + Math.random() * 0.4); const a = 0.5 + Math.random() * 0.5; for (let j = 0; j < 90 && i + j < n; j++) d[i + j] += a * (1 - j / 90) * (j < 4 ? 1 : -0.18); }
+      d[i] *= Math.sin(Math.PI * Math.min(1, k * 1.02)) ** 0.6;
+    }
+    const s = ctx.createBufferSource(), g = chaine(o.pan, o.echo); s.buffer = b; g.gain.value = o.vol;
+    for (const [f, q, a] of o.res) { const x = ctx.createBiquadFilter(), y = ctx.createGain(); x.type = 'bandpass'; x.Q.value = q; x.frequency.setValueAtTime(f, ctx.currentTime); x.frequency.linearRampToValueAtTime(f * o.gl, ctx.currentTime + D); y.gain.value = a * Math.sqrt(q); s.connect(x); x.connect(y); y.connect(g); }
+    s.start();
+  }
+
   function tampon(f) { const b = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); f(b.getChannelData(0)); return b; }
 
   const chaine = (pan, echo) => {
@@ -58,10 +100,19 @@
   const lit = (b, type, f, q, v, vers) => { const s = ctx.createBufferSource(), k = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; k.type = type; k.frequency.value = f; k.Q.value = q; g.gain.value = v; s.connect(k); k.connect(g); g.connect(vers); s.start(); return k; };
   const lfo = (f, v, cible) => { const s = ctx.createOscillator(), g = ctx.createGain(); s.frequency.value = f; g.gain.value = v; s.connect(g); g.connect(cible); s.start(); };
   const usines = {
-    mer: (g) => { const k = lit(brunB, 'lowpass', 260, 0.6, 0.9, g); lfo(0.07, 130, k.frequency); osc('sine', 41, 0.16, g); const o = osc('sine', 61.7, 0.07, g); lfo(0.05, 1.4, o.frequency); },
+    // dehors, derrière la coque : grondement, ressac étouffé par la tôle
+    mer: (g) => { const f = lit(ressacB, 'lowpass', 950, 0.5, 0.95, g); lfo(0.05, 260, f.frequency); lit(brunB, 'lowpass', 120, 0.8, 0.8, g); osc('sine', 41, 0.1, g); const o = osc('sine', 61.7, 0.045, g); lfo(0.05, 1.4, o.frequency); },
+    // sur la jetée : le même ressac, à l'air libre
+    large: (g) => { lit(ressacB, 'highshelf', 3000, 0.7, 1.25, g); const v = lit(bruitB, 'bandpass', 420, 1.1, 0.16, g); lfo(0.11, 190, v.frequency); lfo(0.037, 90, v.frequency); },
+    clapot: (g) => { lit(clapotB, 'lowpass', 4200, 0.5, 1.1, g); },
+    // caméras noyées : bulles et basses d'un micro sous l'eau
+    sousmarin: (g) => { const f = lit(clapotB, 'lowpass', 620, 1.5, 1.7, g); lfo(0.13, 220, f.frequency); lit(brunB, 'lowpass', 190, 1, 1.2, g); const o = osc('sine', 88, 0.05, g); lfo(0.09, 5, o.frequency); },
+    // le vent qui siffle dans les conduits
+    vent: (g) => { const a = ctx.createGain(); a.gain.value = 0.6; a.connect(g); for (const [f, q, v, l] of [[310, 16, 0.9, 0.061], [467, 22, 0.55, 0.083], [702, 26, 0.28, 0.047]]) { const k = lit(bruitB, 'bandpass', f, q, v, a); lfo(l, f * 0.13, k.frequency); } lfo(0.073, 0.45, a.gain); },
+    fuite: (g) => { lit(bruitB, 'highpass', 2300, 0.6, 0.55, g); const k = lit(bruitB, 'bandpass', 760, 1.2, 0.5, g); lfo(11, 160, k.frequency); osc('sawtooth', 2050, 0.012, g); },
     lampe: (g) => { osc('sawtooth', 100, 0.05, g); osc('square', 200, 0.014, g); lit(bruitB, 'bandpass', 3200, 8, 0.03, g); },
     neige: (g) => { lit(bruitB, 'highpass', 1800, 0.4, 0.12, g); osc('square', 60, 0.02, g); osc('sine', 9100, 0.006, g); },
-    pompe: (g) => { const a = ctx.createGain(); a.gain.value = 0.5; a.connect(g); lit(brunB, 'bandpass', 190, 1.4, 1.5, a); osc('sawtooth', 47, 0.12, a); lfo(4.6, 0.42, a.gain); },
+    pompe: (g) => { lit(clapotB, 'bandpass', 520, 0.8, 1.6, g); const a = ctx.createGain(); a.gain.value = 0.5; a.connect(g); lit(brunB, 'bandpass', 190, 1.4, 1.5, a); osc('sawtooth', 47, 0.12, a); lfo(4.6, 0.42, a.gain); },
     projo: (g) => { osc('sawtooth', 120, 0.05, g); osc('sawtooth', 121.3, 0.05, g); lit(bruitB, 'bandpass', 5200, 3, 0.05, g); },
     gratte: (g) => { const a = ctx.createGain(); a.gain.value = 0.2; a.connect(g); lit(bruitB, 'bandpass', 2500, 5, 1.2, a); lfo(9.3, 0.5, a.gain); lfo(2.1, 0.4, a.gain); },
     chant: (g) => { // le chant de Lison : voyelles filtrées qui glissent
@@ -87,11 +138,27 @@
     porte: () => { souffle('lowpass', 420, 160, 1, 0.55, 0.9, { pan: -0.7, echo: 0.5 }); metal(96, 1.7, 0.3, { pan: -0.7, echo: 0.6, dans: 0.42 }); note('sine', 60, 34, 0.35, 0.7, { pan: -0.6, dans: 0.42 }); },
     pas: (k, pan) => { note('sine', 72, 32, 0.24, 0.75 * k, { pan, echo: 0.7 }); souffle('lowpass', 700, 180, 1, 0.16, 0.5 * k, { pan, echo: 0.7 }); metal(310, 0.35, 0.05 * k, { pan, echo: 0.8, dans: 0.04 }); },
     marche: (k, pan) => { for (let i = 0; i < 3; i++) setTimeout(() => ctx && sons.pas(k * (0.75 + i * 0.12), pan), i * 780); },
-    coup: () => { for (let i = 0; i < 3; i++) { const o = { pan: -0.7, echo: 0.6, dans: i * 0.48 }; metal(118, 1.1, 0.34, o); note('sine', 80, 38, 0.2, 0.7, o); } },
+    coup: (k) => { const o = { pan: -0.7, echo: 0.6 }; metal(112 + Math.random() * 12, 1.2, 0.36 * (k || 1), o); note('sine', 82, 36, 0.24, 0.8 * (k || 1), o); souffle('lowpass', 900, 200, 1, 0.12, 0.4, o); },
     cliquetis: (pan) => { for (let i = 0; i < 9; i++) souffle('bandpass', 2800 + Math.random() * 1500, 1800, 9, 0.03, 0.5, { pan, echo: 0.5, dans: i * 0.07 + Math.random() * 0.03 }); },
-    vapeur: () => { souffle('highpass', 1200, 3400, 0.5, 1.5, 0.6, { pan: 0.25, echo: 0.3, att: 0.03 }); souffle('bandpass', 700, 380, 1, 1.1, 0.5, { pan: 0.25 }); note('sawtooth', 1900, 2300, 0.9, 0.025, { pan: 0.25 }); },
+    vapeur: () => { souffle('highpass', 1200, 3400, 0.5, 0.35, 0.5, { pan: 0.25, echo: 0.3 }); metal(420, 0.4, 0.05, { pan: 0.25 }); },
     crabe: () => { for (let i = 0; i < 5; i++) note('sawtooth', 1500 - i * 130, 700, 0.11, 0.07, { pan: 0.25, echo: 0.6, dans: 0.3 + i * 0.1 }); sons.cliquetis(0.3); },
     goutte: () => { const f = 700 + Math.random() * 900; note('sine', f, f * 1.8, 0.07, 0.09, { pan: Math.random() * 2 - 1, echo: 1.4 }); },
+    // semelle de plomb dans l'eau
+    plouf: (k, pan) => { souffle('bandpass', 1500, 420, 0.8, 0.2, 0.3 * k, { pan, echo: 0.4 }); for (let i = 0; i < 4; i++) { const f = 320 + Math.random() * 700; note('sine', f, f * 1.7, 0.06, 0.07 * k, { pan, echo: 0.5, dans: 0.05 + Math.random() * 0.22 }); } },
+    patte: (k, pan) => { souffle('bandpass', 3200 + Math.random() * 900, 2100, 8, 0.03, 0.4 * k, { pan, echo: 0.5 }); note('triangle', 1900 + Math.random() * 500, 900, 0.03, 0.05 * k, { pan, echo: 0.5 }); },
+    // --- ambiance ---
+    grincement: (k, pan) => grince({ d: 1.6 + Math.random() * 2.4, v0: 26 + Math.random() * 50, v1: 14 + Math.random() * 90, gl: 0.86 + Math.random() * 0.3, vol: 0.5 * k, pan, echo: 1.1, res: [[340 + Math.random() * 160, 18, 0.5], [880 + Math.random() * 260, 24, 0.5], [1500 + Math.random() * 500, 26, 0.3], [2700, 20, 0.12]] }),
+    charniere: (k, pan) => grince({ d: 0.9 + Math.random() * 0.9, v0: 90 + Math.random() * 60, v1: 210 + Math.random() * 120, gl: 1.25, vol: 0.32 * k, pan, echo: 1.2, res: [[1250, 22, 0.5], [2150, 30, 0.5], [3300, 24, 0.25]] }),
+    bois: (k, pan) => grince({ d: 0.5 + Math.random() * 0.6, v0: 34, v1: 20, gl: 0.92, vol: 0.5 * k, pan, echo: 0.7, res: [[210, 9, 0.6], [470, 11, 0.5], [960, 9, 0.2]] }),
+    chaine: (k, pan) => { for (let i = 0; i < 9; i++) metal(1500 + Math.random() * 1700, 0.16, 0.035 * k, { pan, echo: 0.9, dans: i * 0.11 + Math.random() * 0.09 }); },
+    tuyau: (k, pan) => { const f = 150 + Math.random() * 90, m = 3 + ((Math.random() * 4) | 0); for (let i = 0; i < m; i++) { const o = { pan, echo: 1.1, dans: i * (0.2 + 0.06 * i) }; metal(f, 0.5, (0.17 * k) / (1 + i * 0.3), o); note('sine', f * 0.7, f * 0.4, 0.14, 0.24 * k, o); } },
+    claque: (k, pan) => { metal(74, 2.2, 0.17 * k, { pan, echo: 1.6 }); note('sine', 52, 30, 0.5, 0.42 * k, { pan, echo: 1.2 }); sons.charniere(k * 0.6, pan); },
+    baleine: (k, pan) => { const f = 130 + Math.random() * 70; let t = 0; for (let i = 0; i < 3; i++) { const a = f * (1 + Math.random() * 0.8), b = a * (0.62 + Math.random() * 1.1), d = 1.4 + Math.random() * 1.4, o = { pan, echo: 2.2, dans: t, att: 0.5 }; note('sine', a, b, d, 0.12 * k, o); note('triangle', a * 2, b * 2, d, 0.022 * k, o); t += d + 0.5; } },
+    murmure: (k, pan) => { let t = 0; for (let i = 0; i < 7; i++) { const F = [[730, 1090], [270, 2290], [570, 840], [440, 1020], [300, 870]][(Math.random() * 5) | 0], d = 0.12 + Math.random() * 0.2; souffle('bandpass', F[0], F[0] * 0.9, 9, d, 0.3 * k, { pan, echo: 1, dans: t, att: 0.05 }); souffle('bandpass', F[1], F[1] * 1.06, 12, d, 0.22 * k, { pan, echo: 1, dans: t, att: 0.05 }); if (Math.random() < 0.6) souffle('highpass', 5200, 6400, 0.7, 0.07, 0.035 * k, { pan, echo: 0.8, dans: t + d }); t += d + 0.05 + Math.random() * 0.14; } },
+    manege: (k, pan) => { // ritournelle désaccordée du manège, écrite pour le jeu
+      const m = [0, 7, 3, 10, 7, 2, 5, -2, 0, 3, 8, 7]; m.forEach((q, i) => { const f = 523 * Math.pow(2, q / 12) * (1 - i * 0.0045), o = { pan, echo: 1.8, dans: i * (0.27 + i * 0.012) }; note('sine', f, f * 0.995, 0.7, 0.05 * k, o); note('sine', f * 3.01, f * 3, 0.25, 0.014 * k, o); }); },
+    vitre: (k, pan) => { for (let i = 0; i < 3; i++) note('sine', 2600 + Math.random() * 1900, 2100, 0.05, 0.06 * k, { pan, echo: 0.9, dans: i * 0.06 + Math.random() * 0.05 }); note('sine', 190, 120, 0.3, 0.08 * k, { pan, echo: 0.9 }); },
+    galop: (k, pan) => { for (let i = 0; i < 13; i++) sons_diff(() => sons.patte(k * (0.5 + 0.5 * Math.sin((i / 13) * Math.PI)), pan + (i / 13 - 0.5) * 0.9), i * 62); },
     coque: () => { const f = 60 + Math.random() * 50; note('sawtooth', f, f * (0.7 + Math.random() * 0.8), 2.6, 0.13, { filtre: 420, pan: Math.random() * 1.6 - 0.8, echo: 1.3, att: 0.7 }); note('sine', f * 4.1, f * 3.4, 2.2, 0.035, { echo: 1.3, att: 0.6 }); },
     corne: (v) => { for (const f of [87.3, 110, 130.8]) note('sawtooth', f, f * 0.97, 3.4, (v || 0.5) * 0.24, { filtre: 420, echo: 1.2, att: 0.3 }); },
     fissure: () => { souffle('highpass', 3800, 1500, 1, 0.22, 1, { echo: 0.6 }); for (let i = 0; i < 10; i++) note('sine', 2200 + Math.random() * 4200, 1800, 0.09, 0.11, { dans: Math.random() * 0.4, echo: 0.6 }); note('sine', 70, 34, 0.5, 0.7); },
@@ -106,6 +173,7 @@
       souffle(qui === 'mer' ? 'lowpass' : 'bandpass', qui === 'mer' ? 900 : 2400, qui === 'mer' ? 200 : 600, 0.8, qui === 'mer' ? 2.8 : 1.2, v); note('sine', 95, 28, 0.9, v);
     },
   };
+  function sons_diff(f, ms) { setTimeout(() => ctx && ctx.state === 'running' && f(), ms); }
   function jouer(nom, a, b) { if (ctx && sons[nom]) sons[nom](a, b); }
   function silence() { if (ctx) for (const k in boucles) boucles[k].gain.setTargetAtTime(0, ctx.currentTime, 0.08); }
 

@@ -1,0 +1,167 @@
+// Shaders : houle de Gerstner, océan, ciel à diffusion atmosphérique et
+// lumière volumétrique lancée à travers les cartes d'ombre.
+(function () {
+  'use strict';
+  const temps = { value: 0 };
+
+  // Somme de vagues de Gerstner : renvoie le déplacement et la normale.
+  const GERSTNER = `
+    vec3 gerstner(vec2 p, float t, float amp, float ech, out vec3 n) {
+      vec3 d = vec3(0.); n = vec3(0., 1., 0.);
+      vec4 o[5]; // direction (x, z), longueur d'onde, poids
+      o[0] = vec4(.86, .51, 2.30, 1.); o[1] = vec4(-.42, .91, 1.37, .62); o[2] = vec4(.97, -.24, .83, .38);
+      o[3] = vec4(-.78, -.63, .55, .22); o[4] = vec4(.2, -.98, .37, .13);
+      for (int i = 0; i < 5; i++) {
+        float k = 6.2832 / (o[i].z * ech), a = amp * o[i].w, q = min(.75, .32 / (k * amp * 2.4 + .001));
+        float f = k * dot(o[i].xy, p) - sqrt(9.8 * k) * t * .55, c = cos(f), s = sin(f);
+        d.xz += o[i].xy * q * a * c; d.y += a * s;
+        n.xz -= o[i].xy * k * a * c; n.y -= q * k * a * s;
+      }
+      n = normalize(n); return d;
+    }`;
+  const RIDES = `
+    float bosse(vec2 p, float t) { return sin(p.x * 7. + t * 1.3 + sin(p.y * 4.7 - t * .8) * 1.5) + sin(p.y * 8.3 - t * 1.7 + sin(p.x * 5.9 + t * .6) * 1.3) + .5 * sin((p.x - p.y) * 17. + t * 2.6); }
+    vec2 rides(vec2 p, float t) { float e = .02, h = bosse(p, t); return vec2(bosse(p + vec2(e, 0.), t) - h, bosse(p + vec2(0., e), t) - h) / e; }`;
+
+  // Eau des salles : matériau standard, donc lumières, ombres portées et reflets,
+  // dont on déplace les sommets et dont on perturbe la normale.
+  function eau(alpha, teinte, amp, ech) {
+    const m = new THREE.MeshStandardMaterial({ color: teinte || 0x0c2f2b, roughness: 0.09, metalness: 0, transparent: true, opacity: alpha, depthWrite: false, envMapIntensity: 1.8, side: THREE.DoubleSide });
+    const u = { uT: temps, uAmp: { value: amp }, uEch: { value: ech || 1 }, uPas: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    m.userData.u = u;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = 'uniform float uT, uAmp, uEch; varying vec3 vMonde; varying float vCrete;\n' + GERSTNER + '\n' + sh.vertexShader
+        .replace('#include <beginnormal_vertex>', 'vec3 gN; vec3 gP = (modelMatrix * vec4(position, 1.)).xyz; vec3 gD = gerstner(gP.xz, uT, uAmp, uEch, gN); vec3 objectNormal = vec3(gN.x, -gN.z, gN.y);')
+        .replace('#include <begin_vertex>', 'vec3 transformed = position + vec3(gD.x, -gD.z, gD.y); vMonde = gP + gD; vCrete = gD.y / max(uAmp, .0001);');
+      sh.fragmentShader = 'uniform float uT, uAmp, uEch; uniform vec4 uPas; varying vec3 vMonde; varying float vCrete;\n' + RIDES + '\n' + sh.fragmentShader
+        .replace('#include <normal_fragment_maps>', `
+          vec2 rd = rides(vMonde.xz, uT) * .011;
+          float rp = distance(vMonde.xz, uPas.xy); // ronds dans l'eau autour de qui marche
+          rd += normalize(vMonde.xz - uPas.xy + 1e-4) * cos(rp * 24. - uT * 11.) * exp(-rp * 1.5) * uPas.z * .5;
+          normal = normalize(normal + (viewMatrix * vec4(-rd.x, 0., -rd.y, 0.)).xyz);`)
+        .replace('#include <opaque_fragment>', `
+          float fr = pow(1. - abs(dot(normal, normalize(vViewPosition))), 4.);
+          float ec = smoothstep(1.15, 1.9, vCrete) * .35 + exp(-rp * 3.2) * uPas.z * .22;
+          outgoingLight += ec * (reflectedLight.directDiffuse * 5. + vec3(.02, .035, .032));
+          diffuseColor.a = clamp(mix(diffuseColor.a, .96, fr) + ec, 0., 1.);
+          #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'eau-kermor';
+    return m;
+  }
+
+  // --- ciel -------------------------------------------------------------------
+  // Diffusion simple (Rayleigh + Mie) intégrée le long du regard, pour le soleil
+  // et la lune, dans une petite texture relue par le ciel et par la mer.
+  const CARTE = `
+    vec2 versCarte(vec3 d) { float e = asin(clamp(d.y, -1., 1.)) / 1.5708; return vec2(atan(d.z, d.x) / 6.28318 + .5, .5 + .5 * sign(e) * sqrt(abs(e))); }`;
+  const ciel = {
+    u: { soleil: { value: new THREE.Vector3(0, -1, 0) }, lune: { value: new THREE.Vector3(0.45, 0.4, -0.8).normalize() }, fSoleil: { value: 13 }, fLune: { value: 0.5 } },
+    rt: null, scene: null,
+  };
+  function preparerCiel() {
+    ciel.rt = new THREE.WebGLRenderTarget(256, 128, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false, wrapS: THREE.RepeatWrapping });
+    ciel.scene = new THREE.Scene();
+    ciel.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: ciel.u, depthTest: false,
+      vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `
+        uniform vec3 soleil, lune; uniform float fSoleil, fLune; varying vec2 u;
+        const float RT = 6360., RA = 6420., HR = 8., HM = 1.2; // en kilomètres
+        const vec3 BR = vec3(5.8e-3, 13.5e-3, 33.1e-3); const float BM = 11e-3;
+        vec2 bord(vec3 o, vec3 d, float r) { float b = dot(o, d), c = dot(o, o) - r * r, h = b * b - c; if (h < 0.) return vec2(1e5, -1e5); h = sqrt(h); return vec2(-b - h, -b + h); }
+        vec2 colonne(vec3 p, vec3 l) { // épaisseur optique vers l'astre
+          vec2 s = bord(p, l, RA); float ds = s.y / 6.; vec2 o = vec2(0.);
+          for (int i = 0; i < 6; i++) { float h = length(p + l * ds * (float(i) + .5)) - RT; if (h < -2.) return vec2(1e3); h = max(h, 0.); o += exp(-h / vec2(HR, HM)) * ds; }
+          return o; }
+        vec3 diffuser(vec3 d, vec3 l, float force) {
+          vec3 o = vec3(0., RT + .05, 0.); float fin = bord(o, d, RA).y; vec2 g = bord(o, d, RT - .3); if (g.x > 0.) fin = min(fin, g.x);
+          float ds = fin / 14., mu = dot(d, l), gg = .76; vec2 od = vec2(0.); vec3 sR = vec3(0.), sM = vec3(0.);
+          for (int i = 0; i < 14; i++) {
+            vec3 p = o + d * ds * (float(i) + .5); vec2 h = exp(-max(length(p) - RT, 0.) / vec2(HR, HM)) * ds; od += h;
+            vec2 c = colonne(p, l) + od; vec3 a = exp(-(BR * c.x + BM * 1.1 * c.y)); sR += h.x * a; sM += h.y * a; }
+          float pR = .0597 * (1. + mu * mu), pM = .1194 * (1. - gg * gg) * (1. + mu * mu) / ((2. + gg * gg) * pow(1. + gg * gg - 2. * gg * mu, 1.5));
+          return force * (sR * BR * pR + sM * BM * pM); }
+        void main() {
+          float a = (u.x - .5) * 6.28318, v = u.y * 2. - 1., e = sign(v) * v * v * 1.5708; e = max(e, -.02);
+          vec3 d = vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a));
+          vec3 c = diffuser(d, soleil, fSoleil) + diffuser(d, lune, fLune) * vec3(.72, .92, 1.1);
+          gl_FragColor = vec4(c + vec3(.0012, .0030, .0036), 1.); }`,
+    })));
+  }
+
+  const domeMat = () => new THREE.ShaderMaterial({
+    uniforms: { carte: { value: ciel.rt.texture }, soleil: ciel.u.soleil, lune: ciel.u.lune, t: temps }, side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform sampler2D carte; uniform vec3 soleil, lune; uniform float t; varying vec3 d; ${CARTE}
+      float h3(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      void main(){ vec3 r = normalize(d); vec3 c = texture2D(carte, versCarte(r)).rgb; float lum = dot(c, vec3(.3,.6,.1));
+        vec3 g = floor(r * 210.); float e = h3(g); c += vec3(.8,.95,1.) * step(.9975, e) * (.35 + .3 * sin(t * 2. + e * 900.)) * smoothstep(.12, .0, lum) * smoothstep(.02, .3, r.y);
+        float m = dot(r, lune); float cr = .72 + .45 * n3(r * 95.); c += vec3(.95,1.02,1.) * smoothstep(.99945, .99955, m) * cr * 1.7 * smoothstep(.02, -.12, soleil.y);
+        c += vec3(1.,.78,.5) * smoothstep(.99955, .99975, dot(r, soleil)) * 26. * smoothstep(-.01, .02, r.y);
+        // nuages en bancs, éclairés par le ciel qui les entoure et par l'astre
+        vec2 q = r.xz / max(r.y + .12, .05); float nu = n3(vec3(q * 1.1 + t * .008, 1.)) * .55 + n3(vec3(q * 2.7 - t * .011, 5.)) * .3 + n3(vec3(q * 6.1, 9.)) * .15; nu = smoothstep(.47, .78, nu) * smoothstep(.0, .16, r.y);
+        vec3 bo = c * .55 + texture2D(carte, versCarte(normalize(vec3(r.x, .06, r.z)))).rgb * .75 + vec3(.5,.62,.66) * .10 * pow(max(m, 0.), 6.);
+        c = mix(c, bo, nu * .82); gl_FragColor = vec4(c, 1.); }`,
+  });
+
+  // Océan : grille polaire, houle, reflets du ciel calculé, écume, perspective aérienne.
+  const oceanMat = () => new THREE.ShaderMaterial({
+    uniforms: { carte: { value: ciel.rt.texture }, soleil: ciel.u.soleil, lune: ciel.u.lune, t: temps, phare: { value: new THREE.Vector4(0, 0, 0, 0) }, posPhare: { value: new THREE.Vector3() }, oeil: { value: new THREE.Vector3() } },
+    vertexShader: `uniform float t; varying vec3 w; varying vec3 n; varying float cr; ${GERSTNER}
+      void main(){ vec4 p = modelMatrix * vec4(position, 1.); float loin = smoothstep(260., 30., length(p.xz)); vec3 n2; vec3 a = gerstner(p.xz, t, .34 * loin, 6.5, n); vec3 b = gerstner(p.zx * vec2(1., -1.) + 7., t * .9, .13 * loin, 2.1, n2);
+        p.xyz += a + b; n = normalize(vec3(n.xz + n2.xz, 1.).xzy); cr = (a.y + b.y) / .47; w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `uniform sampler2D carte; uniform vec3 soleil, lune, posPhare, oeil; uniform vec4 phare; uniform float t; varying vec3 w; varying vec3 n; varying float cr; ${CARTE} ${RIDES}
+      float eclat(vec3 r, vec3 l, float k){ return pow(max(dot(r, l), 0.), k); }
+      void main(){ vec3 v = normalize(oeil - w); float D = distance(oeil, w), pr = 1. / (1. + D * .03);
+        vec2 q = rides(w.xz * .55, t) * .020 + rides(w.zx * 1.7 + 3., t * 1.3) * .010; vec3 N = normalize(n - vec3(q.x, 0., q.y) * (.35 + pr));
+        vec3 r = reflect(-v, N); r.y = abs(r.y); float F = .02 + .98 * pow(1. - max(dot(N, v), 0.), 5.);
+        vec3 refl = texture2D(carte, versCarte(r)).rgb; vec3 zen = texture2D(carte, versCarte(vec3(0., 1., 0.))).rgb;
+        vec3 fond = vec3(.012, .075, .068) * (zen * 5. + .012) + vec3(.02, .16, .13) * max(cr, 0.) * zen * 5.;
+        vec3 c = mix(fond, refl, F);
+        c += vec3(.75,.95,1.) * (eclat(r, lune, 240.) * 1.6 + eclat(r, lune, 24.) * .05) * step(.0, lune.y);
+        c += vec3(1.,.62,.32) * (eclat(r, soleil, 320.) * 22. + eclat(r, soleil, 26.) * .5) * smoothstep(-.05, .03, soleil.y);
+        vec3 lp = w - posPhare; float ld = length(lp.xz); float f = pow(max(dot(normalize(lp.xz), phare.xy), 0.), 900.) + pow(max(-dot(normalize(lp.xz), phare.xy), 0.), 900.); c += vec3(1.,.82,.5) * f * phare.z / (1. + ld * .02) * (.15 + F);
+        float e = bosse(w.xz * 1.9, t * .5) * .16 + bosse(w.zx * 4.3, t * .7) * .1; float ec = smoothstep(.55, 1.05, cr + e) * smoothstep(120., 12., D); c = mix(c, (zen * 6. + vec3(.02,.03,.032)) * .7, ec * .75);
+        vec3 hor = texture2D(carte, versCarte(normalize(vec3(-v.x, .012, -v.z)))).rgb; c = mix(c, hor, 1. - exp(-D * .0042)); gl_FragColor = vec4(c, 1.); }`,
+  });
+
+  // --- lumière volumétrique ------------------------------------------------------
+  // On avance le long de chaque rayon ; à chaque pas, la carte d'ombre dit si
+  // l'air est éclairé. Les silhouettes découpent donc de vrais faisceaux.
+  function volumetrie() {
+    const m = new THREE.ShaderMaterial({
+      depthTest: false,
+      uniforms: {
+        prof: { value: null }, inv: { value: new THREE.Matrix4() }, oeil: { value: new THREE.Vector3() }, t: temps, nb: { value: 14 }, dens: { value: 1 },
+        lP: { value: [new THREE.Vector3(), new THREE.Vector3()] }, lD: { value: [new THREE.Vector3(), new THREE.Vector3()] }, lC: { value: [new THREE.Vector3(), new THREE.Vector3()] }, lA: { value: [new THREE.Vector2(), new THREE.Vector2()] },
+        lM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, o0: { value: null }, o1: { value: null },
+        pP: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] }, pC: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+      },
+      vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `
+        #include <packing>
+        uniform sampler2D prof, o0, o1; uniform mat4 inv; uniform vec3 oeil; uniform float t, dens; uniform int nb;
+        uniform vec3 lP[2], lD[2], lC[2]; uniform vec2 lA[2]; uniform mat4 lM[2]; uniform vec3 pP[3], pC[3]; varying vec2 u;
+        float hg(float c, float g){ return (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * c, 1.5)); }
+        float jour(sampler2D o, mat4 M, vec3 x){ vec4 s = M * vec4(x, 1.); s.xyz /= s.w; if (s.x < 0. || s.x > 1. || s.y < 0. || s.y > 1. || s.z > 1.) return 1.; return step(s.z - .0015, unpackRGBAToDepth(texture2D(o, s.xy))); }
+        vec3 lampe(int i, vec3 x, vec3 r, float ombre){ vec3 v = x - lP[i]; float d = length(v); v /= d; float c = smoothstep(lA[i].x, lA[i].y, dot(v, lD[i])); return lC[i] * c * ombre * (hg(dot(v, -r), .45) + .03) / (pow(d, 1.6) + .35); }
+        void main(){
+          float z = texture2D(prof, u).r; vec4 h = inv * vec4(vec3(u, z) * 2. - 1., 1.); vec3 r = h.xyz / h.w - oeil; float L = min(length(r), 15.); r = normalize(r);
+          float ds = L / float(nb), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec3 s = vec3(0.);
+          for (int i = 0; i < 28; i++) { if (i >= nb) break; vec3 x = oeil + r * (float(i) + j) * ds;
+            float f = .72 + .28 * sin(x.x * 1.9 + t * .21 + sin(x.y * 2.3 - t * .17) * 1.4) * sin(x.z * 1.7 - t * .13 + x.y); // volutes d'humidité
+            vec3 l = vec3(0.);
+            if (lC[0].g > 0.) l += lampe(0, x, r, jour(o0, lM[0], x));
+            if (dot(lC[1], vec3(1.)) > 0.) l += lampe(1, x, r, jour(o1, lM[1], x));
+            s += l * f * exp(-(float(i) + j) * ds * .09) * ds; }
+          for (int i = 0; i < 3; i++) { vec3 q = oeil - pP[i]; float b = dot(r, q), hh = sqrt(max(dot(q, q) - b * b, .004)); s += pC[i] * (atan((L + b) / hh) - atan(b / hh)) / hh * .006; } // halo exact d'une source ponctuelle
+          gl_FragColor = vec4(min(s * dens, vec3(6.)), 1.); }`,
+    });
+    return m;
+  }
+
+  window.Nuances = { temps, eau, ciel, preparerCiel, domeMat, oceanMat, volumetrie };
+})();

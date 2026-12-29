@@ -20,24 +20,19 @@
     const plan = (w, h, m, x, y, z, rx, ry, p) => { const q = maille(new THREE.PlaneGeometry(w, h), m, x, y, z, p); q.rotation.set(rx || 0, ry || 0, 0); q.castShadow = false; return q; };
 
     // --- eau, caustiques, plancton -----------------------------------------
-    const eauU = { t: { value: 0 } };
-    const surface = (alpha, teinte) => new THREE.ShaderMaterial({
-      uniforms: { t: eauU.t, a: { value: alpha }, c: { value: new THREE.Color(teinte || 0x0a2a28) }, L: { value: V(0, 2, 0) }, Lc: { value: new THREE.Color(0x000000) } },
-      transparent: true, side: THREE.DoubleSide, depthWrite: false,
-      vertexShader: 'uniform float t; varying vec3 w; varying vec3 e; void main(){ vec3 p=position; p.z+=sin(p.x*3.+t*1.3)*.008+sin(p.y*4.-t)*.008; vec4 q=modelMatrix*vec4(p,1.); w=q.xyz; e=cameraPosition; gl_Position=projectionMatrix*viewMatrix*q; }',
-      fragmentShader: `uniform float t; uniform float a; uniform vec3 c; uniform vec3 L; uniform vec3 Lc; varying vec3 w; varying vec3 e;
-        float o(vec2 p){ return sin(p.x*5.+t*1.1+sin(p.y*3.3-t*.7)*1.6)+sin(p.y*6.2-t*1.4+sin(p.x*4.1+t*.5)*1.4)+.6*sin((p.x+p.y)*13.+t*2.3); }
-        void main(){ vec2 p=w.xz; float d=.03; vec3 n=normalize(vec3(o(p-vec2(d,0.))-o(p+vec2(d,0.)),2.2,o(p-vec2(0.,d))-o(p+vec2(0.,d))));
-          vec3 v=normalize(e-w); vec3 l=L-w; float dl=length(l); l/=dl; float s=pow(max(dot(reflect(-l,n),v),0.),60.);
-          float f=pow(1.-max(dot(n,v),0.),3.); float at=1./(1.+dl*dl*.25);
-          vec3 col=c*(.35+at*1.2*(Lc.r+Lc.g+Lc.b))+Lc*(s*2.4*at+f*.22*at);
-          gl_FragColor=vec4(col,clamp(a+f*.5+s*at,0.,1.)); }`,
-    });
-    const flaques = [];
-    const eau = (w, d, y, alpha, p, teinte) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, 24, 24), surface(alpha, teinte));
-      m.rotation.x = -PI / 2; m.position.y = y; p.add(m); flaques.push(m);
+    const eauU = { t: Nuances.temps }, flaques = [];
+    const eau = (w, d, y, alpha, p, teinte, amp, ech) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, Math.min(110, Math.round(w * 11)), Math.min(110, Math.round(d * 11))), Nuances.eau(alpha, teinte, amp || 0.011, ech || 0.8));
+      m.rotation.x = -PI / 2; m.position.y = y; m.receiveShadow = true; m.frustumCulled = false; p.add(m); flaques.push(m);
       return m;
+    };
+    // passage sombre par où entrent et sortent les pensionnaires
+    const passage = (g, x, z, ry, w, h) => {
+      const q = new THREE.Group(), W = w || 1.25, H = h || 2.2; q.position.set(x, 0, z); q.rotation.y = ry; g.add(q);
+      const n = maille(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ color: 0x010303 }), 0, H / 2, 0.03, q); n.castShadow = n.receiveShadow = false;
+      for (const c of [-1, 1]) boite(0.12, H + 0.1, 0.16, fonte, c * (W / 2 + 0.05), H / 2, 0.06, q);
+      boite(W + 0.3, 0.14, 0.18, fonte, 0, H + 0.06, 0.06, q);
+      for (let i = 0; i < 5; i++) for (const c of [-1, 1]) { const b = cyl(0.02, 0.02, 0.04, laiton, c * (W / 2 + 0.05), 0.3 + i * 0.43, 0.16, q, 6); b.rotation.x = PI / 2; }
     };
     const plancton = (n, w, h, d, p, taille, teinte) => {
       const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3), r = hasard(n + 3);
@@ -47,7 +42,7 @@
         uniforms: { t: eauU.t, s: { value: taille || 5 }, c: { value: new THREE.Color(teinte || 0x9fd8cc) } },
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         vertexShader: `uniform float t; uniform float s; varying float o; void main(){ vec3 p=position; p.x+=sin(t*.23+p.y*3.)*.25; p.y+=sin(t*.17+p.x*2.)*.2; p.z+=cos(t*.2+p.y)*.2;
-          vec4 m=modelViewMatrix*vec4(p,1.); o=.25+.35*sin(t*.8+position.x*40.); gl_PointSize=s/max(.6,-m.z); gl_Position=projectionMatrix*m; }`,
+          vec4 m=modelViewMatrix*vec4(p,1.); o=max(0.,.25+.35*sin(t*.8+position.x*40.)); gl_PointSize=s/max(.6,-m.z); gl_Position=projectionMatrix*m; }`,
         fragmentShader: 'uniform vec3 c; varying float o; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(c*o*smoothstep(.5,.05,d),1.); }',
       }));
       m.frustumCulled = false; p.add(m);
@@ -157,7 +152,8 @@
     {
       const s = salle('galerie', { cam: [[3.4, 2.75, 3.2], [-0.7, 0.95, -1.6]], hemi: [0x3a6a62, 0x0b1412, 0.55],
         cle: { p: [0.4, 3.0, 1.2], v: [0.4, 0.5, -2.2], c: 0xffd9a0, i: 34, a: 0.95 },
-        points: [[-3.2, 2.1, -1.2, 0x52c8b0, 3.2], [3, 1.4, -1.9, 0xff7850, 2.2]] });
+        second: { p: [-3.9, 3.0, 2.6], v: [0.9, 0.5, -2.2], c: 0x74c8e0, i: 34, a: 0.5 }, points: [[-3.2, 2.1, -1.2, 0x52c8b0, 3.2], [3, 1.4, -1.9, 0xff7850, 2.2]] });
+      passage(s.g, -4.47, 2.8, PI / 2);
       const g = s.g;
       coque(g, 9, 3.3, 7, T('damier', 4, 3), T('tole', 3, 1.2), T('beton', 3, 3));
       boite(9, 0.16, 0.06, T('bois', 4, 0.2), 0, 1.0, -3.46, g);
@@ -183,15 +179,15 @@
       [0, 1, 2].forEach((i) => { const a = plan(0.95, 1.35, affiches[i], -4.47, 1.75, 1.7 - i * 1.35, 0, PI / 2, g); a.rotation.z = (i - 1) * 0.02; });
       tuyau(g, [[-4.3, 3.05, -3.2], [4.3, 3.05, -3.2], [4.3, 3.05, 3]], 0.07);
       s.lum = lampe(g, 0.4, 2.85, 1.2, 0xffd9a0, 0.45);
-      cone(2.9, 1.7, 0xffd9a0, 0.4, 2.8, 1.2, g, 0.07);
-      eau(9, 7, 0.03, 0.18, g);
+      eau(9, 7, 0.045, 0.3, g, 0, 0.009, 0.7);
     }
 
     // === 2. Hall des visiteurs ===============================================
     {
       const s = salle('hall', { cam: [[-4.4, 3.5, 4.2], [0.7, 1.2, -1.2]], hemi: [0x35615c, 0x0b1210, 0.5],
         cle: { p: [1.4, 4.2, 1.8], v: [-0.3, 0.2, -0.8], c: 0xcfeee0, i: 46, a: 0.9 },
-        points: [[4.2, 1.3, -2.6, 0xff9a50, 5], [-3.8, 2.4, -3, 0x3fb8a8, 4]] });
+        second: { p: [4.7, 4.25, -4.3], v: [-1.6, 0, 1.2], c: 0x90d0ea, i: 95, a: 0.6 }, points: [[4.2, 1.3, -2.6, 0xff9a50, 5], [-3.8, 2.4, -3, 0x3fb8a8, 4]] });
+      passage(s.g, 1.3, -4.97, 0); passage(s.g, 5.47, -0.4, -PI / 2); passage(s.g, 5.47, 2.7, -PI / 2);
       const g = s.g;
       coque(g, 11, 4.4, 10, T('damier', 5, 4.5), T('carreaux', 3, 1.2), T('beton', 3, 3));
       // squelette de baleine suspendu
@@ -217,7 +213,7 @@
       for (const x of [-4.9, 4.9]) for (const z of [-2]) { cyl(0.24, 0.28, 4.4, T('tole', 1, 2), x * 0.88, 2.2, z, g); cyl(0.36, 0.38, 0.2, fonte, x * 0.88, 0.1, z, g); }
       affiches.forEach((m, i) => plan(1.1, 1.56, m, -3.6 + i * 1.5, 1.9, -4.97, 0, 0, g));
       boite(1.7, 0.09, 0.42, T('bois', 1, 1), -2.6, 0.46, 1.6, g); for (const x of [-3.3, -1.9]) boite(0.06, 0.45, 0.36, fonte, x, 0.22, 1.6, g);
-      eau(11, 10, 0.05, 0.3, g);
+      eau(11, 10, 0.07, 0.42, g, 0, 0.016, 1.0);
       s.place = V(-0.4, 0, 0.2);
     }
 
@@ -225,7 +221,9 @@
     {
       const s = salle('atelier', { cam: [[3.1, 2.7, 2.9], [-0.5, 0.9, -1.2]], fov: 76, hemi: [0x46584a, 0x0c0f0c, 0.45],
         cle: { p: [-0.7, 2.7, 0.1], v: [-0.7, 0, -0.5], c: 0xffc27a, i: 30, a: 1.08 },
-        points: [[2.6, 1.5, -2.4, 0x4ad0b4, 2.4], [-2.9, 1.2, 1.6, 0xff6a40, 1.6]] });
+        second: { p: [3.5, 2.75, -2.3], v: [-1.6, 0.1, 0.4], c: 0x58d0ba, i: 34, a: 0.6 }, points: [[2.6, 1.5, -2.4, 0x4ad0b4, 2.4], [-2.9, 1.2, 1.6, 0xff6a40, 1.6]] });
+      passage(s.g, -3.77, 2.5, PI / 2, 1.0); passage(s.g, 3.77, -1.2, -PI / 2);
+      { const t = maille(new THREE.CircleGeometry(0.46, 28), new THREE.MeshBasicMaterial({ color: 0x010303 }), -3.76, 0.5, -1.75, s.g); t.rotation.y = PI / 2; t.castShadow = false; const c = maille(new THREE.TorusGeometry(0.48, 0.05, 10, 32), fonte, -3.75, 0.5, -1.75, s.g); c.rotation.y = PI / 2; }
       const g = s.g, r = hasard(8);
       coque(g, 7.6, 3.1, 6.6, T('beton', 3, 3), T('tole', 2.6, 1.1), T('beton', 2, 2));
       boite(4.2, 0.09, 0.95, T('bois', 3, 0.7), -1.2, 0.92, -2.7, g);
@@ -242,9 +240,9 @@
       for (let i = 0; i < 4; i++) { const x = -2.7 + i * 0.36; const b = cyl(0.11, 0.11, 0.32, verre, x, 1.13, -2.8, g); b.castShadow = false; cyl(0.115, 0.115, 0.03, laiton, x, 1.3, -2.8, g); const f = maille(new THREE.SphereGeometry(0.06, 14, 10), T('peau', 1, 1), x, 1.1, -2.8, g); f.scale.set(0.8, 1.4, 0.7); }
       for (let i = 0; i < 5; i++) { const x = 0.9 + i * 0.45, z = -0.8 - (i % 2) * 0.8, l = 0.8 + r() * 0.8; for (let k = 0; k < l / 0.075; k++) { const m = maille(new THREE.TorusGeometry(0.03, 0.008, 6, 12), fonte, x, 3.05 - k * 0.075, z, g); m.rotation.y = k % 2 ? PI / 2 : 0; m.scale.y = 1.45; } }
       boite(1.0, 0.8, 0.8, T('bois', 1, 1), 2.6, 0.4, -2.7, g); boite(0.8, 0.6, 0.7, T('bois', 1, 1), 2.7, 1.1, -2.72, g).rotation.y = 0.2;
-      s.lum = lampe(g, -0.7, 2.55, 0.1, 0xffc27a, 0.55); cone(2.5, 1.9, 0xffc27a, -0.7, 2.5, 0.1, g, 0.09);
+      s.lum = lampe(g, -0.7, 2.55, 0.1, 0xffc27a, 0.55);
       tuyau(g, [[3.6, 0.3, -3], [3.6, 2.8, -3], [3.6, 2.8, 3]], 0.09); tuyau(g, [[-3.6, 2.85, 3], [-3.6, 2.85, -3.1], [3.4, 2.85, -3.1]], 0.05, T('cuivre', 1, 4, { metalness: 0.7 }));
-      eau(7.6, 6.6, 0.04, 0.26, g);
+      eau(7.6, 6.6, 0.055, 0.36, g, 0, 0.012, 0.7);
       s.place = V(0.35, 0, -0.7);
     }
 
@@ -252,7 +250,7 @@
     const coursive = (nom, mur, teinte, cote) => {
       const s = salle(nom, { cam: [[cote * 0.95, 2.35, 4.1], [-cote * 0.1, 0.95, -2.4]], fov: 70, brume: 0.13, hemi: [0x33564e, 0x0a100e, 0.4],
         cle: { p: [0, 2.5, 0.6], v: [0, 0, -1.5], c: teinte, i: 24, a: 1.0 },
-        points: [[0, 2.2, -3.6, 0xff5a3a, 4], [cote * -0.9, 0.5, 2.4, 0x3ab8a4, 1.6]] });
+        second: { p: [0, 2.36, -4.5], v: [0, 0.4, 0], c: 0xff4326, i: 46, a: 0.52 }, phare: true, points: [[0, 2.2, -3.6, 0xff5a3a, 2], [cote * -0.9, 0.5, 2.4, 0x3ab8a4, 1.6]] });
       const g = s.g;
       coque(g, 2.7, 2.7, 10, T('beton', 1.4, 5), T(mur, 5, 1.4), T('tole', 1.3, 5));
       for (let i = 0; i < 6; i++) { const z = -4.2 + i * 1.6; for (const x of [-1.31, 1.31]) boite(0.12, 2.7, 0.14, fonte, x, 1.35, z, g); boite(2.7, 0.13, 0.14, fonte, 0, 2.64, z, g); }
@@ -263,8 +261,8 @@
       const fd = maille(new THREE.CircleGeometry(0.96, 40), noir, 0, 1.2, -4.96, g); fd.castShadow = false;
       for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28; const b = cyl(0.028, 0.028, 0.06, laiton, Math.cos(a) * 1.05, 1.2 + Math.sin(a) * 1.05, -4.85, g, 6); b.rotation.x = PI / 2; }
       s.alarme = lueur(0xff4326, 5); const al = maille(new THREE.SphereGeometry(0.07, 14, 10), s.alarme, 0, 2.42, -4.86, g); al.castShadow = false;
-      s.lum = lampe(g, 0, 2.38, 0.6, teinte, 0.3); cone(2.3, 1.3, teinte, 0, 2.34, 0.6, g, 0.08);
-      eau(2.7, 10, 0.1, 0.42, g);
+      s.lum = lampe(g, 0, 2.38, 0.6, teinte, 0.3);
+      eau(2.7, 10, 0.13, 0.55, g, 0, 0.026, 0.9);
       s.g = g;
       return s;
     };
@@ -280,7 +278,7 @@
     // === 5. Tunnel de verre ==================================================
     {
       const s = salle('tunnel', { cam: [[0.75, 2.05, 5.4], [-0.15, 1.05, -2.2]], fov: 72, brume: 0.1, teinte: 0x06302e, hemi: [0x5fb8ac, 0x0a1a18, 0.75],
-        cle: { p: [1.2, 5.6, -0.5], v: [0, 0, -1.4], c: 0x9ff0dc, i: 95, a: 0.7 }, caustiques: { p: [0, 7, -1], v: [0, 0, -1], i: 160, a: 0.9 },
+        cle: { p: [1.2, 5.6, -0.5], v: [0, 0, -1.4], c: 0x9ff0dc, i: 95, a: 0.7 }, caustiques: { p: [0, 7, -1], v: [0, 0, -1], i: 160, a: 0.9 }, second: { p: [-4.5, 6.2, -4.5], v: [0.3, 0, -1.6], c: 0x9ff0dc, i: 130, a: 0.42 }, volume: 1.5,
         points: [[-3, 1.2, -4, 0x36c8b0, 9], [3, 1, 1.5, 0x2aa090, 6]] });
       const g = s.g;
       plan(3.1, 14, T('tole', 2, 7), 0, 0, 0, -PI / 2, 0, g);
@@ -302,7 +300,7 @@
     {
       const s = salle('grotte', { cam: [[2.9, 2.75, 3.3], [-0.35, 0.95, -1.1]], fov: 74, brume: 0.085, teinte: 0x030c10, hemi: [0x24505a, 0x080c0c, 0.55],
         cle: { p: [-0.6, 3.6, 1.2], v: [-0.6, 0.3, -1.2], c: 0x8fd4e0, i: 38, a: 0.75 },
-        points: [[-2.7, 0.8, -1.9, 0xff6a9a, 5], [2.4, 0.7, -2.2, 0x48e0c0, 5]] });
+        second: { p: [2.9, 2.7, -2.7], v: [-1.2, 0.2, 0.2], c: 0x78b8d8, i: 36, a: 0.55 }, volume: 1.3, points: [[-2.7, 0.8, -1.9, 0xff6a9a, 5], [2.4, 0.7, -2.2, 0x48e0c0, 5]] });
       const g = s.g, r = hasard(61);
       const paroi = maille(deforme(new THREE.SphereGeometry(4.6, 72, 48), (v) => { v.y *= 0.82; v.multiplyScalar(0.82 + Tex.champ('a', (Math.atan2(v.z, v.x) / 6.283) * 512 * 2, v.y * 55 + 200) * 0.42); }), T('roche', 6, 4).clone(), 0, 0.6, 0, g);
       paroi.material.side = THREE.BackSide; paroi.castShadow = false;
@@ -310,19 +308,20 @@
       for (let i = 0; i < 26; i++) { const h = 0.3 + r() * 1.3, a = r() * 6.28, d = 1.9 + r() * 1.8, m = maille(deforme(new THREE.ConeGeometry(0.14 + r() * 0.16, h, 9, 6), (v) => { v.x += (Tex.champ('b', v.y * 200 + i * 60, i * 31) - 0.5) * 0.14; }), T('roche', 1, 1), Math.cos(a) * d, i % 2 ? h / 2 : 3.7 - h / 2, Math.sin(a) * d - 0.4, g); if (!(i % 2)) m.rotation.x = PI; }
       const cor = [lueur(0xff5a8c, 1.5), lueur(0x3ce0c0, 1.5), lueur(0xe8a048, 1.2)];
       for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 2.1 + r() * 1.2, x = Math.cos(a) * d, z = Math.sin(a) * d - 0.3, n = 3 + (r() * 4 | 0); for (let k = 0; k < n; k++) { const h = 0.12 + r() * 0.34, px = x + (r() - 0.5) * 0.3, pz = z + (r() - 0.5) * 0.3; segment(V(px, 0, pz), V(px + (r() - 0.5) * 0.1, h, pz), 0.018, 0.012, T('roche', 1, 1), g, 6); const c = maille(new THREE.SphereGeometry(0.03 + r() * 0.05, 12, 8, 0, 6.3, 0, 1.7), cor[i % 3], px, h, pz, g); c.castShadow = false; } }
+      { const t = maille(new THREE.CircleGeometry(1.0, 30), new THREE.MeshBasicMaterial({ color: 0x010303 }), 2.75, 0.95, -2.3, g); t.scale.y = 1.3; t.rotation.y = -0.85; t.castShadow = false; }
       // estrade du manège
       cyl(1.25, 1.35, 0.2, T('bois', 4, 0.4), -0.5, 0.1, -1.1, g, 40); cyl(1.27, 1.27, 0.05, laiton, -0.5, 0.21, -1.1, g, 40);
       for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.28; const b = maille(new THREE.SphereGeometry(0.034, 10, 8), lueur(0xffc860, i % 3 ? 0.05 : 2.4), -0.5 + Math.cos(a) * 1.33, 0.13, -1.1 + Math.sin(a) * 1.33, g); b.castShadow = false; }
       cyl(0.03, 0.03, 0.9, laiton, -0.5, 0.66, -1.95, g);
       plancton(160, 7, 3.4, 7, g, 6, 0x8fc8e0).position.y = 1.7;
-      eau(12, 12, 0.05, 0.3, g, 0x062028);
+      eau(12, 12, 0.06, 0.4, g, 0x08262e, 0.013, 0.9);
       s.place = V(-0.5, 0.2, -1.05);
     }
 
     // === 8. Grand Bassin =====================================================
     {
       const s = salle('bassin', { cam: [[-4.2, 2.3, 4.2], [1.2, 1.7, -1.5]], fov: 76, brume: 0.082, teinte: 0x063a38, hemi: [0x4fb0a4, 0x06201c, 0.8],
-        cle: { p: [1, 8, -1], v: [0.4, 0, -1], c: 0x8fe8d4, i: 120, a: 0.6 }, caustiques: { p: [0, 9, 0], v: [0, 0, -1], i: 300, a: 0.95 },
+        cle: { p: [1, 8, -1], v: [0.4, 0, -1], c: 0x8fe8d4, i: 120, a: 0.6 }, caustiques: { p: [0, 9, 0], v: [0, 0, -1], i: 300, a: 0.95 }, second: { p: [-3.4, 8.4, -5.6], v: [0.4, 0, -2.4], c: 0x8fe8d4, i: 150, a: 0.4 }, volume: 1.6,
         points: [[3.4, 1.75, -4.4, 0xffc27a, 9], [-3, 1, -4, 0x2ab09c, 6]] });
       const g = s.g, r = hasard(71);
       const sol = new THREE.PlaneGeometry(40, 40, 60, 60); deforme(sol, (v) => { v.z = (Tex.champ('a', (v.x + 20) * 12, (v.y + 20) * 12) - 0.5) * 1.5; });
@@ -350,12 +349,54 @@
       s.places = [V(-0.9, 5.0, -5.6), V(0.1, 3.3, -3.0), V(1.7, 2.6, -2.6)];
     }
 
+    // === 9. La jetée : la mer, le phare et le ciel ============================
+    {
+      const s = salle('jetee', { cam: [[-3.2, 4.3, 9.5], [3.2, 2.6, -20]], fov: 58, brume: 0.0009, teinte: 0x0a1c20, hemi: [0x5a8a96, 0x0a1416, 0.5], loin: 1500, volume: 0,
+        cle: { p: [42, 46, -60], v: [0, 0, -12], c: 0xb8dcec, i: 1.5, a: 0.42, d: 0, loin: 170 }, points: [] });
+      const g = s.g, r = hasard(97);
+      s.dome = new THREE.Mesh(new THREE.SphereGeometry(1200, 48, 32), Nuances.domeMat()); s.dome.frustumCulled = false; s.dome.renderOrder = -5; g.add(s.dome);
+      // grille polaire : fine près de la caméra, lâche au large
+      const po = [], ix = [], NA = 220, NR = 190;
+      for (let i = 0; i <= NR; i++) { const R = 1.2 + 1100 * Math.pow(i / NR, 3.4); for (let j = 0; j <= NA; j++) { const a = -PI * 0.86 + (j / NA) * PI * 0.72; po.push(-3.2 + Math.cos(a) * R, 0, 12 + Math.sin(a) * R); } }
+      for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+      const og = new THREE.BufferGeometry(); og.setAttribute('position', new THREE.Float32BufferAttribute(po, 3)); og.setIndex(ix);
+      s.mer = new THREE.Mesh(og, Nuances.oceanMat()); s.mer.material.side = THREE.DoubleSide; s.mer.frustumCulled = false; g.add(s.mer);
+      // jetée de pierre, bornes et garde-corps
+      const pierre = T('beton', 2, 2), rouille = T('rouille', 1, 2, { metalness: 0.4 });
+      for (let i = 0; i < 12; i++) { const z = 7 - i * 2.35, x = Math.sin(i * 0.23) * 0.5; const b = boite(2.6, 3.4, 2.28, pierre, x, -0.5 + (r() - 0.5) * 0.07, z, g); b.rotation.y = (r() - 0.5) * 0.03; if (i < 11) { cyl(0.035, 0.04, 1.05, rouille, x + 1.16, 1.7, z, g, 8); segment(V(x + 1.16, 2.18, z + 1.15), V(x + 1.16, 2.16, z - 1.15), 0.022, 0.022, rouille, g, 6); } if (i % 4 === 1) cyl(0.16, 0.2, 0.42, fonte, x - 1.0, 1.4, z, g, 14); }
+      const roc = (x, y, z, t, k) => { const m = maille(deforme(new THREE.IcosahedronGeometry(t, 4), (q) => q.multiplyScalar(0.72 + Tex.champ('a', (q.x / t + 3) * 70 + k * 41, ((q.y + q.z) / t + 3) * 70) * 0.62)), T('roche', 2, 2), x, y, z, g); m.scale.y = 0.62; return m; };
+      for (let i = 0; i < 18; i++) roc((i % 2 ? 2.4 : -2.7) + (r() - 0.5) * 2, -1.6 + r() * 0.5, 4 - i * 1.6, 0.8 + r() * 0.9, i);
+      for (let i = 0; i < 9; i++) roc(-22 + r() * 40, -2.6, -34 - r() * 26, 2 + r() * 2.6, i + 30);
+      // l'îlot et son phare
+      for (let i = 0; i < 7; i++) roc(19 + (r() - 0.5) * 11, -1.2, -66 + (r() - 0.5) * 9, 3.4 + r() * 3, i + 60);
+      cyl(1.25, 1.9, 15, T('carreaux', 3, 5), 19, 8.2, -66, g, 28); for (const y of [5.5, 11]) cyl(1.36 + (11 - y) * 0.045, 1.46 + (11 - y) * 0.045, 2.1, new THREE.MeshStandardMaterial({ color: 0x8a2f22, roughness: 0.8 }), 19, y, -66, g, 28);
+      cyl(1.75, 1.6, 0.35, fonte, 19, 15.8, -66, g, 28); s.lanterne = lueur(0xffd890, 9); cyl(0.95, 0.95, 1.6, s.lanterne, 19, 16.8, -66, g, 20).castShadow = false; const dô = maille(new THREE.SphereGeometry(1.15, 22, 12, 0, 6.3, 0, PI / 2), fonte, 19, 17.6, -66, g); dô.castShadow = true;
+      s.faisceau = new THREE.Group(); s.faisceau.position.set(19, 16.8, -66); g.add(s.faisceau);
+      for (const c of [-1, 1]) { const q = cone(130, 7.5, 0xffe2a8, 0, 0, 0, s.faisceau, 0.2); q.rotation.z = (c * PI) / 2; }
+      // l'océanarium, à demi noyé
+      const oc = new THREE.Group(); oc.position.set(-21, 0, -40); oc.rotation.y = 0.35; g.add(oc);
+      const mur2 = T('tole', 5, 2); maille(new THREE.CylinderGeometry(7, 7.4, 7, 40), mur2, 0, 1.6, 0, oc); maille(new THREE.SphereGeometry(7, 40, 16, 0, 6.3, 0, PI / 2), T('cuivre', 6, 2, { metalness: 0.6 }), 0, 5.1, 0, oc).scale.y = 0.55; boite(12, 5, 6, mur2, 10, 0.9, 1.5, oc); cyl(0.3, 0.36, 5, fonte, 0, 10, 0, oc, 10);
+      s.fenetres = lueur(0xffb85c, 2.6); for (let i = 0; i < 7; i++) { const a = 0.2 + i * 0.42, f = maille(new THREE.CircleGeometry(0.5, 20), i % 3 === 1 ? noir : s.fenetres, Math.cos(a) * 7.28, 3.2, Math.sin(a) * 7.28, oc); f.rotation.y = PI / 2 - a; f.castShadow = false; }
+      for (let i = 0; i < 5; i++) { const f = maille(new THREE.CircleGeometry(0.42, 20), i % 2 ? noir : s.fenetres, 5.6 + i * 2, 2.1, 4.53, oc); f.castShadow = false; }
+      // mouettes de papier découpé
+      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.16, 0, 0, -0.2, 0.75, 0.16, -0.06, 0, 0, 0.16, -0.75, 0.16, -0.06, 0, 0, -0.2], 3)); ge.computeVertexNormals();
+      s.oiseaux = []; for (let i = 0; i < 9; i++) { const o = new THREE.Mesh(ge, new THREE.MeshBasicMaterial({ color: 0x1b2526, side: THREE.DoubleSide })); g.add(o); s.oiseaux.push(o); }
+      // p : avancement de la marée (0 pleine mer, 1 basse mer) ; aube : 0..1
+      s.regler = (t, p, aube) => {
+        s.mer.position.y = 0.15 - p * 1.55; const e = -0.42 + 0.3 * Math.pow(p, 3) + aube * 0.27, a = -1.42; Nuances.ciel.u.soleil.value.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a));
+        Nuances.ciel.u.fLune.value = 0.5 * (1 - aube * 0.8);
+        const th = t * 0.55; s.faisceau.rotation.y = -th; s.faisceau.visible = aube < 0.75; const u = s.mer.material.uniforms; u.phare.value.set(Math.cos(th), Math.sin(th), aube < 0.75 ? 2.2 : 0, 0); u.posPhare.value.set(19, 0, -66);
+        s.lanterne.emissiveIntensity = aube < 0.75 ? 5 + 9 * Math.pow(Math.abs(Math.cos(th - 1.95)), 60) : 0.3; s.fenetres.emissiveIntensity = 2.6 * (1 - aube);
+        s.oiseaux.forEach((o, i) => { const q = t * 0.16 + i * 0.7, R = 13 + (i % 4) * 3; o.position.set(4 + Math.cos(q) * R, 8 + (i % 3) * 1.6 + Math.sin(t * 0.4 + i) * 0.6, -26 + Math.sin(q) * R); o.rotation.set(0, -q, 0.3); o.scale.set(1, 0.4 + 2.2 * Math.sin(t * 6 + i * 2), 1); });
+      };
+    }
+
     // === La cabine de veille =================================================
     const C = cabine();
     function cabine() {
       const s = salle('cabine', { cam: [[0, 1.32, 1.0], [0, 1.3, -2]], fov: 68, brume: 0.05, teinte: 0x031010, hemi: [0x3a6a62, 0x0c1210, 0.35],
         cle: { p: [0.1, 2.32, -0.2], v: [0.1, 0, -0.35], c: 0xffc88a, i: 40, a: 1.36 },
-        points: [[-3.6, 2.0, -0.45, 0xe6f0cf, 0], [3.4, 1.7, -0.45, 0xffd487, 0], [0, 1.6, -3.4, 0x2fb8a6, 3.4]] });
+        second: { p: [-2.52, 2.3, -0.45], v: [-5.4, 0.5, -0.45], c: 0xe6f0d6, i: 0, a: 0.72 }, volume: 1.1, points: [[-3.6, 2.0, -0.45, 0xe6f0cf, 0], [3.4, 1.7, -0.45, 0xffd487, 0], [0, 1.6, -3.4, 0x2fb8a6, 3.4]] });
       const g = s.g, tole = T('tole', 2, 1.3), h = 2.6;
       const L = 2.3, ZA = -2.2, ZB = 1.9;
       plan(4.6, 4.1, T('tole', 2, 2), 0, 0, -0.15, -PI / 2, 0, g);
@@ -445,7 +486,7 @@
       for (const [w, d, x, z] of [[1.0, 0.09, 0, -0.35], [1.0, 0.09, 0, 0.35], [0.09, 0.7, -0.46, 0], [0.09, 0.7, 0.46, 0]]) boite(w, 0.05, d, fonte, x, -0.01, z, gr);
       s.barreaux = new THREE.Group(); gr.add(s.barreaux);
       for (let i = 0; i < 8; i++) segment(V(-0.39 + i * 0.112, -0.02, -0.33), V(-0.39 + i * 0.112, -0.02, 0.33), 0.011, 0.011, T('rouille', 1, 1), s.barreaux, 8);
-      s.jet = plancton(160, 0.8, 1.2, 0.6, g, 60, 0xb8ccc4); s.jet.position.set(0.95, 2.1, -1.15); s.jet.visible = false;
+      s.jet = plancton(150, 0.8, 1.2, 0.6, g, 130, 0xb8ccc4); s.jet.position.set(0.95, 2.1, -1.15); s.jet.visible = false;
 
       // lampe oscillante
       const la = new THREE.Group(); la.position.set(0.1, h, -0.2); g.add(la);
@@ -481,12 +522,12 @@
         plan(2.4, 2.5, T('beton', 1, 1), x0 + c * lon, 1.25, ZP, 0, -c * PI / 2, g);
         for (let i = 0; i < 3; i++) { const x = x0 + c * (1 + i * 1.6); for (const z of [-1.16, 1.16]) boite(0.13, 2.5, 0.1, fonte, x, 1.25, ZP + z, g); boite(0.13, 0.12, 2.4, fonte, x, 2.44, ZP, g); }
         tuyau(g, [[x0 + c * 0.1, 2.2, ZP - 1.05], [x0 + c * 4.9, 2.2, ZP - 1.05]], 0.07);
-        const el = eau(lon, 2.4, 0.09, 0.4, g); el.position.set(xm, 0.09, ZP);
+        const el = eau(lon, 2.4, 0.09, 0.5, g, 0, 0.022, 0.8); el.position.set(xm, 0.09, ZP);
       }
       s.placeA = V(-L - 0.95, 0, ZP + 0.06); s.placeL = V(L + 1.15, 0, ZP + 0.02);
 
       // l'eau qui monte, et le bateau en papier du gardien précédent
-      s.niveau = eau(4.6, 4.1, 0.02, 0.45, g, 0x0c3430); s.niveau.position.z = -0.15;
+      s.niveau = eau(4.6, 4.1, 0.02, 0.6, g, 0x0c3a34, 0.01, 0.75); s.niveau.position.z = -0.15;
       const bp = new THREE.Group(), pap = Tex.dessin(128, 128, (c) => { c.fillStyle = '#d9d2b4'; c.fillRect(0, 0, 128, 128); c.fillStyle = 'rgba(30,60,70,.55)'; for (let i = 0; i < 9; i++) c.fillRect(8, 12 + i * 13, 70 + ((i * 37) % 40), 2.5); }, { side: THREE.DoubleSide });
       const tri = (pts) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(pts.map((p) => [p[0] * 3 + 0.5, p[1] * 4 + p[2]]).flat(), 2)); q.computeVertexNormals(); maille(q, pap, 0, 0, 0, bp); };
       for (const c of [-1, 1]) { tri([[-0.17, 0.09, 0], [0.17, 0.09, 0], [0.07, 0, c * 0.05]]); tri([[-0.17, 0.09, 0], [0.07, 0, c * 0.05], [-0.07, 0, c * 0.05]]); tri([[-0.06, 0.03, c * 0.02], [0.06, 0.03, c * 0.02], [0, 0.17, 0]]); }
