@@ -381,7 +381,7 @@
       case 'plongeurEveil': memo.dernier = ev.nom; garder(); Son.jouer('reveil', e.moniteur && e.cam === 'galerie' ? 1 : 0.35); vu('galerie'); break;
       case 'lisonSeuil': if (Math.random() < 0.6) Son.jouer('grincement', 0.8, 0.7); break;
       case 'plongeurPorte': Son.jouer('haleine', 0.6, -0.75); if (Math.random() < 0.5) Son.jouer('grincement', 0.7, -0.7); break;
-      case 'plongeurEntre': Son.jouer('haleine', 1.3, -0.5); Son.jouer('charniere', 0.9, -0.6); if (!memo.doux) vis.secousse = Math.max(vis.secousse, 0.22); alerte('Quelqu’un se penche à bâbord : fermez l’écoutille !'); break;
+      case 'plongeurEntre': Son.jouer('haleine', 1.3, -0.5); Son.jouer('charniere', 0.9, -0.6); if (!memo.doux) vis.secousse = Math.max(vis.secousse, 0.22); break;
       case 'plongeurFrappe': Son.jouer('coup', 1); vis.coup = 1; if (!memo.doux) vis.secousse = Math.max(vis.secousse, 0.16); break;
       case 'plongeurRepart': Son.jouer('charniere', 0.6, -0.7); break;
       case 'lisonRepart': Son.jouer('cliquetis', 0.8); break;
