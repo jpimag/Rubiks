@@ -65,6 +65,19 @@
     <div class="barre"><i id="ch-barre"></i></div>
   </section>
 
+  <section id="e-connexion" class="ecran voile" hidden>
+    <h1>Minuit à Kermor</h1>
+    <form class="compte" id="cx-form" novalidate>
+      <h2 id="cx-titre"></h2>
+      <p id="cx-mot"></p>
+      <p class="champ"><label for="cx-pseudo">Pseudo</label><input id="cx-pseudo" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" aria-describedby="cx-regle"></p>
+      <p class="champ"><label for="cx-code">Code secret</label><input id="cx-code" type="password" maxlength="20" autocapitalize="off" spellcheck="false" aria-describedby="cx-regle"><button type="button" id="cx-voir" aria-pressed="false">Afficher</button></p>
+      <p class="avis" id="cx-regle">De 4 à 20 caractères chacun.</p>
+      <p class="erreur" id="cx-erreur" role="alert" hidden></p>
+      <div class="gestes"><button type="submit" id="cx-valider"></button><button type="button" id="cx-autre"></button><button type="button" id="cx-sans" hidden>Jouer sans connexion</button></div>
+    </form>
+  </section>
+
   <section id="e-menu" class="ecran menu" hidden>
     <h1>Minuit à Kermor</h1>
     <p class="accroche">L’océanarium est fermé depuis 1987. À chaque grande marée, la mer y entre. Eux aussi.</p>
@@ -85,7 +98,7 @@
     <h2>Veille à plusieurs</h2>
     <div class="moi">
       <p id="co-moi"><b></b> <span></span></p>
-      <p class="champ"><label for="co-nom">Surnom</label><input id="co-nom" maxlength="12" autocomplete="off" spellcheck="false"><button type="button" id="co-changer">Changer de gardien</button></p>
+      <p class="champ"><label for="co-nom" id="co-l-nom">Surnom</label><input id="co-nom" maxlength="20" autocomplete="off" spellcheck="false"><button type="button" id="co-changer">Changer de gardien</button></p>
     </div>
     <div class="duo" id="co-choix">
       <article><h3>Vous invitez</h3><p>Un code de cinq lettres s’affiche. Donnez-le à vos amis, jusqu’à trois.</p><button type="button" id="co-ouvrir" class="fort">Ouvrir une partie</button></article>
@@ -113,18 +126,24 @@
     <h2>Vestiaire</h2>
     <div class="gardiens" id="ve-gardiens" role="radiogroup" aria-label="Votre gardien"></div>
     <p id="ve-mot"></p>
-    <p class="champ"><label for="ve-nom">Surnom</label><input id="ve-nom" maxlength="12" autocomplete="off" spellcheck="false"></p>
+    <p class="champ"><label for="ve-nom">Surnom</label><input id="ve-nom" maxlength="20" autocomplete="off" spellcheck="false"></p>
     <div class="choix"><button type="button" id="ve-ok" class="fort">Prendre ce gardien</button></div>
   </section>
 
   <section id="e-palmares" class="ecran voile" hidden>
     <h2>Palmarès</h2>
+    <div class="onglets" id="pa-onglets" role="group" aria-label="Quel classement" hidden><button type="button" id="pa-ici">Cet appareil</button><button type="button" id="pa-tous">En ligne</button></div>
     <div class="grade" id="pa-grade"><p></p><div class="barre"><i></i></div><p></p></div>
     <ol class="grades" id="pa-grades" aria-label="Tous les grades"></ol>
+    <div class="compte" id="pa-moi" hidden>
+      <p id="pa-qui"></p>
+      <div class="gestes"><button type="button" id="pa-entrer">Me connecter</button><button type="button" id="pa-quitter">Me déconnecter</button><button type="button" id="pa-effacer">Supprimer mon pseudo</button></div>
+    </div>
+    <p class="erreur" id="pa-erreur" role="status" hidden></p>
     <p class="champ"><label for="pa-tri">Marée</label><select id="pa-tri"></select></p>
-    <table class="palmares"><thead><tr><th scope="col">Rang</th><th scope="col">Équipe</th><th scope="col">Batterie</th><th scope="col">Points</th></tr></thead><tbody id="pa-lignes"></tbody></table>
+    <table class="palmares"><thead><tr><th scope="col">Rang</th><th scope="col" id="pa-col">Équipe</th><th scope="col">Batterie</th><th scope="col">Points</th></tr></thead><tbody id="pa-lignes"></tbody></table>
     <p id="pa-vide">Personne n’a encore tenu cette marée.</p>
-    <p class="avis">Ce palmarès est gardé dans ce navigateur, sur cet appareil.</p>
+    <p class="avis" id="pa-avis"></p>
     <div class="choix"><button type="button" id="pa-menu" class="fort">Menu</button></div>
   </section>
 

@@ -1,0 +1,16 @@
+# Le serveur du classement chez Cloudflare. L'identifiant de la base est public, pas secret.
+name = "kermor-classement"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "BASE"
+database_name = "kermor-classement"
+database_id = "a-remplir"
+
+# Trente envois par minute et par adresse, pas plus.
+[[ratelimits]]
+name = "FREIN"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }

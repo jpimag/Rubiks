@@ -1,13 +1,13 @@
 // Affichage, commandes et déroulement de « Minuit à Kermor ».
 (function () {
   'use strict';
-  const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, $ = (i) => document.getElementById(i);
+  const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, EL = window.EnLigne, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
   const VERSION = 11; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
-  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [] };
+  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [], enligne: null, attente: {} };
   try { Object.assign(memo, JSON.parse(localStorage.getItem('kermor') || '{}')); } catch (e) { /* stockage indisponible */ }
   if (!Array.isArray(memo.faites)) memo.faites = [];
   if (!Array.isArray(memo.pages)) memo.pages = [];
@@ -16,17 +16,21 @@
   // (c : centièmes de pour cent). « palmares », le tout premier barème, est gardé tel quel, sans être lu.
   if (!(typeof memo.xp === 'number' && memo.xp >= 0 && isFinite(memo.xp))) memo.xp = memo.points >= 0 && isFinite(memo.points) ? Math.round(memo.points) : 0;
   memo.classement = (Array.isArray(memo.classement) ? memo.classement : []).map((q) => (q && q.u === undefined && q.c >= 0 ? Object.assign(K.compte(q.c / 2, true), { n: q.n, m: q.m, d: q.d }) : q)).map((q) => (q && q.pas >= 0 ? { p: q.total, u: q.pas, n: q.n, m: q.m, d: q.d } : q)).filter((q) => q && [q.p, q.u, q.m, q.d].every((x) => typeof x === 'number' && isFinite(x)) && Array.isArray(q.n));
+  if (!memo.enligne || typeof memo.enligne.pseudo !== 'string' || typeof memo.enligne.jeton !== 'string') memo.enligne = null;
+  if (!memo.attente || typeof memo.attente !== 'object') memo.attente = {};
   if (!EQUIPE.includes(memo.dernier)) memo.dernier = null;
   // sauvegardes d'avant le choix libre des marées
   if (!memo.faites.length) { for (let i = 1; i < memo.nuit; i++) memo.faites.push(i); if (memo.finie) memo.faites.push(5); if (memo.grande) memo.faites.push(6); }
   const garder = () => { try { localStorage.setItem('kermor', JSON.stringify(memo)); } catch (e) { /* idem */ } };
 
   // --- écrans ----------------------------------------------------------------
-  const ECRANS = ['charge', 'menu', 'coop', 'marees', 'intro', 'pause', 'mort', 'gagne', 'carnet', 'options', 'libre', 'vestiaire', 'palmares'];
+  const ECRANS = ['charge', 'connexion', 'menu', 'coop', 'marees', 'intro', 'pause', 'mort', 'gagne', 'carnet', 'options', 'libre', 'vestiaire', 'palmares'];
   let clavier = false;
   addEventListener('keydown', () => (clavier = true), true); addEventListener('pointerdown', () => (clavier = false), true);
   let ecran = 'charge', retour = 'menu', partie = null, perso = null;
+  let sansLigne = false; // le serveur ne répond pas : on joue quand même, jusqu'au prochain lancement
   function montrer(nom) {
+    if (nom === 'menu' && EL.adresse && !memo.enligne && !sansLigne) { nom = 'connexion'; connexion(); }
     ecran = nom;
     ECRANS.forEach((e) => ($('e-' + e).hidden = e !== nom));
     $('hud').hidden = nom !== 'jeu' || !!vis.attaque || !!(partie && partie.aube);
@@ -874,9 +878,10 @@
   function noter(ev, e) {
     if (partie.bilan) return; const b = partie.bilan = lireBilan(ev.bilan) || bilan(e), avant = rangDe(memo.xp); memo.xp += b.xp.total; b.monte = rangDe(memo.xp) > avant; b.place = 0;
     if (b.gagne && !partie.niveaux) {
-      const noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom], q = { p: b.total, u: b.pas, n: noms, m: partie.nuit, d: Date.now() };
+      const noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom], q = { p: b.total, u: b.pas, n: noms, m: partie.nuit, d: Date.now() }; if (memo.enligne) q.j = memo.enligne.pseudo;
       const l = memo.classement.filter((o) => o.m === q.m).concat(q).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 20);
       memo.classement = memo.classement.filter((o) => o.m !== q.m).concat(l); b.place = l.indexOf(q) + 1;
+      if (EL.adresse) mettreEnLigne(b, q);
     }
     garder();
   }
@@ -885,6 +890,7 @@
     const c = $(ou), p = partie, b = p && p.bilan; c.hidden = !b; c.textContent = ''; if (!b) return; const x = b.xp;
     const tot = poser('p', 'total', undefined, c), v = poser('b', '', nombre(b.total), tot); tot.append(b.total > 1 ? ' points' : ' point');
     poser('p', 'calcul', nombre(K.DEPART) + ' au départ, ' + nombre(b.pas) + ' en moins pour ' + part(b.pas) + ' de batterie utilisée. ' + (!b.gagne ? 'Marée perdue : le reste ne compte pas.' : p.niveaux ? 'La marée libre n’entre pas au palmarès.' : b.place ? (b.place === 1 ? 'Meilleur score' : b.place + 'e score') + ' de la marée ' + p.nuit + '.' : ''), c);
+    if (b.ligne) (b.noeud = poser('p', 'ligne', b.ligne, c)).setAttribute('role', 'status');
     poser('p', 'xp', '+ ' + nombre(x.total) + ' d’expérience', c);
     const l = poser('dl', '', undefined, c); for (const [k, n, q] of x.lignes) { const d = poser('div', '', undefined, l); poser('dt', '', X.gestes[k] + (k === 'temps' ? ' : ' + heures(x.part * 240, 240) : k === 'tenue' ? '' : k === 'batterie' ? ' : ' + n + ' %' : ' × ' + n), d); poser('dd', '', '+' + nombre(q), d); }
     if (x.coef !== 1) { const d = poser('div', 'coef', undefined, l); poser('dt', '', p.niveaux ? 'Difficulté de vos réglages' : 'Difficulté de la marée', d); poser('dd', '', '× ' + String(x.coef).replace('.', ','), d); }
@@ -894,15 +900,68 @@
     // le total descend de 10 000, comme pendant la veille
     if (memo.doux || !b.gagne) return; const t0 = performance.now(), pas = () => { const k = borne((performance.now() - t0) / 1100, 0, 1); v.textContent = nombre(K.DEPART + (b.total - K.DEPART) * (1 - Math.pow(1 - k, 3))); if (k < 1 && v.isConnected) requestAnimationFrame(pas); }; pas();
   }
+  // --- classement en ligne -----------------------------------------------------------
+  // Un seul score part par marée : le meilleur. Sans connexion il attend, et repart au lancement suivant.
+  const rangEn = (n) => (n === 1 ? '1er' : nombre(n) + 'e');
+  let envoi = Promise.resolve();
+  const mettreDeCote = (q) => { const o = memo.attente[q.m]; if (!o || q.u < o.u) memo.attente[q.m] = { u: q.u, n: borne(q.n.length, 1, 4) }; };
+  function envoyer() {
+    const faire = async () => {
+      const r = {}; for (const m of Object.keys(memo.attente)) {
+        const q = memo.attente[m]; if (!memo.enligne) break;
+        try { r[m] = await EL.score(memo.enligne, +m, q.u, q.n); } catch (e) { r[m] = { erreur: e.message }; if (e.message === 'inconnu') { memo.enligne = null; garder(); } if (e.message !== 'impossible') continue; }
+        if (memo.attente[m] === q) delete memo.attente[m]; garder();
+      } return r;
+    };
+    return (envoi = envoi.then(faire, faire));
+  }
+  function mettreEnLigne(b, q) {
+    if (!memo.enligne) { b.ligne = 'Sans connexion, ce score n’est pas dans le classement en ligne.'; return; }
+    mettreDeCote(q); b.ligne = 'Envoi au classement en ligne…';
+    envoyer().then((r) => { const x = r[q.m]; b.ligne = x && x.moi ? 'En ligne : ' + rangEn(x.moi.rang) + ' sur ' + nombre(x.total) + ' à la marée ' + q.m + (x.moi.points > q.p ? ', avec votre record de ' + nombre(x.moi.points) + ' points.' : '.') : x && x.erreur === 'inconnu' ? 'Il faut vous reconnecter : retournez au menu.' : 'Le classement en ligne ne répond pas : le score partira plus tard.'; if (b.noeud) b.noeud.textContent = b.ligne; });
+  }
+  // La connexion : sans compte, le menu ne s'ouvre pas.
+  const cx = { neuf: true, sur: false }, pal = { ligne: false, suite: 0 };
+  const gronder = (id, t) => { const e = $(id); e.textContent = t || ''; e.hidden = !t; };
+  function connexion() {
+    $('cx-titre').textContent = cx.neuf ? 'Créer mon pseudo' : 'Me connecter'; $('cx-valider').textContent = cx.neuf ? 'Créer et jouer' : 'Me connecter'; $('cx-autre').textContent = cx.neuf ? 'J’ai déjà un pseudo' : 'Créer un pseudo';
+    $('cx-mot').textContent = cx.neuf ? 'Choisissez un surnom : tout le monde le verra dans le classement. Inventez un code pour ce jeu, pas un mot de passe que vous avez déjà ailleurs, et retenez-le : s’il est perdu, le pseudo l’est aussi.' : 'Entrez le pseudo et le code secret que vous avez choisis.';
+    $('cx-code').autocomplete = cx.neuf ? 'new-password' : 'current-password'; const p = $('cx-pseudo'); if (!p.value) p.value = memo.surnom;
+  }
+  // Les scores faits avant d'avoir un pseudo lui reviennent ; ceux d'un autre joueur de l'appareil, non.
+  function entrer(c) {
+    memo.enligne = c; memo.surnom = c.pseudo; memo.attente = {}; cx.neuf = cx.sur = false; $('cx-code').value = ''; for (const q of memo.classement) { if (!q.j) q.j = c.pseudo; if (q.j === c.pseudo) mettreDeCote(q); }
+    garder(); envoyer(); montrer('menu');
+  }
+  async function valider() {
+    const b = $('cx-valider'), p = $('cx-pseudo').value.trim(), code = $('cx-code').value.trim(); if (b.disabled) return; gronder('cx-erreur');
+    if (net(p) !== p || p.length < 4) { $('cx-pseudo').focus(); return gronder('cx-erreur', EL.ERREURS.pseudo); }
+    if (code.length < 4) { $('cx-code').focus(); return gronder('cx-erreur', EL.ERREURS.code); }
+    b.disabled = true; try { entrer(await (cx.neuf ? EL.inscrire : EL.connecter)(p, code)); } catch (e) { gronder('cx-erreur', EL.dire(e.message)); if (!(e.message in EL.ERREURS) || e.message === 'reseau') $('cx-sans').hidden = false; } b.disabled = false;
+  }
+  function sortir() { const c = memo.enligne; memo.enligne = null; memo.attente = {}; memo.surnom = ''; cx.sur = false; $('cx-pseudo').value = ''; garder(); montrer('menu'); return c; }
+  const deconnecter = () => { EL.quitter(sortir()).catch(() => 0); };
+  async function effacer() { if (!cx.sur) { cx.sur = true; return voirCompte(); } gronder('pa-erreur'); try { await EL.effacer(memo.enligne); cx.neuf = true; sortir(); } catch (e) { if (e.message === 'inconnu') sortir(); else gronder('pa-erreur', EL.dire(e.message)); } }
+  function voirCompte() {
+    const m = memo.enligne; $('pa-moi').hidden = !pal.ligne; $('pa-qui').textContent = m ? 'Connecté : ' + m.pseudo : 'Vous jouez sans connexion : vos scores restent sur cet appareil.';
+    $('pa-entrer').hidden = !!m; $('pa-quitter').hidden = $('pa-effacer').hidden = !m; $('pa-effacer').textContent = cx.sur ? 'Oui, supprimer mon pseudo et mes scores' : 'Supprimer mon pseudo';
+  }
+
   function palmares(tri) {
-    const i = rangDe(memo.xp), s = X.grades[i + 1], g = $('pa-grade'), t = $('pa-tri'), e = $('pa-grades');
+    const i = rangDe(memo.xp), s = X.grades[i + 1], g = $('pa-grade'), t = $('pa-tri'), e = $('pa-grades'), suite = ++pal.suite;
     g.firstElementChild.textContent = X.grades[i][1] + ' : ' + nombre(memo.xp) + ' d’expérience'; g.querySelector('i').style.transform = `scaleX(${s ? (memo.xp - X.grades[i][0]) / (s[0] - X.grades[i][0]) : 1})`; g.lastElementChild.textContent = s ? 'Encore ' + nombre(s[0] - memo.xp) + ' pour devenir ' + s[1] : 'Le plus haut grade de Kermor';
     e.textContent = ''; X.grades.forEach(([n, nom], k) => { const li = poser('li', k < i ? 'fait' : k === i ? 'ici' : '', undefined, e); if (k === i) li.setAttribute('aria-current', 'step'); poser('b', '', nom, li); poser('span', '', nombre(n), li); });
     if (!t.firstChild) X.marees.forEach((m, k) => { poser('option', '', k + 1 + '. ' + m[0], t).value = k + 1; });
-    if (tri) t.value = tri;
-    const f = $('pa-lignes'), l = memo.classement.filter((q) => q.m === +t.value).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 10); f.textContent = '';
-    l.forEach((q, k) => { const r = poser('tr', '', undefined, f); poser('td', 'rang', k + 1, r); poser('td', '', q.n.slice(0, 4).map((x) => String(x).slice(0, 12)).join(', '), r); poser('td', '', part(q.u), r); poser('td', 'pts', nombre(q.p), r); });
-    $('pa-vide').hidden = !!l.length; f.parentNode.hidden = !l.length; if (ecran !== 'palmares') montrer('palmares');
+    if (tri) t.value = tri; const l = pal.ligne, m = +t.value, f = $('pa-lignes');
+    $('pa-onglets').hidden = !EL.adresse; $('pa-ici').setAttribute('aria-pressed', !l); $('pa-tous').setAttribute('aria-pressed', l); g.hidden = e.hidden = l; voirCompte(); gronder('pa-erreur');
+    $('pa-col').textContent = l ? 'Joueur' : 'Équipe'; $('pa-avis').textContent = l ? 'Le meilleur score de chaque joueur. Seuls votre pseudo, vos points et le nombre de joueurs de la partie y sont envoyés.' : 'Ce palmarès est gardé dans ce navigateur, sur cet appareil.';
+    const tableau = (q, vide) => { f.textContent = ''; for (const [rang, nom, pas, p, moi] of q) { const r = poser('tr', moi ? 'amoi' : '', undefined, f); poser('td', 'rang', nombre(rang), r); poser('td', '', nom, r); poser('td', '', part(pas), r); poser('td', 'pts', nombre(p), r); } $('pa-vide').textContent = vide; $('pa-vide').hidden = !!q.length; f.parentNode.hidden = !q.length; };
+    if (!l) tableau(memo.classement.filter((q) => q.m === m).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 10).map((q, k) => [k + 1, q.n.slice(0, 4).map((x) => String(x).slice(0, 20)).join(', '), q.u, q.p]), 'Personne n’a encore tenu cette marée.');
+    else {
+      const a = memo.enligne && memo.enligne.pseudo, rangee = (rang, nom, q, moi) => [rang, nom + (q.nombre > 1 ? ' (à ' + q.nombre + ')' : ''), K.DEPART - q.points, q.points, moi]; tableau([], 'Chargement…');
+      EL.lire(m, a).then((d) => { if (suite !== pal.suite) return; const o = d.haut.map((q, k) => rangee(k + 1, q.pseudo, q, !!d.moi && d.moi.rang === k + 1)); if (d.moi && d.moi.rang > o.length) o.push(rangee(d.moi.rang, a, d.moi, true)); tableau(o, 'Personne n’a encore tenu cette marée. La première place est libre.'); }, (x) => { if (suite === pal.suite) tableau([], EL.dire(x.message)); });
+    }
+    if (ecran !== 'palmares') montrer('palmares');
   }
 
   const OU = { cabine: 'dans la cabine', babord: 'à bâbord', tribord: 'à tribord', atelier: 'dans l’atelier', hall: 'dans le hall', galerie: 'dans la galerie', tunnel: 'dans le tunnel', grotte: 'dans la grotte', puits: 'dans l’escalier', jetee: 'sur la jetée' };
@@ -1287,7 +1346,7 @@
   // --- à plusieurs ----------------------------------------------------------------------
   // role : null (seul), 'hote' ou 'invite'. membres : [{ id, qui, surnom, L }].
   const S = { role: null, H: null, L: null, code: null, membres: [], suite: 1, fige: {}, envoi: 0, rang: 0, recu: 0, manuel: null };
-  const net = (t) => String(t || '').replace(/[^\p{L}\p{N} '’._-]/gu, '').trim().slice(0, 12);
+  const net = (t) => String(t || '').replace(/[^\p{L}\p{N} '’._-]/gu, '').trim().slice(0, 20);
   const fini = (x) => typeof x === 'number' && isFinite(x);
   const diffuser = (m, vite) => { if (S.role === 'hote') for (const q of S.membres) if (q.L) q.L.envoyer(m, vite); };
   const liste = () => S.membres.map((m) => ({ id: m.id, qui: m.qui, surnom: m.surnom }));
@@ -1368,7 +1427,7 @@
   function salon() {
     const mien = (S.role && (S.membres.find((m) => m.id === moi.id) || {}).qui) || memo.qui, x = GA.EQUIPAGE[mien] || GA.EQUIPAGE.yann;
     $('co-moi').style.setProperty('--c', x.couleur); $('co-moi').firstElementChild.textContent = x.nom; $('co-moi').lastElementChild.textContent = x.metier; $('co-changer').hidden = !!S.role;
-    const n = $('co-nom'); if (document.activeElement !== n) n.value = memo.surnom; n.disabled = !!S.role;
+    const n = $('co-nom'); if (document.activeElement !== n) n.value = memo.surnom; n.disabled = !!S.role; n.hidden = $('co-l-nom').hidden = !!memo.enligne;
     $('co-choix').hidden = !!S.role; $('co-salon').hidden = !S.role; $('co-marees').parentNode.hidden = S.role !== 'hote'; $('co-menu').textContent = S.role === 'hote' ? 'Fermer la partie' : S.role ? 'Quitter la partie' : 'Menu';
     const t = $('co-grand'); t.textContent = '';
     if (S.role === 'hote') { if (S.code) { const s = document.createElement('strong'); s.textContent = S.code; t.append('Donnez ce code à vos amis :', s); } else t.textContent = 'Partie ouverte sans code court. Utilisez les codes à copier.'; }
@@ -1379,7 +1438,7 @@
   }
   // Le vestiaire : on choisit son gardien et son surnom, seul ou avant de se relier.
   let retourV = 'menu';
-  function vestiaire(d) { if (d) retourV = d; vis.noir = 0; casiers(); const n = $('ve-nom'); if (document.activeElement !== n) n.value = memo.surnom; gard[memo.qui].neuf(); vis.glace = temps; montrer('vestiaire'); }
+  function vestiaire(d) { if (d) retourV = d; vis.noir = 0; casiers(); const n = $('ve-nom'); if (document.activeElement !== n) n.value = memo.surnom; n.parentNode.hidden = !!memo.enligne; gard[memo.qui].neuf(); vis.glace = temps; montrer('vestiaire'); }
   function casiers() {
     const g = $('ve-gardiens'); $('ve-mot').textContent = GA.EQUIPAGE[memo.qui].mot;
     if (!g.firstChild) for (const q of GA.ORDRE) { const x = GA.EQUIPAGE[q], b = poser('button', '', x.nom, g); b.type = 'button'; b.dataset.q = q; b.setAttribute('role', 'radio'); b.style.setProperty('--c', x.couleur); poser('small', '', x.metier, b); b.addEventListener('click', () => { if (memo.qui === q) return; memo.qui = q; garder(); Son.demarrer(); Son.jouer('charniere', 0.3, 0); gard[q].neuf(); vis.glace = temps; casiers(); }); }
@@ -1458,7 +1517,9 @@
   clic('m-continuer', () => commencer(memo.nuit)); clic('m-marees', marees); clic('s-menu', () => (S.role ? ouvrirSalon() : menu())); clic('m-libre', libreMenu); clic('co-libre', libreMenu); clic('s-libre', libreMenu);
   clic('m-coop', () => { dire(''); ouvrirSalon(); }); clic('co-ouvrir', ouvrirPartie); clic('co-entrer', rejoindre); clic('co-marees', marees); clic('co-menu', quitterSalon); clic('co-m-valider', validerManuel);
   $('co-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') rejoindre(); }); for (const i of ['co-nom', 've-nom']) $(i).addEventListener('input', (ev) => { memo.surnom = net(ev.target.value); garder(); });
-  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => palmares(memo.classement.reduce((a, q) => (q.d > a.d ? q : a), { m: 1, d: 0 }).m)); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', () => palmares()); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
+  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => palmares(memo.classement.reduce((a, q) => (q.d > a.d ? q : a), { m: 1, d: 0 }).m)); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', () => palmares()); clic('pa-ici', () => { pal.ligne = false; palmares(); }); clic('pa-tous', () => { pal.ligne = true; cx.sur = false; palmares(); }); clic('pa-entrer', () => { sansLigne = false; montrer('menu'); }); clic('pa-quitter', deconnecter); clic('pa-effacer', effacer);
+  clic('cx-autre', () => { cx.neuf = !cx.neuf; gronder('cx-erreur'); connexion(); }); clic('cx-sans', () => { sansLigne = true; montrer('menu'); }); clic('cx-voir', () => { const c = $('cx-code'), v = c.type === 'password'; c.type = v ? 'text' : 'password'; $('cx-voir').textContent = v ? 'Cacher' : 'Afficher'; $('cx-voir').setAttribute('aria-pressed', v); });
+  $('cx-form').addEventListener('submit', (ev) => { ev.preventDefault(); valider(); }); if (EL.adresse && memo.enligne) envoyer(); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
   clic('co-m-copier', () => { const t = $('co-m-sort'); t.select(); const ok = () => dire('Code copié. Collez-le dans un message.'); try { navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); }); } catch (e) { document.execCommand('copy'); ok(); } });
   clic('m-carnet', () => carnet('menu')); clic('m-options', () => options('menu')); clic('p-reprendre', () => reprendre()); clic('p-carnet', () => carnet('pause')); clic('p-options', () => options('pause')); clic('p-menu', retourMenu);
   clic('d-encore', () => commencer(partie.nuit, partie.niveaux, true)); clic('d-menu', retourMenu); clic('g-suite', () => commencer(partie.nuit + 1)); clic('g-menu', retourMenu); clic('b-pause', pause); clic('l-menu', () => (S.role ? ouvrirSalon() : menu())); clic('r-couper', () => { if (partie) partie.radio = []; cacherRadio(); });
