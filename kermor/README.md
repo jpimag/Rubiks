@@ -48,25 +48,15 @@ L'expérience est un autre compte, qui grandit à chaque veille, tenue ou perdue
 | Capitaine | 24 000 |
 | Gardien de Kermor | 40 000 |
 
-Tout reste dans le navigateur, sur l'appareil : aucun score n'est envoyé ailleurs. Dans Firefox, la sauvegarde est liée à l'emplacement du fichier : garder le même nom et le même dossier d'une version à l'autre pour ne rien perdre.
+L'expérience et les réglages restent dans le navigateur, sur l'appareil. Dans Firefox, la sauvegarde est liée à l'emplacement du fichier : garder le même nom et le même dossier d'une version à l'autre pour ne rien perdre.
 
 ## Connexion et classement en ligne
 
-C'est prêt dans le code, mais éteint : tant que l'adresse du serveur est vide en tête de `src/enligne.js`, il n'y a ni connexion ni onglet « En ligne », et le jeu ne contacte rien.
+Il faut se connecter avant d'arriver au menu. Le joueur choisit un pseudo et un code secret, de 4 à 20 caractères chacun ; le pseudo sert aussi de surnom à plusieurs. L'appareil s'en souvient, sans garder le code. Si le classement ne répond pas, un bouton permet de jouer sans connexion ; un score fait pendant une coupure part plus tard.
 
-Une fois allumé, il faut se connecter avant d'arriver au menu. Le joueur choisit un pseudo et un code secret, de 4 à 20 caractères chacun ; le pseudo sert aussi de surnom à plusieurs. L'appareil s'en souvient, sans garder le code. Si le serveur ne répond pas, un bouton permet de jouer sans connexion, et un score fait pendant une coupure part plus tard.
+C'est prévu pour un petit groupe d'amis, sans serveur à installer : les pseudos et les scores tiennent dans un texte JSON rangé chez [textdb.dev](https://textdb.dev), un carnet public et gratuit dont l'adresse est en tête de `src/enligne.js`. **Rien n'y est protégé** : qui connaît l'adresse peut lire et modifier le classement. On y trouve le pseudo, une empreinte du code (jamais le code) et, pour chaque marée, le meilleur score avec sa date et le nombre de joueurs. Il ne faut donc pas y mettre un vrai mot de passe. Un code oublié ne se récupère pas. On peut supprimer son pseudo et ses scores dans « Palmarès ». L'expérience et les grades restent sur l'appareil.
 
-Le serveur garde le pseudo, une empreinte du code (jamais le code) et, pour chaque marée, le meilleur score avec sa date et le nombre de joueurs. Cinq mauvais codes à la suite bloquent les connexions à ce pseudo dix minutes, puis de plus en plus longtemps. Il n'y a pas d'e-mail, donc pas de moyen de récupérer un code oublié. On peut supprimer son pseudo et ses scores dans « Palmarès ». L'expérience et les grades restent sur l'appareil.
-
-La partie se joue chez le joueur : le serveur refuse les scores impossibles, mais ne peut pas prouver qu'un score plausible est vrai.
-
-Le serveur tient dans `serveur/` : un Worker Cloudflare (`worker.js`), sa base D1 (`schema.sql`) et sa configuration (`wrangler.toml`). Dans ce dossier, avec un compte Cloudflare :
-
-```
-npx wrangler d1 create kermor-classement                            # reporter database_id dans wrangler.toml
-npx wrangler d1 execute kermor-classement --remote --file schema.sql
-npx wrangler deploy                                                 # reporter l'adresse dans src/enligne.js
-```
+Si le carnet est effacé, chaque appareil y remet son pseudo et ses scores au lancement suivant. Pour repartir de zéro, changer la fin de l'adresse. Pour s'en passer, la laisser vide : ni connexion ni onglet « En ligne », et le jeu ne contacte rien.
 
 ## Vestiaire
 
@@ -131,13 +121,14 @@ node test/core.test.js           # règles du jeu
 node test/core.test.js --bilan   # équilibre des marées (joueurs simulés qui marchent)
 node test/carte.test.js          # plan : portes, murs, objets accessibles, chemins
 node test/poursuite.test.js      # ce qui arrive hors de la cabine (--sorties : chances de rapporter un accumulateur)
+node test/enligne.test.js        # pseudos et classement en ligne, avec un faux carnet
 node build.js                    # génère dist/minuit-a-kermor.html
 ```
 
 - `src/core.js` : règles, sans affichage
 - `src/carte.js` : plan des salles, portes, murs, meubles, cachettes, recherche de chemin
 - `src/reseau.js` : liaison entre joueurs ; `src/app.js` : déplacement, gestes, salon, rendu, déroulement
-- `src/enligne.js` : classement en ligne, côté jeu ; `serveur/` : côté serveur
+- `src/enligne.js` : pseudos et classement en ligne
 - `src/modeles.js` : lecture des modèles et des matières rangés dans `assets/`
 - `src/creatures.js`, `src/gardiens.js`, `src/rooms.js`, `src/textures.js` : pensionnaires, joueurs, décors, matières
 - `src/shaders.js` : houle, océan, ciel, brume et lumière diffusée, débordement des lumières, ombres de contact, murs ruisselants

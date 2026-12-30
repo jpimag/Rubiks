@@ -7,7 +7,7 @@
   const VERSION = 11; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
-  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [], enligne: null, attente: {} };
+  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [], enligne: null };
   try { Object.assign(memo, JSON.parse(localStorage.getItem('kermor') || '{}')); } catch (e) { /* stockage indisponible */ }
   if (!Array.isArray(memo.faites)) memo.faites = [];
   if (!Array.isArray(memo.pages)) memo.pages = [];
@@ -16,8 +16,7 @@
   // (c : centièmes de pour cent). « palmares », le tout premier barème, est gardé tel quel, sans être lu.
   if (!(typeof memo.xp === 'number' && memo.xp >= 0 && isFinite(memo.xp))) memo.xp = memo.points >= 0 && isFinite(memo.points) ? Math.round(memo.points) : 0;
   memo.classement = (Array.isArray(memo.classement) ? memo.classement : []).map((q) => (q && q.u === undefined && q.c >= 0 ? Object.assign(K.compte(q.c / 2, true), { n: q.n, m: q.m, d: q.d }) : q)).map((q) => (q && q.pas >= 0 ? { p: q.total, u: q.pas, n: q.n, m: q.m, d: q.d } : q)).filter((q) => q && [q.p, q.u, q.m, q.d].every((x) => typeof x === 'number' && isFinite(x)) && Array.isArray(q.n));
-  if (!memo.enligne || typeof memo.enligne.pseudo !== 'string' || typeof memo.enligne.jeton !== 'string') memo.enligne = null;
-  if (!memo.attente || typeof memo.attente !== 'object') memo.attente = {};
+  if (!memo.enligne || typeof memo.enligne.pseudo !== 'string' || typeof memo.enligne.sel !== 'string' || typeof memo.enligne.empreinte !== 'string') memo.enligne = null;
   if (!EQUIPE.includes(memo.dernier)) memo.dernier = null;
   // sauvegardes d'avant le choix libre des marées
   if (!memo.faites.length) { for (let i = 1; i < memo.nuit; i++) memo.faites.push(i); if (memo.finie) memo.faites.push(5); if (memo.grande) memo.faites.push(6); }
@@ -901,46 +900,44 @@
     if (memo.doux || !b.gagne) return; const t0 = performance.now(), pas = () => { const k = borne((performance.now() - t0) / 1100, 0, 1); v.textContent = nombre(K.DEPART + (b.total - K.DEPART) * (1 - Math.pow(1 - k, 3))); if (k < 1 && v.isConnected) requestAnimationFrame(pas); }; pas();
   }
   // --- classement en ligne -----------------------------------------------------------
-  // Un seul score part par marée : le meilleur. Sans connexion il attend, et repart au lancement suivant.
+  // Chaque envoi donne le meilleur score de chaque marée : ce qu'une coupure a retenu part donc au suivant.
   const rangEn = (n) => (n === 1 ? '1er' : nombre(n) + 'e');
   let envoi = Promise.resolve();
-  const mettreDeCote = (q) => { const o = memo.attente[q.m]; if (!o || q.u < o.u) memo.attente[q.m] = { u: q.u, n: borne(q.n.length, 1, 4) }; };
   function envoyer() {
     const faire = async () => {
-      const r = {}; for (const m of Object.keys(memo.attente)) {
-        const q = memo.attente[m]; if (!memo.enligne) break;
-        try { r[m] = await EL.score(memo.enligne, +m, q.u, q.n); } catch (e) { r[m] = { erreur: e.message }; if (e.message === 'inconnu') { memo.enligne = null; garder(); } if (e.message !== 'impossible') continue; }
-        if (memo.attente[m] === q) delete memo.attente[m]; garder();
-      } return r;
+      const c = memo.enligne, l = {}; if (!c) throw new Error('inconnu');
+      for (const q of memo.classement) if (q.j === c.pseudo && (!l[q.m] || q.u < l[q.m][0])) l[q.m] = [q.u, borne(q.n.length, 1, 4), q.d];
+      try { return await EL.envoyer(c, l); } catch (e) { if (e.message === 'inconnu' && memo.enligne === c) { memo.enligne = null; garder(); } throw e; }
     };
     return (envoi = envoi.then(faire, faire));
   }
   function mettreEnLigne(b, q) {
     if (!memo.enligne) { b.ligne = 'Sans connexion, ce score n’est pas dans le classement en ligne.'; return; }
-    mettreDeCote(q); b.ligne = 'Envoi au classement en ligne…';
-    envoyer().then((r) => { const x = r[q.m]; b.ligne = x && x.moi ? 'En ligne : ' + rangEn(x.moi.rang) + ' sur ' + nombre(x.total) + ' à la marée ' + q.m + (x.moi.points > q.p ? ', avec votre record de ' + nombre(x.moi.points) + ' points.' : '.') : x && x.erreur === 'inconnu' ? 'Il faut vous reconnecter : retournez au menu.' : 'Le classement en ligne ne répond pas : le score partira plus tard.'; if (b.noeud) b.noeud.textContent = b.ligne; });
+    b.ligne = 'Envoi au classement en ligne…';
+    envoyer().then((voir) => { const { total, moi } = voir(q.m); return moi ? 'En ligne : ' + rangEn(moi.rang) + ' sur ' + nombre(total) + ' à la marée ' + q.m + (moi.points > q.p ? ', avec votre record de ' + nombre(moi.points) + ' points.' : '.') : ''; }).catch((e) => (e.message === 'inconnu' ? 'Il faut vous reconnecter : retournez au menu.' : 'Le classement en ligne ne répond pas : le score partira plus tard.')).then((t) => { b.ligne = t; if (b.noeud) b.noeud.textContent = t; });
   }
   // La connexion : sans compte, le menu ne s'ouvre pas.
-  const cx = { neuf: true, sur: false }, pal = { ligne: false, suite: 0 };
+  const cx = { neuf: true, sur: false, vu: false }, pal = { ligne: false, suite: 0 };
   const gronder = (id, t) => { const e = $(id); e.textContent = t || ''; e.hidden = !t; };
   function connexion() {
     $('cx-titre').textContent = cx.neuf ? 'Créer mon pseudo' : 'Me connecter'; $('cx-valider').textContent = cx.neuf ? 'Créer et jouer' : 'Me connecter'; $('cx-autre').textContent = cx.neuf ? 'J’ai déjà un pseudo' : 'Créer un pseudo';
-    $('cx-mot').textContent = cx.neuf ? 'Choisissez un surnom : tout le monde le verra dans le classement. Inventez un code pour ce jeu, pas un mot de passe que vous avez déjà ailleurs, et retenez-le : s’il est perdu, le pseudo l’est aussi.' : 'Entrez le pseudo et le code secret que vous avez choisis.';
+    $('cx-mot').textContent = cx.neuf ? 'Choisissez un surnom : tout le monde le verra dans le classement. Inventez un code juste pour ce jeu, jamais un vrai mot de passe : ce classement entre amis n’est pas protégé. Retenez-le bien, il ne se récupère pas.' : 'Entrez le pseudo et le code secret que vous avez choisis.';
     $('cx-code').autocomplete = cx.neuf ? 'new-password' : 'current-password'; const p = $('cx-pseudo'); if (!p.value) p.value = memo.surnom;
+    if (!cx.vu) { cx.vu = true; EL.repond().then((oui) => { if (!oui) muet(); }); }
   }
+  const muet = () => { gronder('cx-erreur', EL.ERREURS.reseau); $('cx-sans').hidden = false; };
   // Les scores faits avant d'avoir un pseudo lui reviennent ; ceux d'un autre joueur de l'appareil, non.
   function entrer(c) {
-    memo.enligne = c; memo.surnom = c.pseudo; memo.attente = {}; cx.neuf = cx.sur = false; $('cx-code').value = ''; for (const q of memo.classement) { if (!q.j) q.j = c.pseudo; if (q.j === c.pseudo) mettreDeCote(q); }
-    garder(); envoyer(); montrer('menu');
+    memo.enligne = c; memo.surnom = c.pseudo; cx.neuf = cx.sur = false; $('cx-code').value = ''; for (const q of memo.classement) if (!q.j) q.j = c.pseudo;
+    garder(); envoyer().catch(() => 0); montrer('menu');
   }
   async function valider() {
     const b = $('cx-valider'), p = $('cx-pseudo').value.trim(), code = $('cx-code').value.trim(); if (b.disabled) return; gronder('cx-erreur');
     if (net(p) !== p || p.length < 4) { $('cx-pseudo').focus(); return gronder('cx-erreur', EL.ERREURS.pseudo); }
     if (code.length < 4) { $('cx-code').focus(); return gronder('cx-erreur', EL.ERREURS.code); }
-    b.disabled = true; try { entrer(await (cx.neuf ? EL.inscrire : EL.connecter)(p, code)); } catch (e) { gronder('cx-erreur', EL.dire(e.message)); if (!(e.message in EL.ERREURS) || e.message === 'reseau') $('cx-sans').hidden = false; } b.disabled = false;
+    b.disabled = true; try { entrer(await (cx.neuf ? EL.inscrire : EL.connecter)(p, code)); } catch (e) { if (e.message in EL.ERREURS && e.message !== 'reseau') gronder('cx-erreur', EL.dire(e.message)); else muet(); } b.disabled = false;
   }
-  function sortir() { const c = memo.enligne; memo.enligne = null; memo.attente = {}; memo.surnom = ''; cx.sur = false; $('cx-pseudo').value = ''; garder(); montrer('menu'); return c; }
-  const deconnecter = () => { EL.quitter(sortir()).catch(() => 0); };
+  function sortir() { memo.enligne = null; memo.surnom = ''; cx.sur = false; $('cx-pseudo').value = ''; garder(); montrer('menu'); }
   async function effacer() { if (!cx.sur) { cx.sur = true; return voirCompte(); } gronder('pa-erreur'); try { await EL.effacer(memo.enligne); cx.neuf = true; sortir(); } catch (e) { if (e.message === 'inconnu') sortir(); else gronder('pa-erreur', EL.dire(e.message)); } }
   function voirCompte() {
     const m = memo.enligne; $('pa-moi').hidden = !pal.ligne; $('pa-qui').textContent = m ? 'Connecté : ' + m.pseudo : 'Vous jouez sans connexion : vos scores restent sur cet appareil.';
@@ -954,7 +951,7 @@
     if (!t.firstChild) X.marees.forEach((m, k) => { poser('option', '', k + 1 + '. ' + m[0], t).value = k + 1; });
     if (tri) t.value = tri; const l = pal.ligne, m = +t.value, f = $('pa-lignes');
     $('pa-onglets').hidden = !EL.adresse; $('pa-ici').setAttribute('aria-pressed', !l); $('pa-tous').setAttribute('aria-pressed', l); g.hidden = e.hidden = l; voirCompte(); gronder('pa-erreur');
-    $('pa-col').textContent = l ? 'Joueur' : 'Équipe'; $('pa-avis').textContent = l ? 'Le meilleur score de chaque joueur. Seuls votre pseudo, vos points et le nombre de joueurs de la partie y sont envoyés.' : 'Ce palmarès est gardé dans ce navigateur, sur cet appareil.';
+    $('pa-col').textContent = l ? 'Joueur' : 'Équipe'; $('pa-avis').textContent = l ? 'Le meilleur score de chaque joueur, gardé chez textdb.dev. C’est un carnet public : on y trouve les pseudos et les scores, rien d’autre sur vous.' : 'Ce palmarès est gardé dans ce navigateur, sur cet appareil.';
     const tableau = (q, vide) => { f.textContent = ''; for (const [rang, nom, pas, p, moi] of q) { const r = poser('tr', moi ? 'amoi' : '', undefined, f); poser('td', 'rang', nombre(rang), r); poser('td', '', nom, r); poser('td', '', part(pas), r); poser('td', 'pts', nombre(p), r); } $('pa-vide').textContent = vide; $('pa-vide').hidden = !!q.length; f.parentNode.hidden = !q.length; };
     if (!l) tableau(memo.classement.filter((q) => q.m === m).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 10).map((q, k) => [k + 1, q.n.slice(0, 4).map((x) => String(x).slice(0, 20)).join(', '), q.u, q.p]), 'Personne n’a encore tenu cette marée.');
     else {
@@ -1517,9 +1514,9 @@
   clic('m-continuer', () => commencer(memo.nuit)); clic('m-marees', marees); clic('s-menu', () => (S.role ? ouvrirSalon() : menu())); clic('m-libre', libreMenu); clic('co-libre', libreMenu); clic('s-libre', libreMenu);
   clic('m-coop', () => { dire(''); ouvrirSalon(); }); clic('co-ouvrir', ouvrirPartie); clic('co-entrer', rejoindre); clic('co-marees', marees); clic('co-menu', quitterSalon); clic('co-m-valider', validerManuel);
   $('co-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') rejoindre(); }); for (const i of ['co-nom', 've-nom']) $(i).addEventListener('input', (ev) => { memo.surnom = net(ev.target.value); garder(); });
-  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => palmares(memo.classement.reduce((a, q) => (q.d > a.d ? q : a), { m: 1, d: 0 }).m)); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', () => palmares()); clic('pa-ici', () => { pal.ligne = false; palmares(); }); clic('pa-tous', () => { pal.ligne = true; cx.sur = false; palmares(); }); clic('pa-entrer', () => { sansLigne = false; montrer('menu'); }); clic('pa-quitter', deconnecter); clic('pa-effacer', effacer);
+  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => palmares(memo.classement.reduce((a, q) => (q.d > a.d ? q : a), { m: 1, d: 0 }).m)); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', () => palmares()); clic('pa-ici', () => { pal.ligne = false; palmares(); }); clic('pa-tous', () => { pal.ligne = true; cx.sur = false; palmares(); }); clic('pa-entrer', () => { sansLigne = false; montrer('menu'); }); clic('pa-quitter', () => { cx.neuf = false; sortir(); }); clic('pa-effacer', effacer);
   clic('cx-autre', () => { cx.neuf = !cx.neuf; gronder('cx-erreur'); connexion(); }); clic('cx-sans', () => { sansLigne = true; montrer('menu'); }); clic('cx-voir', () => { const c = $('cx-code'), v = c.type === 'password'; c.type = v ? 'text' : 'password'; $('cx-voir').textContent = v ? 'Cacher' : 'Afficher'; $('cx-voir').setAttribute('aria-pressed', v); });
-  $('cx-form').addEventListener('submit', (ev) => { ev.preventDefault(); valider(); }); if (EL.adresse && memo.enligne) envoyer(); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
+  $('cx-form').addEventListener('submit', (ev) => { ev.preventDefault(); valider(); }); if (EL.adresse && memo.enligne) envoyer().catch(() => 0); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
   clic('co-m-copier', () => { const t = $('co-m-sort'); t.select(); const ok = () => dire('Code copié. Collez-le dans un message.'); try { navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); }); } catch (e) { document.execCommand('copy'); ok(); } });
   clic('m-carnet', () => carnet('menu')); clic('m-options', () => options('menu')); clic('p-reprendre', () => reprendre()); clic('p-carnet', () => carnet('pause')); clic('p-options', () => options('pause')); clic('p-menu', retourMenu);
   clic('d-encore', () => commencer(partie.nuit, partie.niveaux, true)); clic('d-menu', retourMenu); clic('g-suite', () => commencer(partie.nuit + 1)); clic('g-menu', retourMenu); clic('b-pause', pause); clic('l-menu', () => (S.role ? ouvrirSalon() : menu())); clic('r-couper', () => { if (partie) partie.radio = []; cacherRadio(); });

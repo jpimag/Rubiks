@@ -4626,44 +4626,97 @@ window.Textes = {
 
 </script>
 <script>
-// Le compte du joueur et le classement en ligne. Avec une adresse de serveur, il faut se connecter
-// avant de jouer ; l'appareil garde ensuite un jeton, jamais le code. Si le serveur ne répond pas, on
-// peut jouer quand même. Le serveur est dans serveur/worker.js.
+// Les pseudos et le classement en ligne, pour un petit groupe d'amis, sans serveur à nous : tout tient
+// dans un seul texte JSON rangé chez textdb.dev, un carnet public et gratuit. Ce n'est pas protégé : qui
+// connaît l'adresse peut tout lire et tout changer. Le code secret n'y est donc jamais, seulement son
+// empreinte ; et chaque appareil garde ses scores, qu'il remet dans le carnet s'ils ont disparu.
 (function () {
   'use strict';
-  const adresse = ''; // vide : ni connexion ni classement en ligne, le jeu ne contacte rien
+  const adresse = 'https://textdb.dev/api/data/kermor-e5558d02f45e8944303c98c8483245d6'; // vide : ni connexion ni classement en ligne
+  const DEPART = 10000, MAREES = 6, HAUT = 20;
+  const MINIMUM = 1075; // tenir quatre minutes coûte au moins 0,09 % de batterie par seconde
   const ERREURS = {
     pris: 'Ce pseudo est déjà pris. Essayez-en un autre.',
     inconnu: 'Ce pseudo et ce code ne vont pas ensemble.',
     pseudo: 'Le pseudo doit avoir de 4 à 20 caractères : lettres, chiffres, espaces, points ou tirets.',
     code: 'Le code secret doit avoir de 4 à 20 caractères.',
-    bloque: 'Trop de mauvais codes pour ce pseudo. Réessayez dans dix minutes ou plus.',
-    trop: 'Trop d’essais d’un coup. Attendez une minute.',
     reseau: 'Le classement en ligne ne répond pas. Vérifiez la connexion, puis réessayez.',
   };
-  async function demander(chemin, corps) {
+  const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+  const entier = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
+  const cleDe = (p) => String(p).normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); // « Nono » et « nónò » sont le même
+  const pseudoBon = (p) => typeof p === 'string' && p.length >= 4 && p.length <= 20 && /^[\p{L}\p{N} '’._-]+$/u.test(p) && cleDe(p).length >= 2;
+  const mieux = (a, b) => !b || a[0] < b[0] || (a[0] === b[0] && a[2] < b[2]); // moins de batterie, puis le premier arrivé
+
+  async function demander(corps) {
     const arret = new AbortController(), m = setTimeout(() => arret.abort(), 9000);
     try {
-      const r = await fetch(adresse + chemin, { method: corps ? 'POST' : 'GET', body: corps && JSON.stringify(corps), signal: arret.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }), d = await r.json();
-      if (r.ok && d && typeof d === 'object') return d;
-      throw new Error((d && d.erreur) || 'reseau');
-    } catch (e) {
-      throw new Error(e && (e.message in ERREURS || e.message === 'impossible') ? e.message : 'reseau');
-    } finally { clearTimeout(m); }
+      // « text/plain » tout court : avec un jeu de caractères en plus, le service répond par une erreur
+      const r = await fetch(adresse, { method: corps ? 'POST' : 'GET', headers: corps ? { 'content-type': 'text/plain' } : undefined, body: corps, signal: arret.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+      if (!r.ok) throw new Error('reseau');
+      return await r.text();
+    } catch (e) { throw new Error('reseau'); } finally { clearTimeout(m); }
   }
-  const nombre = (x) => (typeof x === 'number' && isFinite(x) ? Math.max(0, Math.round(x)) : 0);
-  const place = (q) => (q && typeof q === 'object' ? { rang: nombre(q.rang), points: nombre(q.points), nombre: nombre(q.nombre) || 1 } : null);
-  const nom = (p) => String(p || '').slice(0, 20);
-  const compte = (d) => { if (typeof d.jeton !== 'string' || !d.jeton) throw new Error('reseau'); return { pseudo: nom(d.pseudo), jeton: d.jeton }; };
+  // Le carnet : { v: 1, j: { cle: { n: pseudo, s: sel, h: empreinte, m: { maree: [batterie, joueurs, date] } } } }.
+  // Un pseudo supprimé laisse { x: 1 }, pour que ses autres appareils ne le recréent pas.
+  async function lireCarnet() {
+    const t = (await demander()).trim(), j = new Map(); if (!t) return j;
+    let d; try { d = JSON.parse(t); } catch (e) { throw new Error('reseau'); } // illisible : surtout ne pas écrire par-dessus
+    if (!d || d.v !== 1 || !d.j || typeof d.j !== 'object') throw new Error('reseau');
+    for (const [cle, q] of Object.entries(d.j)) {
+      if (!q || typeof q !== 'object') continue; if (q.x) { j.set(cle, { x: 1 }); continue; }
+      if (!pseudoBon(q.n) || cleDe(q.n) !== cle || typeof q.s !== 'string' || typeof q.h !== 'string') continue;
+      const m = {}; for (let i = 1; i <= MAREES; i++) { const s = q.m && q.m[i]; if (Array.isArray(s) && entier(s[0], MINIMUM, DEPART) && entier(s[1], 1, 4) && entier(s[2], 0, 1e14)) m[i] = [s[0], s[1], s[2]]; }
+      j.set(cle, { n: q.n, s: q.s.slice(0, 64), h: q.h.slice(0, 64), m });
+    }
+    return j;
+  }
+  // Deux joueurs peuvent écrire au même instant, et le second effacer le premier : on relit après
+  // avoir écrit, et on recommence si notre part n'y est plus.
+  async function modifier(changer) {
+    for (let essai = 0; essai < 6; essai++) {
+      const j = await lireCarnet(); if (!changer(j)) return j;
+      await demander(JSON.stringify({ v: 1, j: Object.fromEntries(j) })); await attendre(200 + Math.random() * 500 * (essai + 1));
+    }
+    throw new Error('reseau');
+  }
+  const hexa = (h) => [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  async function hacher(sel, code) {
+    const o = (t) => new TextEncoder().encode(t), c = await crypto.subtle.importKey('raw', o(code.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+    return hexa(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: o(sel), iterations: 300000 }, c, 256));
+  }
+  const rangs = (j, maree) => [...j].filter(([, q]) => q.m && q.m[maree]).sort((a, b) => (mieux(a[1].m[maree], b[1].m[maree]) ? -1 : 1));
+  function classement(j, maree, pseudo) {
+    const l = rangs(j, maree), voir = ([, q]) => ({ pseudo: q.n, points: DEPART - q.m[maree][0], nombre: q.m[maree][1] }), i = pseudo ? l.findIndex(([c]) => c === cleDe(pseudo)) : -1;
+    return { total: l.length, haut: l.slice(0, HAUT).map(voir), moi: i < 0 ? null : Object.assign({ rang: i + 1 }, voir(l[i])) };
+  }
+  const memes = (q, c) => q && !q.x && q.h === c.empreinte;
   window.EnLigne = {
     adresse, ERREURS,
     dire: (e) => ERREURS[e] || ERREURS.reseau,
-    inscrire: (pseudo, code) => demander('/inscrire', { pseudo, code }).then(compte),
-    connecter: (pseudo, code) => demander('/connecter', { pseudo, code }).then(compte),
-    quitter: (j) => demander('/quitter', { jeton: j.jeton }),
-    effacer: (j) => demander('/effacer', { jeton: j.jeton }),
-    score: (j, maree, pas, n) => demander('/score', { jeton: j.jeton, maree, pas, nombre: n }).then((d) => ({ total: nombre(d.total), moi: place(d.moi) })),
-    lire: (maree, pseudo) => demander('/classement?maree=' + maree + (pseudo ? '&pseudo=' + encodeURIComponent(pseudo) : '')).then((d) => ({ total: nombre(d.total), moi: place(d.moi), haut: (Array.isArray(d.haut) ? d.haut : []).slice(0, 20).map((q) => ({ pseudo: nom(q && q.pseudo), points: nombre(q && q.points), nombre: nombre(q && q.nombre) || 1 })) })),
+    repond: () => demander().then(() => true, () => false),
+    async inscrire(pseudo, code) {
+      pseudo = pseudo.normalize('NFC'); if (!pseudoBon(pseudo)) throw new Error('pseudo');
+      const cle = cleDe(pseudo), sel = hexa(crypto.getRandomValues(new Uint8Array(16)).buffer), c = { pseudo, sel, empreinte: await hacher(sel, code) };
+      await modifier((j) => { const q = j.get(cle); if (memes(q, c)) return false; if (q && !q.x) throw new Error('pris'); j.set(cle, { n: pseudo, s: sel, h: c.empreinte, m: {} }); return true; });
+      return c;
+    },
+    async connecter(pseudo, code) {
+      const q = (await lireCarnet()).get(cleDe(pseudo)); if (!q || q.x || (await hacher(q.s, code)) !== q.h) throw new Error('inconnu');
+      return { pseudo: q.n, sel: q.s, empreinte: q.h };
+    },
+    // scores : { maree: [batterie, joueurs, date] }. N'écrit que s'il y a du neuf ; rend de quoi lire les places.
+    async envoyer(c, scores) {
+      const cle = cleDe(c.pseudo), j = await modifier((l) => {
+        let q = l.get(cle), neuf = false; if (q && !memes(q, c)) throw new Error('inconnu');
+        if (!q) { q = { n: c.pseudo, s: c.sel, h: c.empreinte, m: {} }; l.set(cle, q); neuf = true; }
+        for (const m of Object.keys(scores)) if (entier(+m, 1, MAREES) && entier(scores[m][0], MINIMUM, DEPART) && mieux(scores[m], q.m[m])) { q.m[m] = scores[m]; neuf = true; }
+        return neuf;
+      });
+      return (maree) => classement(j, maree, c.pseudo);
+    },
+    effacer: (c) => modifier((j) => { const cle = cleDe(c.pseudo), q = j.get(cle); if (!q || q.x) return false; if (!memes(q, c)) throw new Error('inconnu'); j.set(cle, { x: 1 }); return true; }),
+    lire: async (maree, pseudo) => classement(await lireCarnet(), maree, pseudo),
   };
 })();
 
@@ -4678,7 +4731,7 @@ window.Textes = {
   const VERSION = 11; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
-  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [], enligne: null, attente: {} };
+  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [], enligne: null };
   try { Object.assign(memo, JSON.parse(localStorage.getItem('kermor') || '{}')); } catch (e) { /* stockage indisponible */ }
   if (!Array.isArray(memo.faites)) memo.faites = [];
   if (!Array.isArray(memo.pages)) memo.pages = [];
@@ -4687,8 +4740,7 @@ window.Textes = {
   // (c : centièmes de pour cent). « palmares », le tout premier barème, est gardé tel quel, sans être lu.
   if (!(typeof memo.xp === 'number' && memo.xp >= 0 && isFinite(memo.xp))) memo.xp = memo.points >= 0 && isFinite(memo.points) ? Math.round(memo.points) : 0;
   memo.classement = (Array.isArray(memo.classement) ? memo.classement : []).map((q) => (q && q.u === undefined && q.c >= 0 ? Object.assign(K.compte(q.c / 2, true), { n: q.n, m: q.m, d: q.d }) : q)).map((q) => (q && q.pas >= 0 ? { p: q.total, u: q.pas, n: q.n, m: q.m, d: q.d } : q)).filter((q) => q && [q.p, q.u, q.m, q.d].every((x) => typeof x === 'number' && isFinite(x)) && Array.isArray(q.n));
-  if (!memo.enligne || typeof memo.enligne.pseudo !== 'string' || typeof memo.enligne.jeton !== 'string') memo.enligne = null;
-  if (!memo.attente || typeof memo.attente !== 'object') memo.attente = {};
+  if (!memo.enligne || typeof memo.enligne.pseudo !== 'string' || typeof memo.enligne.sel !== 'string' || typeof memo.enligne.empreinte !== 'string') memo.enligne = null;
   if (!EQUIPE.includes(memo.dernier)) memo.dernier = null;
   // sauvegardes d'avant le choix libre des marées
   if (!memo.faites.length) { for (let i = 1; i < memo.nuit; i++) memo.faites.push(i); if (memo.finie) memo.faites.push(5); if (memo.grande) memo.faites.push(6); }
@@ -5572,46 +5624,44 @@ window.Textes = {
     if (memo.doux || !b.gagne) return; const t0 = performance.now(), pas = () => { const k = borne((performance.now() - t0) / 1100, 0, 1); v.textContent = nombre(K.DEPART + (b.total - K.DEPART) * (1 - Math.pow(1 - k, 3))); if (k < 1 && v.isConnected) requestAnimationFrame(pas); }; pas();
   }
   // --- classement en ligne -----------------------------------------------------------
-  // Un seul score part par marée : le meilleur. Sans connexion il attend, et repart au lancement suivant.
+  // Chaque envoi donne le meilleur score de chaque marée : ce qu'une coupure a retenu part donc au suivant.
   const rangEn = (n) => (n === 1 ? '1er' : nombre(n) + 'e');
   let envoi = Promise.resolve();
-  const mettreDeCote = (q) => { const o = memo.attente[q.m]; if (!o || q.u < o.u) memo.attente[q.m] = { u: q.u, n: borne(q.n.length, 1, 4) }; };
   function envoyer() {
     const faire = async () => {
-      const r = {}; for (const m of Object.keys(memo.attente)) {
-        const q = memo.attente[m]; if (!memo.enligne) break;
-        try { r[m] = await EL.score(memo.enligne, +m, q.u, q.n); } catch (e) { r[m] = { erreur: e.message }; if (e.message === 'inconnu') { memo.enligne = null; garder(); } if (e.message !== 'impossible') continue; }
-        if (memo.attente[m] === q) delete memo.attente[m]; garder();
-      } return r;
+      const c = memo.enligne, l = {}; if (!c) throw new Error('inconnu');
+      for (const q of memo.classement) if (q.j === c.pseudo && (!l[q.m] || q.u < l[q.m][0])) l[q.m] = [q.u, borne(q.n.length, 1, 4), q.d];
+      try { return await EL.envoyer(c, l); } catch (e) { if (e.message === 'inconnu' && memo.enligne === c) { memo.enligne = null; garder(); } throw e; }
     };
     return (envoi = envoi.then(faire, faire));
   }
   function mettreEnLigne(b, q) {
     if (!memo.enligne) { b.ligne = 'Sans connexion, ce score n’est pas dans le classement en ligne.'; return; }
-    mettreDeCote(q); b.ligne = 'Envoi au classement en ligne…';
-    envoyer().then((r) => { const x = r[q.m]; b.ligne = x && x.moi ? 'En ligne : ' + rangEn(x.moi.rang) + ' sur ' + nombre(x.total) + ' à la marée ' + q.m + (x.moi.points > q.p ? ', avec votre record de ' + nombre(x.moi.points) + ' points.' : '.') : x && x.erreur === 'inconnu' ? 'Il faut vous reconnecter : retournez au menu.' : 'Le classement en ligne ne répond pas : le score partira plus tard.'; if (b.noeud) b.noeud.textContent = b.ligne; });
+    b.ligne = 'Envoi au classement en ligne…';
+    envoyer().then((voir) => { const { total, moi } = voir(q.m); return moi ? 'En ligne : ' + rangEn(moi.rang) + ' sur ' + nombre(total) + ' à la marée ' + q.m + (moi.points > q.p ? ', avec votre record de ' + nombre(moi.points) + ' points.' : '.') : ''; }).catch((e) => (e.message === 'inconnu' ? 'Il faut vous reconnecter : retournez au menu.' : 'Le classement en ligne ne répond pas : le score partira plus tard.')).then((t) => { b.ligne = t; if (b.noeud) b.noeud.textContent = t; });
   }
   // La connexion : sans compte, le menu ne s'ouvre pas.
-  const cx = { neuf: true, sur: false }, pal = { ligne: false, suite: 0 };
+  const cx = { neuf: true, sur: false, vu: false }, pal = { ligne: false, suite: 0 };
   const gronder = (id, t) => { const e = $(id); e.textContent = t || ''; e.hidden = !t; };
   function connexion() {
     $('cx-titre').textContent = cx.neuf ? 'Créer mon pseudo' : 'Me connecter'; $('cx-valider').textContent = cx.neuf ? 'Créer et jouer' : 'Me connecter'; $('cx-autre').textContent = cx.neuf ? 'J’ai déjà un pseudo' : 'Créer un pseudo';
-    $('cx-mot').textContent = cx.neuf ? 'Choisissez un surnom : tout le monde le verra dans le classement. Inventez un code pour ce jeu, pas un mot de passe que vous avez déjà ailleurs, et retenez-le : s’il est perdu, le pseudo l’est aussi.' : 'Entrez le pseudo et le code secret que vous avez choisis.';
+    $('cx-mot').textContent = cx.neuf ? 'Choisissez un surnom : tout le monde le verra dans le classement. Inventez un code juste pour ce jeu, jamais un vrai mot de passe : ce classement entre amis n’est pas protégé. Retenez-le bien, il ne se récupère pas.' : 'Entrez le pseudo et le code secret que vous avez choisis.';
     $('cx-code').autocomplete = cx.neuf ? 'new-password' : 'current-password'; const p = $('cx-pseudo'); if (!p.value) p.value = memo.surnom;
+    if (!cx.vu) { cx.vu = true; EL.repond().then((oui) => { if (!oui) muet(); }); }
   }
+  const muet = () => { gronder('cx-erreur', EL.ERREURS.reseau); $('cx-sans').hidden = false; };
   // Les scores faits avant d'avoir un pseudo lui reviennent ; ceux d'un autre joueur de l'appareil, non.
   function entrer(c) {
-    memo.enligne = c; memo.surnom = c.pseudo; memo.attente = {}; cx.neuf = cx.sur = false; $('cx-code').value = ''; for (const q of memo.classement) { if (!q.j) q.j = c.pseudo; if (q.j === c.pseudo) mettreDeCote(q); }
-    garder(); envoyer(); montrer('menu');
+    memo.enligne = c; memo.surnom = c.pseudo; cx.neuf = cx.sur = false; $('cx-code').value = ''; for (const q of memo.classement) if (!q.j) q.j = c.pseudo;
+    garder(); envoyer().catch(() => 0); montrer('menu');
   }
   async function valider() {
     const b = $('cx-valider'), p = $('cx-pseudo').value.trim(), code = $('cx-code').value.trim(); if (b.disabled) return; gronder('cx-erreur');
     if (net(p) !== p || p.length < 4) { $('cx-pseudo').focus(); return gronder('cx-erreur', EL.ERREURS.pseudo); }
     if (code.length < 4) { $('cx-code').focus(); return gronder('cx-erreur', EL.ERREURS.code); }
-    b.disabled = true; try { entrer(await (cx.neuf ? EL.inscrire : EL.connecter)(p, code)); } catch (e) { gronder('cx-erreur', EL.dire(e.message)); if (!(e.message in EL.ERREURS) || e.message === 'reseau') $('cx-sans').hidden = false; } b.disabled = false;
+    b.disabled = true; try { entrer(await (cx.neuf ? EL.inscrire : EL.connecter)(p, code)); } catch (e) { if (e.message in EL.ERREURS && e.message !== 'reseau') gronder('cx-erreur', EL.dire(e.message)); else muet(); } b.disabled = false;
   }
-  function sortir() { const c = memo.enligne; memo.enligne = null; memo.attente = {}; memo.surnom = ''; cx.sur = false; $('cx-pseudo').value = ''; garder(); montrer('menu'); return c; }
-  const deconnecter = () => { EL.quitter(sortir()).catch(() => 0); };
+  function sortir() { memo.enligne = null; memo.surnom = ''; cx.sur = false; $('cx-pseudo').value = ''; garder(); montrer('menu'); }
   async function effacer() { if (!cx.sur) { cx.sur = true; return voirCompte(); } gronder('pa-erreur'); try { await EL.effacer(memo.enligne); cx.neuf = true; sortir(); } catch (e) { if (e.message === 'inconnu') sortir(); else gronder('pa-erreur', EL.dire(e.message)); } }
   function voirCompte() {
     const m = memo.enligne; $('pa-moi').hidden = !pal.ligne; $('pa-qui').textContent = m ? 'Connecté : ' + m.pseudo : 'Vous jouez sans connexion : vos scores restent sur cet appareil.';
@@ -5625,7 +5675,7 @@ window.Textes = {
     if (!t.firstChild) X.marees.forEach((m, k) => { poser('option', '', k + 1 + '. ' + m[0], t).value = k + 1; });
     if (tri) t.value = tri; const l = pal.ligne, m = +t.value, f = $('pa-lignes');
     $('pa-onglets').hidden = !EL.adresse; $('pa-ici').setAttribute('aria-pressed', !l); $('pa-tous').setAttribute('aria-pressed', l); g.hidden = e.hidden = l; voirCompte(); gronder('pa-erreur');
-    $('pa-col').textContent = l ? 'Joueur' : 'Équipe'; $('pa-avis').textContent = l ? 'Le meilleur score de chaque joueur. Seuls votre pseudo, vos points et le nombre de joueurs de la partie y sont envoyés.' : 'Ce palmarès est gardé dans ce navigateur, sur cet appareil.';
+    $('pa-col').textContent = l ? 'Joueur' : 'Équipe'; $('pa-avis').textContent = l ? 'Le meilleur score de chaque joueur, gardé chez textdb.dev. C’est un carnet public : on y trouve les pseudos et les scores, rien d’autre sur vous.' : 'Ce palmarès est gardé dans ce navigateur, sur cet appareil.';
     const tableau = (q, vide) => { f.textContent = ''; for (const [rang, nom, pas, p, moi] of q) { const r = poser('tr', moi ? 'amoi' : '', undefined, f); poser('td', 'rang', nombre(rang), r); poser('td', '', nom, r); poser('td', '', part(pas), r); poser('td', 'pts', nombre(p), r); } $('pa-vide').textContent = vide; $('pa-vide').hidden = !!q.length; f.parentNode.hidden = !q.length; };
     if (!l) tableau(memo.classement.filter((q) => q.m === m).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 10).map((q, k) => [k + 1, q.n.slice(0, 4).map((x) => String(x).slice(0, 20)).join(', '), q.u, q.p]), 'Personne n’a encore tenu cette marée.');
     else {
@@ -6188,9 +6238,9 @@ window.Textes = {
   clic('m-continuer', () => commencer(memo.nuit)); clic('m-marees', marees); clic('s-menu', () => (S.role ? ouvrirSalon() : menu())); clic('m-libre', libreMenu); clic('co-libre', libreMenu); clic('s-libre', libreMenu);
   clic('m-coop', () => { dire(''); ouvrirSalon(); }); clic('co-ouvrir', ouvrirPartie); clic('co-entrer', rejoindre); clic('co-marees', marees); clic('co-menu', quitterSalon); clic('co-m-valider', validerManuel);
   $('co-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') rejoindre(); }); for (const i of ['co-nom', 've-nom']) $(i).addEventListener('input', (ev) => { memo.surnom = net(ev.target.value); garder(); });
-  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => palmares(memo.classement.reduce((a, q) => (q.d > a.d ? q : a), { m: 1, d: 0 }).m)); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', () => palmares()); clic('pa-ici', () => { pal.ligne = false; palmares(); }); clic('pa-tous', () => { pal.ligne = true; cx.sur = false; palmares(); }); clic('pa-entrer', () => { sansLigne = false; montrer('menu'); }); clic('pa-quitter', deconnecter); clic('pa-effacer', effacer);
+  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => palmares(memo.classement.reduce((a, q) => (q.d > a.d ? q : a), { m: 1, d: 0 }).m)); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', () => palmares()); clic('pa-ici', () => { pal.ligne = false; palmares(); }); clic('pa-tous', () => { pal.ligne = true; cx.sur = false; palmares(); }); clic('pa-entrer', () => { sansLigne = false; montrer('menu'); }); clic('pa-quitter', () => { cx.neuf = false; sortir(); }); clic('pa-effacer', effacer);
   clic('cx-autre', () => { cx.neuf = !cx.neuf; gronder('cx-erreur'); connexion(); }); clic('cx-sans', () => { sansLigne = true; montrer('menu'); }); clic('cx-voir', () => { const c = $('cx-code'), v = c.type === 'password'; c.type = v ? 'text' : 'password'; $('cx-voir').textContent = v ? 'Cacher' : 'Afficher'; $('cx-voir').setAttribute('aria-pressed', v); });
-  $('cx-form').addEventListener('submit', (ev) => { ev.preventDefault(); valider(); }); if (EL.adresse && memo.enligne) envoyer(); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
+  $('cx-form').addEventListener('submit', (ev) => { ev.preventDefault(); valider(); }); if (EL.adresse && memo.enligne) envoyer().catch(() => 0); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
   clic('co-m-copier', () => { const t = $('co-m-sort'); t.select(); const ok = () => dire('Code copié. Collez-le dans un message.'); try { navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); }); } catch (e) { document.execCommand('copy'); ok(); } });
   clic('m-carnet', () => carnet('menu')); clic('m-options', () => options('menu')); clic('p-reprendre', () => reprendre()); clic('p-carnet', () => carnet('pause')); clic('p-options', () => options('pause')); clic('p-menu', retourMenu);
   clic('d-encore', () => commencer(partie.nuit, partie.niveaux, true)); clic('d-menu', retourMenu); clic('g-suite', () => commencer(partie.nuit + 1)); clic('g-menu', retourMenu); clic('b-pause', pause); clic('l-menu', () => (S.role ? ouvrirSalon() : menu())); clic('r-couper', () => { if (partie) partie.radio = []; cacherRadio(); });
