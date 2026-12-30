@@ -840,7 +840,7 @@
       const pr = plan(0.72, 0.24, plaque('H.S.', 'ne ferme plus', 0.72, 0.24), L - 0.01, 2.36, ZP, 0, -PI / 2, g); pr.castShadow = false;
       const pb = plan(0.72, 0.24, plaque('Bâbord', '', 0.72, 0.24), -L + 0.01, 2.36, ZP, 0, PI / 2, g); pb.castShadow = false;
       const notice = (t, u, x, y, z, ry) => { const q = plan(0.46, 0.17, plaque(t, u, 0.46, 0.17), x, y, z, 0, ry, g); q.castShadow = false; };
-      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Signal caméras', 'touche R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
+      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
       affiches.slice(0, 2).forEach((m, i) => { const a = plan(0.52, 0.74, m, L - 0.015, 1.5, 2.95 - i * 0, 0, -PI / 2, g); a.visible = i === 0; });
 
       // râtelier où l'on branche les accumulateurs rapportés du dehors

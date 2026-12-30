@@ -30,9 +30,9 @@
     { galerie: 5, vive: 3, lison: 0, coquette: 0, gelee: 0, octave: 0, gene: 6, etoile: 5, eau: 0.94 },
     { galerie: 6, vive: 5, lison: 6, coquette: 0, gelee: 0, octave: 4, gene: 9, etoile: 6, eau: 1.06 },
     { galerie: 7, vive: 6, lison: 7, coquette: 7, gelee: 0, octave: 5, gene: 10, etoile: 8, eau: 1.15 },
-    { galerie: 8, vive: 7, lison: 8, coquette: 8, gelee: 8, octave: 6, gene: 10, etoile: 10, eau: 1.25 },
-    { galerie: 12, vive: 10, lison: 11, coquette: 12, gelee: 12, octave: 7, gene: 11, etoile: 12, eau: 1.36 },
-    { galerie: 16, vive: 14, lison: 15, coquette: 16, gelee: 17, octave: 7, gene: 10, etoile: 14, eau: 1.42 },
+    { galerie: 8, vive: 7, lison: 8, coquette: 8, gelee: 8, octave: 5, gene: 10, etoile: 9, eau: 1.25 },
+    { galerie: 12, vive: 10, lison: 11, coquette: 12, gelee: 12, octave: 6, gene: 10, etoile: 11, eau: 1.36 },
+    { galerie: 16, vive: 14, lison: 15, coquette: 16, gelee: 17, octave: 4, gene: 8, etoile: 12, eau: 1.4 },
   ];
 
   // Consommation, en % de batterie par seconde.
@@ -105,9 +105,9 @@
 
   // Étoiles de mer : elles rampent sur l'objectif d'une caméra et bouchent la vue. Tant
   // qu'il y en a une, filmer ne retient plus personne. Elles repartent seules, ou on les
-  // décolle depuis le moniteur, en quelques coups. x, y et r se comptent sur l'écran.
+  // décolle depuis le moniteur, en martelant. x, y et r se comptent sur l'écran.
   const ETOILES = {
-    attente: (n) => borne(27 - n * 0.95, 7, 27), reste: [24, 40], maxi: 6, par: 3, coups: 3, arrive: 2.6, part: 3.2,
+    attente: (n) => borne(27 - n * 0.95, 7, 27), reste: [24, 40], maxi: 6, par: 3, arrive: 2.6, part: 3.2,
     lieux: { galerie: 4, hall: 3, bassin: 3, atelier: 2, babord: 2, tribord: 2, tunnel: 2, grotte: 2, jetee: 1 },
   };
 
@@ -120,7 +120,12 @@
   const ACCU = { gain: 18, nombre: 3, retour: 45 };
   // Commandes à tenir dans les salles : remplir le tube de La Vive, fermer le clapet
   // des conduits, relancer le manège pour rappeler Lison, remettre en route le générateur.
-  const OEUVRES = { tube: { lieu: 'galerie', duree: 4.5 }, clapet: { lieu: 'atelier', duree: 3.5, effet: 60 }, manege: { lieu: 'grotte', duree: 4, effet: 40 }, gene: { lieu: 'hall', duree: 3.4 } };
+  const OEUVRES = { tube: { lieu: 'galerie', duree: 4.5 }, clapet: { lieu: 'atelier', duree: 3.5, effet: 60 }, manege: { lieu: 'grotte', duree: 4, effet: 40 }, gene: { lieu: 'hall' } };
+
+  // Marteler : certains gestes ne se tiennent pas, ils se frappent. Combien de coups il
+  // faut ; chaque coup donne de l'élan (jusqu'à un coup et trois quarts), qui retombe
+  // seul. Qui s'arrête plus de « repos » secondes perd du terrain.
+  const MARTEAU = { gene: 24, signal: 10, etoile: 6, elan: 0.13, bonus: 0.75, chute: 0.4, repos: 0.65, perte: 0.3 };
 
   // Un gardien à terre se relève si un autre reste RELEVE secondes près de lui.
   const RELEVE = 3.6;
@@ -142,7 +147,7 @@
 
   const plongeur = (nom) => ({ nom, lieu: 'galerie', eveil: false, tic: TICS.plongeur, de: 0, porte: 0, entre: 0, penche: false, coup: 0, exige: 0, frappes: 0, traque: null });
 
-  const gardien = (j, i) => ({ id: j.id === undefined ? i : j.id, nom: j.nom || 'yann', x: 0, z: 0, yaw: 0, pit: 0, pas: 0, debout: true, moniteur: false, face: false, projo: null, vapeur: false, souffle: false, aide: null, emprise: 0, releve: 0, chutes: 0, lieu: 'cabine', torche: false, cache: false, accu: false, oeuvre: null });
+  const gardien = (j, i) => ({ id: j.id === undefined ? i : j.id, nom: j.nom || 'yann', x: 0, z: 0, yaw: 0, pit: 0, pas: 0, debout: true, moniteur: false, face: false, projo: null, vapeur: false, souffle: false, aide: null, emprise: 0, releve: 0, chutes: 0, lieu: 'cabine', torche: false, cache: false, accu: false, oeuvre: null, elan: 0 });
 
   function create(opts) {
     const o = opts || {};
@@ -163,7 +168,7 @@
       lampe: true,
       moniteur: false, // vrai dès qu'un gardien est assis au moniteur
       cam: 'galerie',
-      signal: { k: 1, panne: false, proch: 0 },
+      signal: { k: 1, panne: false, proch: 0, r: 0 }, // r : la relance en cours, de 0 à 1
       projG: false,
       projD: false,
       pompe: false,
@@ -189,6 +194,7 @@
       accus: [],
       retours: [], // délais avant qu'un accumulateur reparaisse ailleurs
       oeuvres: { tube: 0, clapet: 0, manege: 0, gene: 0 },
+      repos: { gene: 9, signal: 9 }, // secondes depuis le dernier coup
       clapet: 0, // secondes restantes : conduits fermés du côté de l'atelier
       manege: 0, // secondes restantes : le manège tourne et rappelle Lison
     };
@@ -258,7 +264,7 @@
   // Une touche sur l'ordinateur : renvoie true si le signal en avait besoin.
   function retablir(s) {
     if (s.fin || !courant(s) || !s.signal.panne) return false;
-    s.signal = { k: 1, panne: false, proch: attenteSignal(s) };
+    s.signal = { k: 1, panne: false, proch: attenteSignal(s), r: 0 };
     return true;
   }
 
@@ -351,7 +357,7 @@
     const perte = EQUIPE.includes(par) ? 14 : par === 'lison' ? 10 : par === 'coquette' ? 8 : 0, eau = par === 'vive' ? 22 : par === 'octave' ? 18 : 0;
     s.batterie = Math.max(0.5, s.batterie - perte);
     s.eau = borne(s.eau + eau, 0, 99);
-    if (EQUIPE.includes(par)) { s.lampe = false; s.signal = { k: 0, panne: true, proch: 0 }; }
+    if (EQUIPE.includes(par)) { s.lampe = false; s.signal = { k: 0, panne: true, proch: 0, r: 0 }; }
     if (par === 'lison') s.lampe = false;
     if (par === 'coquette') { s.pression = 0; s.bloquee = true; }
     if (par === 'octave') s.pompe = false;
@@ -450,9 +456,11 @@
     return true;
   }
   function travaux(s, dt, ev) {
+    for (const j of s.joueurs) j.elan = Math.max(0, j.elan - MARTEAU.chute * dt);
+    for (const k in s.repos) s.repos[k] += dt;
     for (const nom in OEUVRES) {
       const o = OEUVRES[nom], n = s.joueurs.filter((j) => j.debout && j.oeuvre === nom && j.lieu === o.lieu).length;
-      s.oeuvres[nom] = borne(s.oeuvres[nom] + (n ? (dt * n) / o.duree : -dt * 0.25), 0, 1);
+      s.oeuvres[nom] = borne(s.oeuvres[nom] + (nom === 'gene' ? (s.repos.gene > MARTEAU.repos ? -dt * MARTEAU.perte : 0) : n ? (dt * n) / o.duree : -dt * 0.25), 0, 1);
       if (s.oeuvres[nom] < 1) continue;
       s.oeuvres[nom] = 0;
       for (const j of s.joueurs) if (j.oeuvre === nom) j.oeuvre = null;
@@ -578,7 +586,7 @@
 
   function etoiles(s, dt, ev) {
     const m = s.etoiles, n = niveau(s, 'etoile');
-    for (const q of m.l) { q.t += dt; q.reste -= dt; }
+    for (const q of m.l) { q.t += dt; q.reste -= dt; q.h = (q.h || 0) + dt; if (q.h > MARTEAU.repos) q.coups = Math.max(0, q.coups - dt * MARTEAU.perte * MARTEAU.etoile); } // laissée tranquille, elle se recolle
     if (m.l.some((q) => q.reste <= -ETOILES.part)) m.l = m.l.filter((q) => q.reste > -ETOILES.part);
     if (!n || s.gene.cale || (m.proch -= dt) > 0) return;
     const r = s.mer;
@@ -598,11 +606,29 @@
     }
     ev.push({ type: 'etoileColle', cam });
   }
-  // Un coup sur une étoile de la caméra regardée ; au dernier, elle lâche l'objectif.
+  // Un coup : ce qu'il vaut dépend de l'élan du gardien.
+  function coup(j) { const v = 1 + MARTEAU.bonus * j.elan; j.elan = Math.min(1, j.elan + MARTEAU.elan); return v; }
+  // Sur une étoile de la caméra regardée ; au dernier, elle lâche l'objectif.
   function decoller(s, id, qui) {
     const j = joueur(s, id), q = s.etoiles.l.find((o) => o.id === qui);
     if (!q || !j || !j.debout || !j.moniteur || !regarde(s, q.cam) || s.fin || q.t < 0) return false;
-    if (++q.coups >= ETOILES.coups) s.etoiles.l = s.etoiles.l.filter((o) => o !== q);
+    q.coups += coup(j); q.h = 0;
+    if (q.coups >= MARTEAU.etoile) s.etoiles.l = s.etoiles.l.filter((o) => o !== q);
+    return true;
+  }
+  // Sur la manivelle du générateur (dans le hall) ou sur la touche de l'ordinateur (dans la
+  // cabine). Le dernier coup prend effet à la tranche suivante. À plusieurs, les coups s'ajoutent.
+  function frapper(s, id, quoi) {
+    const j = joueur(s, id);
+    if (!j || !j.debout || j.moniteur || j.cache || s.fin || s.panne) return false;
+    if (quoi === 'gene') {
+      if (j.lieu !== OEUVRES.gene.lieu || !utile(s, 'gene') || s.oeuvres.gene >= 1) return false;
+      s.oeuvres.gene = Math.min(1, s.oeuvres.gene + coup(j) / MARTEAU.gene);
+    } else if (quoi === 'signal') {
+      if (j.lieu !== 'cabine' || !courant(s) || !s.signal.panne || s.signal.r >= 1) return false;
+      s.signal.r = Math.min(1, s.signal.r + coup(j) / MARTEAU.signal);
+    } else return false;
+    s.repos[quoi] = 0;
     return true;
   }
 
@@ -651,7 +677,9 @@
 
   function signal(s, dt, ev) {
     const g = s.signal;
-    if (s.gene.cale) return; // tout est éteint : rien ne se dégrade
+    if (s.gene.cale) { g.r = 0; return; } // tout est éteint : rien ne se dégrade
+    if (g.r >= 1 && retablir(s)) { ev.push({ type: 'signalRetabli' }); return; }
+    if (s.repos.signal > MARTEAU.repos) g.r = Math.max(0, g.r - dt * MARTEAU.perte);
     if (!g.panne) {
       g.proch -= dt;
       if (g.proch <= 0) {
@@ -911,7 +939,7 @@
     if ('projo' in o) j.projo = ici && courant(s) && (o.projo === 'g' || o.projo === 'd') ? o.projo : null;
     if ('vapeur' in o) j.vapeur = !!(ici && !s.panne && o.vapeur && !s.bloquee);
     if ('aide' in o) { const v = joueur(s, o.aide); j.aide = libre && v && !v.debout && v !== j && v.lieu === j.lieu ? v.id : null; }
-    if ('oeuvre' in o) j.oeuvre = libre && !s.panne && Object.prototype.hasOwnProperty.call(OEUVRES, o.oeuvre) && OEUVRES[o.oeuvre].lieu === j.lieu && utile(s, o.oeuvre) ? o.oeuvre : null;
+    if ('oeuvre' in o) j.oeuvre = libre && o.oeuvre !== 'gene' && !s.panne && Object.prototype.hasOwnProperty.call(OEUVRES, o.oeuvre) && OEUVRES[o.oeuvre].lieu === j.lieu && utile(s, o.oeuvre) ? o.oeuvre : null;
     if ('souffle' in o) j.souffle = !!(o.souffle && j.debout && j.moniteur && !s.fin && courant(s) && s.cam === 'bassin');
     suivre(s);
     return true;
@@ -926,10 +954,10 @@
   }
 
   root.Kermor = {
-    DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, SIGNAL, RELEVE, DEHORS, CACHETTES, ACCUS, ACCU, OEUVRES, PISTES, GENE, ORGUE, OCTAVE, ETOILES, ENTREES,
+    DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, SIGNAL, RELEVE, DEHORS, CACHETTES, ACCUS, ACCU, OEUVRES, PISTES, GENE, ORGUE, OCTAVE, ETOILES, MARTEAU, ENTREES,
     create, step, bascule, tenir, asseoir, sonner, retablir, ajouter, retirer, joueur, debout, dedans, photo,
     traquer, mener, attraper, placer, prendre, brancher, cacher,
-    maree, niveau, ou, avance, approche, courant, eclairee, utile, bouchee, decoller, dehors, appareils, consommation,
+    maree, niveau, ou, avance, approche, courant, eclairee, utile, bouchee, decoller, frapper, dehors, appareils, consommation,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Kermor;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

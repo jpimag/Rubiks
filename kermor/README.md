@@ -18,13 +18,13 @@ Tenir de la pleine mer à la basse mer (4 minutes). On visite d'abord la cabine 
 | Octave, le poulpe du Grand Bassin (dès la 2e marée) | la bonde du plancher | garder du souffle dans l'orgue de marée |
 | La mer | partout | pomper, garder de la batterie |
 
-De temps en temps, l'image des caméras noircit : il faut aller appuyer sur la touche **R** de l'ordinateur, au fond de la cabine.
+De temps en temps, l'image des caméras noircit : il faut aller marteler la touche **R** de l'ordinateur, au fond de la cabine.
 
 L'écoutille fermée use beaucoup la batterie, la lampe presque pas.
 
 ## Le générateur
 
-Il est dans l'angle du hall et s'essouffle tout seul (de une à deux minutes et demie selon le niveau). La lumière tremble une dizaine de secondes avant qu'il ne cale. Une fois calé : plus de lampe, plus de projecteurs, plus de moniteur ni d'ordinateur, et toutes les salles s'éteignent. Il ne reste que la torche. L'écoutille, la pompe et la vapeur marchent encore, sur la batterie de secours. Il faut aller au hall et tenir la manivelle trois secondes et demie ; on peut aussi refaire le plein avant la panne.
+Il est dans l'angle du hall et s'essouffle tout seul (de une à deux minutes et demie selon le niveau). La lumière tremble une dizaine de secondes avant qu'il ne cale. Une fois calé : plus de lampe, plus de projecteurs, plus de moniteur ni d'ordinateur, et toutes les salles s'éteignent. Il ne reste que la torche. L'écoutille, la pompe et la vapeur marchent encore, sur la batterie de secours. Il faut aller au hall et marteler **E** sur la manivelle ; on peut aussi refaire le plein avant la panne.
 
 ## L'orgue de marée
 
@@ -32,7 +32,11 @@ Un vieil orgue à air comprimé joue une berceuse au fond du Grand Bassin, et Oc
 
 ## Les étoiles de mer
 
-Elles rampent sur l'objectif des caméras et bouchent la vue, parfois à plusieurs. Une petite étoile les signale sur le plan. Tant qu'une caméra est bouchée, filmer un pensionnaire ne le ralentit plus. Elles repartent seules au bout d'une demi-minute environ ; au moniteur, trois clics (ou trois touchers, ou la touche **X**) en décollent une.
+Elles rampent sur l'objectif des caméras et bouchent la vue, parfois à plusieurs. Une petite étoile les signale sur le plan. Tant qu'une caméra est bouchée, filmer un pensionnaire ne le ralentit plus. Elles repartent seules au bout d'une demi-minute environ ; au moniteur, marteler **X**, ou cliquer (ou toucher) vite l'étoile, la décolle.
+
+## Marteler
+
+Trois gestes se martèlent : relancer le générateur, rétablir les caméras sur l'ordinateur, décoller une étoile de mer. Un anneau se remplit autour de la touche. Chaque coup donne de l'élan : plus on va vite, plus les coups comptent. Si l'on s'arrête plus d'une demi-seconde, l'anneau redescend. À plusieurs, les coups s'ajoutent. L'option « Maintenir au lieu de marteler » laisse partir les coups tout seuls tant que la touche est tenue.
 
 ## Batterie et eau
 

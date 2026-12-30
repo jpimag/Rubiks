@@ -4,10 +4,10 @@
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 6; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 7; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
-  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [] };
+  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [] };
   try { Object.assign(memo, JSON.parse(localStorage.getItem('kermor') || '{}')); } catch (e) { /* stockage indisponible */ }
   if (!Array.isArray(memo.faites)) memo.faites = [];
   if (!Array.isArray(memo.pages)) memo.pages = [];
@@ -225,7 +225,7 @@
   }
 
   // --- état d'affichage --------------------------------------------------------
-  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1 };
+  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, heurt: 0, mani: 0 };
   let temps = 0, dernier = 0;
   // le joueur devant cet écran
   const moi = { id: 0, x: 0, z: 1.3, tenu: null, vise: null, esp: 'cabine', lieu: 'cabine', torche: true, lecture: null };
@@ -356,8 +356,8 @@
     }
     for (const q of l) {
       let c = collees.find((o) => o.id === q.id); if (!c) { c = collees.find((o) => o.id === null) || collees.find((o) => o.chute !== undefined); if (!c) continue; Object.assign(c, { id: q.id, cam: q.cam, chute: undefined, coups: q.coups, coup: 0, graine: q.a * 7 }); c.robe(q.sorte); }
-      if (q.coups > c.coups) { c.coup = 1; c.coups = q.coups; Son.jouer('decolle', 0.8, borne(q.x * 0.4, -0.5, 0.5)); } c.coup = Math.max(0, c.coup - dt * 3.2);
-      c.p = placeEtoile(q); c.r = q.r; c.reste = q.reste; pose(c, c.p.x, c.p.y, c.p.a + Math.sin(t * 40) * 0.05 * c.coup, 1); c.anime(t, dt, { graine: c.graine, marche: c.p.marche, leves: q.coups * 2, coup: c.coup });
+      if (q.coups > c.coups) { c.coup = 1; Son.jouer('decolle', 0.55 + 0.45 * q.coups / K.MARTEAU.etoile, borne(q.x * 0.4, -0.5, 0.5)); } c.coups = q.coups; c.coup = Math.max(0, c.coup - dt * 3.2);
+      c.p = placeEtoile(q); c.r = q.r; c.reste = q.reste; pose(c, c.p.x, c.p.y, c.p.a + Math.sin(t * 40) * 0.05 * c.coup, 1); c.anime(t, dt, { graine: c.graine, marche: c.p.marche, leves: Math.ceil(q.coups / K.MARTEAU.etoile * 5), coup: c.coup });
     }
     function pose(c, x, y, a, z) { c.objet.visible = true; c.objet.position.set((O.x + x * O.u - innerWidth / 2) * px * z, -(O.y - y * O.u - innerHeight / 2) * px * z, -D0 * z - c.r * O.u * px * 0.13); c.objet.rotation.set(0, 0, a); c.objet.scale.setScalar(c.r * O.u * px); }
   }
@@ -366,7 +366,7 @@
     const e = etat(); if (!e || !assis() || e.signal.k <= 0.2) return null; const O = objectif(), l = e.etoiles.l.filter((q) => q.cam === e.cam && q.t > 0.2 && q.reste > -1.5); if (x === undefined) return l.sort((a, b) => b.coups - a.coups)[0] || null;
     let m = null, d = 1; for (const q of l) { const c = placeEtoile(q), v = Math.hypot(x - O.x - c.x * O.u, y - O.y + c.y * O.u) / (q.r * O.u * 0.86); if (v < d) { d = v; m = q; } } return m;
   }
-  function decoller(q) { if (q) faire('decoller', q.id); }
+  function decoller(q) { if (!q) return; machine = 'etoile'; cogner('etoile', q.id); }
 
   // Accumulateurs, pages retrouvées, commandes des salles et portes étanches.
   const sacs = [], feuilles = {};
@@ -474,7 +474,7 @@
       c.fillStyle = coul; c.textAlign = 'left'; c.font = '600 30px monospace'; c.fillText('KERMOR  CAMERAS', 34, 60); c.fillRect(34, 76, 444, 3);
       c.font = '600 58px monospace'; c.fillText(['', 'SIGNAL OK', 'SIGNAL ' + Math.round(g.k * 100) + ' %', 'IMAGE NOIRE'][etatS], 34, 158);
       for (let i = 0; i < 12; i++) { c.globalAlpha = i < Math.round(g.k * 12) ? 1 : 0.18; c.fillRect(34 + i * 37, 192, 27, 58); } c.globalAlpha = 1;
-      if (etatS > 1) { if (Math.sin(temps * 9) > -0.4) { c.fillRect(34, 290, 444, 92); c.fillStyle = '#04110a'; c.font = '600 46px monospace'; c.textAlign = 'center'; c.fillText('APPUYER SUR  R', 256, 352); } }
+      if (etatS > 1) { if (Math.sin(temps * 9) > -0.4) { c.fillRect(34, 290, 444, 92); c.fillStyle = '#04110a'; c.font = '600 46px monospace'; c.textAlign = 'center'; c.fillText('MARTELEZ  R', 256, 352); } if (g.r > 0) { c.fillStyle = '#04110a'; c.fillRect(30, 286, 452, 100); c.strokeStyle = coul; c.lineWidth = 5; c.strokeRect(36, 292, 440, 88); c.fillStyle = coul; c.fillRect(46, 302, 420 * g.r, 68); c.fillStyle = g.r > 0.5 ? '#04110a' : coul; c.font = '600 44px monospace'; c.textAlign = 'center'; c.fillText('RELANCE ' + Math.round(g.r * 100) + ' %', 256, 352); } }
       else { c.font = '600 26px monospace'; c.fillText('> veille en cours' + (Math.sin(temps * 5) > 0 ? '_' : ''), 34, 330); }
       c.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < 424; y += 5) c.fillRect(0, y, 512, 2);
     }
@@ -566,7 +566,7 @@
 
   // Le générateur : il tremble et fume, ses voyants disent s'il tourne.
   function groupe(e, t) {
-    const s = D.salles.hall, c = !!(e && e.gene.cale), q = e ? e.oeuvres.gene : 0, f = 1 - vis.F, m = c ? q * 0.6 * (Math.sin(t * 19) > 0.2 ? 1 : 0) : 1 + 1.6 * f; s.moteur(t, m); s.manivelle.rotation.z = -q * 24;
+    const s = D.salles.hall, c = !!(e && e.gene.cale), q = e ? e.oeuvres.gene : 0, f = 1 - vis.F, m = c ? q * 0.6 * (Math.sin(t * 19) > 0.2 ? 1 : 0) : 1 + 1.6 * f; s.moteur(t, m); { const but = q * 24; if (but < vis.mani - 8) vis.mani %= 2 * PI; vis.mani += (but - vis.mani) * 0.3; s.manivelle.rotation.z = -vis.mani; }
     s.voyantV.emissiveIntensity = c ? 0.05 : 3 * vis.F; s.voyantR.emissiveIntensity = c ? 2.4 + 2.4 * Math.sin(t * 5) : f > 0.05 ? 3 : 0.08; s.fumee.material.uniforms.k.value += ((c ? q * 1.2 : 0.42 + f) - s.fumee.material.uniforms.k.value) * 0.05;
     const l = rig.pts[3]; l.position.set(4.35, 1.72, 4.25); l.color.set(c ? 0xff4a26 : 0xffc890); l.intensity = c ? 1.5 + 1.1 * Math.sin(t * 5) : 2.6; l.distance = c ? 5 : 4.5; l.userData.secours = c;
   }
@@ -630,7 +630,7 @@
     if (ecran === 'jeu') deplacer(dt);
     // à plusieurs, la veille suit la vraie horloge : une image lente ne la ralentit pas
     if (enJeu()) { let r = S.role ? borne(brut, 0.001, 0.5) : dt; while (r > 0 && enJeu()) { jouer(Math.min(r, 0.05)); r -= 0.05; } }
-    if (ecran === 'jeu') viserObjet(dt);
+    if (ecran === 'jeu') { viserObjet(dt); majMarteau(dt); }
     if ((ecran === 'menu' || ecran === 'coop') && (vis.amb -= dt) < 0) { vis.amb = 3 + Math.random() * 6; ambiance(0, 1, 0.5); }
     const e = etat(), cam = ecran === 'jeu' && e && assis() && !vis.attaque && vis.finale === null;
     const sonar = cam && e.cam === 'conduits', nom = vis.finale !== null ? 'jetee' : cam && !sonar ? e.cam : e && ecran === 'jeu' ? moi.esp : 'cabine', pied = ecran === 'jeu' && !!e && !cam && vis.finale === null;
@@ -677,7 +677,7 @@
     partie = Object.assign({ radio: p.niveaux || !memo.radio ? [] : (X.radio[p.nuit - 1] || []).slice(), aube: false, ambiance: 4, bip: 0 }, p); act.remettre(); fermerPage();
     const rang = Math.max(0, partie.etat.joueurs.findIndex((j) => j.id === moi.id));
     Object.assign(moi, { x: [0.1, -1.1, 1.3, -0.4][rang], z: [1.2, 1.5, 1.6, 2.1][rang], tenu: null, vise: null, esp: 'cabine', lieu: 'cabine', torche: true }); $('fente').hidden = true;
-    Object.assign(vis, { hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, court: false, yaw: 0, pit: 0, porte: 0, lampe: 1, neige: 0, noir: 0, attaque: null, sous: 0, eau: 0.05, gvit: 0, eclair: 0, jet: 0, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, tube: 0, eauVive: 1, viveLa: 0, sol: 0, bal: 0, pas: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1 }); $('accueil').classList.remove('court'); for (const q in D.salles.galerie.vitrines) D.salles.galerie.vitrines[q].position.y = 1.42; vis.gp.copy(D.salles.bassin.places[0]);
+    Object.assign(vis, { hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, court: false, yaw: 0, pit: 0, porte: 0, lampe: 1, neige: 0, noir: 0, attaque: null, sous: 0, eau: 0.05, gvit: 0, eclair: 0, jet: 0, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, tube: 0, eauVive: 1, viveLa: 0, sol: 0, bal: 0, pas: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, heurt: 0, mani: 0 }); $('accueil').classList.remove('court'); for (const q in D.salles.galerie.vitrines) D.salles.galerie.vitrines[q].position.y = 1.42; vis.gp.copy(D.salles.bassin.places[0]);
     D.salles.cabine.rouler(0); D.fissures(0); D.salles.cabine.jour.value = 0; cacherRadio(); retenir(); baptiser(); for (const q in gard) gard[q].neuf();
     partie.id = Math.random(); Son.pause(false); Son.silence();
     if (direct) { lancer(); return; }
@@ -746,11 +746,13 @@
 
   // Les bruits des commandes viennent de leur état : on entend aussi celles des autres.
   let entendu = {};
-  const retenir = () => { const e = etat(); entendu = { ecoutille: e.ecoutille, lampe: e.lampe, souffle: e.orgue.souffle, pompe: e.pompe, vapeur: e.vapeur, projG: e.projG, projD: e.projD, assis: assis(), cam: e.cam }; };
+  const retenir = () => { const e = etat(); entendu = { ecoutille: e.ecoutille, lampe: e.lampe, souffle: e.orgue.souffle, tours: e.oeuvres.gene, relance: e.signal.r || 0, pompe: e.pompe, vapeur: e.vapeur, projG: e.projG, projD: e.projD, assis: assis(), cam: e.cam }; };
   function ecouter(e) {
     const a = entendu; retenir(); const b = entendu; if (e.panne) { if (a.assis && !b.assis) majMoniteur(); return; }
     if (a.ecoutille !== b.ecoutille) { bruit('volant', 'volant', 1.2); const o = oreille('porte'); Son.jouer('porte', moi.esp === 'cabine' ? 0.6 + 0.4 * o.k : 0.3, o.pan); }
     if (a.lampe !== b.lampe) bruit('levier', 'lampe', 1); if (a.pompe !== b.pompe) bruit('levier', 'pompe', 1); if (b.vapeur && !a.vapeur) bruit('vapeur', 'vapeur', 1);
+    if (b.tours > a.tours + 0.01) { const o = oreille([4.7, 4.5], 'hall'); Son.jouer('toux', [moi.esp === 'hall' ? 0.45 + 0.55 * o.k : 0.12, b.tours], o.pan); }
+    if (b.relance > a.relance + 0.01) { const o = oreille('signal'); Son.jouer('tape', [moi.esp === 'cabine' ? 0.5 + 0.5 * o.k : 0.08, b.relance], o.pan); }
     if (b.souffle && !a.souffle) Son.jouer('soufflerie', assis() && moi.tenu === 'souffle' ? 1 : 0.4, 0);
     if ((b.projG && !a.projG) || (b.projD && !a.projD)) Son.jouer('clic');
     if (a.assis !== b.assis) { Son.jouer('ecran'); vis.neige = 0.8; majMoniteur(); if (!b.assis && ecran === 'jeu' && moi.lieu === 'cabine') { moi.x = CHAISE[0]; moi.z = CHAISE[1] + 0.12; capturer(); } }
@@ -803,7 +805,7 @@
       case 'viveSort': { const la = assis() && e.cam === 'galerie'; Son.jouer('ouverture', la ? 1 : 0.62, la ? 0.4 : oreille('bab').pan); vu('galerie'); tremble(la ? 0.4 : 0.08); break; }
       case 'vivePasse': vu(ev.de, ev.lieu); if (ev.lieu === 'babord') Son.jouer('cri', 0.95, bab.pan); break;
       case 'viveCogne': Son.jouer('choc', 0.7 + 0.3 * bab.k, bab.pan); vis.coup = 1.6; tremble(0.8); alerte('La Vive s’est écrasée sur l’écoutille : de l’eau est entrée'); break;
-      case 'signalFaiblit': partie.bip = 0; alerte('Les caméras faiblissent : touche R de l’ordinateur, au fond'); majMoniteur(); break;
+      case 'signalFaiblit': partie.bip = 0; alerte('Les caméras faiblissent : martelez R sur l’ordinateur, au fond'); majMoniteur(); break;
       case 'signalPerdu': majMoniteur(); break;
       case 'signalRetabli': { const o = oreille('signal'); Son.jouer('touche', 1, o.pan); Son.jouer('retabli', 1, o.pan); vis.neige = 0.7; majMoniteur(); break; }
       case 'lisonRepart': Son.jouer('cliquetis', oreille('seuil').pan); break;
@@ -888,7 +890,7 @@
     if (j && j.moniteur) for (const [c, g] of planEt) { const oui = e.etoiles.l.some((q) => q.cam === c && q.t > 0 && q.reste > 0) ? 'inline' : 'none'; if (g.style.display !== oui) g.style.display = oui; }
     if (j && j.moniteur) { const oui = e.niveaux.octave > 0, ici = oui && e.cam === 'bassin'; $('orgue').hidden = !ici; el['plan-orgue'].style.display = oui ? '' : 'none'; el['plan-orgue'].style.strokeDasharray = e.orgue.k + ' 2'; el['plan-orgue'].classList.toggle('bas', e.orgue.k <= K.ORGUE.faible); if (ici) { el['b-orgue'].style.transform = `scaleX(${e.orgue.k})`; $('orgue').classList.toggle('bas', e.orgue.k <= K.ORGUE.faible); ecrire(el['h-orgue'], e.octave.reste > 0 ? 'Octave est sorti !' : e.orgue.souffle ? 'L’air entre' : e.orgue.k >= 0.995 ? 'Plein' : e.orgue.k <= K.ORGUE.faible ? 'Presque vide' : 'Joue'); } }
     const n = K.appareils(e); pips.forEach((q, i) => (q.className = i < n ? 'on' : ''));
-    if (j && j.moniteur) ecrire(el['m-etat'], !e.signal.panne ? (e.cam === 'conduits' ? 'Écho actif' : e.etoiles.l.some((q) => q.cam === e.cam && q.t > 1.4 && q.reste > 0) ? ($('hud').classList.contains('doigt') ? 'Vue bouchée : touchez l’étoile, trois coups' : 'Vue bouchée : trois clics sur l’étoile, ou X') : 'En direct') : e.signal.k > 0 ? 'Signal faible : ' + Math.round(e.signal.k * 100) + ' %' : 'Signal perdu : touche R de l’ordinateur, au fond');
+    if (j && j.moniteur) ecrire(el['m-etat'], !e.signal.panne ? (e.cam === 'conduits' ? 'Écho actif' : e.etoiles.l.some((q) => q.cam === e.cam && q.t > 1.4 && q.reste > 0) ? ($('hud').classList.contains('doigt') ? 'Vue bouchée : tapotez l’étoile' : 'Vue bouchée : martelez X, ou cliquez sur l’étoile') : 'En direct') : e.signal.k > 0 ? 'Signal faible : ' + Math.round(e.signal.k * 100) + ' %' : 'Signal perdu : martelez R sur l’ordinateur, au fond');
     const terre = !!(j && !j.debout) && !vis.attaque; $('terre').hidden = !terre;
     if (terre) ecrire($('terre').lastElementChild, j.releve > 0 ? 'On vous relève : ' + Math.round(j.releve * 100) + ' %' : 'Un autre gardien peut vous relever en restant près de vous.');
     if (S.role) {
@@ -950,15 +952,15 @@
     brancher: (e, id) => { if (!K.brancher(e, id)) return false; publier({ type: 'branche', id }); return true; },
     cacher: (e, id, q) => K.cacher(e, id, !!q),
     decoller: (e, id, q) => K.decoller(e, id, q),
-    retablir: (e, id) => { const j = K.joueur(e, id); if (!j || !j.debout || !K.retablir(e)) return false; publier({ type: 'signalRetabli', id }); return true; },
+    frapper: (e, id, q) => (q === 'gene' || q === 'signal') && K.frapper(e, id, q),
   };
   // seul ou hôte, un fait est aussitôt raconté à tous ; un invité attend la nouvelle de l'hôte
   const publier = (ev) => { if (S.role === 'invite') return; diffuser({ t: 'ev', num: partie.num, l: [ev] }); evenement(ev, partie.etat); };
   function faire(a, q) {
     const e = etat(); if (!e || e.fin) return false;
     if (S.role === 'invite') {
-      if (a === 'sonner' ? !e.attente : a === 'retablir' ? !e.signal.panne || e.panne : false) return false;
-      if (a !== 'sonner' && a !== 'retablir') { if (!GESTES[a](e, moi.id, q)) return false; S.fige[a === 'bascule' ? q : a === 'decoller' ? 'etoiles' : a] = temps + 0.45; }
+      if (a === 'sonner' && !e.attente) return false;
+      if (a !== 'sonner') { if (!GESTES[a](e, moi.id, q)) return false; S.fige[a === 'bascule' ? q : a === 'decoller' ? 'etoiles' : a] = temps + 0.45; }
       S.L.envoyer({ t: 'fait', num: partie.num, a, q }); return true;
     }
     return GESTES[a](e, moi.id, q);
@@ -974,7 +976,7 @@
       case 'page': return ['Lire la page', 'page'];
       case 'accu': return j.accu ? ['Vous portez déjà un accumulateur'] : ['Prendre l’accumulateur', 'prendre'];
       case 'cachette': return e.joueurs.some((q) => q.id !== moi.id && q.cache && q.lieu === moi.lieu) ? ['Il y a déjà quelqu’un dedans'] : ['Se cacher dans ' + o.nom, 'cacher'];
-      case 'oeuvre': if (e.panne) return ['Plus de courant']; if (o.nom === 'gene') return e.gene.cale ? ['Relancer le générateur', 'oeuvre', true, e.oeuvres.gene] : K.utile(e, 'gene') ? ['Refaire le plein du générateur', 'oeuvre', true, e.oeuvres.gene] : ['Le générateur tourne rond']; return o.nom === 'tube' ? (e.vive.course > 0 ? ['Le tube est ouvert'] : ['Remplir le tube de La Vive', 'oeuvre', true, e.oeuvres.tube]) : o.nom === 'clapet' ? (e.clapet > 0 ? ['Conduits fermés, encore ' + Math.ceil(e.clapet) + ' s'] : ['Fermer le clapet des conduits', 'oeuvre', true, e.oeuvres.clapet]) : e.manege > 0 ? ['Le manège tourne, encore ' + Math.ceil(e.manege) + ' s'] : ['Relancer le manège pour rappeler Lison', 'oeuvre', true, e.oeuvres.manege];
+      case 'oeuvre': if (e.panne) return ['Plus de courant']; if (o.nom === 'gene') return e.gene.cale ? ['Relancer le générateur', 'marteau', false, e.oeuvres.gene, 'E', 'gene'] : K.utile(e, 'gene') ? ['Refaire le plein du générateur', 'marteau', false, e.oeuvres.gene, 'E', 'gene'] : ['Le générateur tourne rond']; return o.nom === 'tube' ? (e.vive.course > 0 ? ['Le tube est ouvert'] : ['Remplir le tube de La Vive', 'oeuvre', true, e.oeuvres.tube]) : o.nom === 'clapet' ? (e.clapet > 0 ? ['Conduits fermés, encore ' + Math.ceil(e.clapet) + ' s'] : ['Fermer le clapet des conduits', 'oeuvre', true, e.oeuvres.clapet]) : e.manege > 0 ? ['Le manège tourne, encore ' + Math.ceil(e.manege) + ' s'] : ['Relancer le manège pour rappeler Lison', 'oeuvre', true, e.oeuvres.manege];
     }
     if (o.id !== 'rateau' && e.panne) return ['Plus de courant'];
     if (e.gene.cale && ['lampe', 'projG', 'projD', 'moniteur', 'signal'].includes(o.id)) return ['Sans courant : relancez le générateur, dans le hall'];
@@ -987,7 +989,7 @@
       case 'pompe': return e.pompe ? ['Couper la pompe', 'pompe'] : e.eau <= 1 ? ['Pompe : la cabine est sèche'] : ['Lancer la pompe', 'pompe'];
       case 'vapeur': return e.bloquee ? ['La pression remonte…', null, false, e.pression / 100] : ['Lâcher la vapeur', 'vapeur', true, e.pression / 100];
       case 'moniteur': return e.moniteur ? ['Le poste est occupé'] : ['S’asseoir au moniteur', 'moniteur'];
-      case 'signal': return e.signal.panne ? ['Rétablir les caméras', 'signal', false, e.signal.k, 'R'] : ['Signal des caméras : correct'];
+      case 'signal': return e.signal.panne ? ['Rétablir les caméras', 'marteau', false, e.signal.r, 'R', 'signal'] : ['Signal des caméras : correct'];
       case 'cloche': return e.attente ? ['Sonner la cloche et prendre la veille', 'cloche'] : ['La veille est commencée'];
     }
     return ['']; 
@@ -1029,18 +1031,38 @@
     const e = etat(); if (ecran !== 'jeu' || !e || e.fin || vis.attaque || appui) return;
     if (assis()) { faire('asseoir', false); return; }
     const o = moi.vise; if (!o) return; const p = proposition(o, e), g = p[1];
-    if (!g) { Son.jouer('refus'); return; }
+    if (!g) { if (temps - vis.frappe > 1.2) Son.jouer('refus'); return; } // l'élan des derniers coups ne se fait pas gronder
     appui = true;
     if (g === 'ecoutille' || g === 'lampe' || g === 'pompe') { if (!faire('bascule', g)) Son.jouer('refus'); }
     else if (g === 'moniteur') { if (!faire('asseoir', true)) Son.jouer('refus'); }
-    else if (g === 'signal') faire('retablir'); else if (g === 'cloche') faire('sonner');
+    else if (g === 'marteau') { machine = 'objet'; cogner(p[5]); } else if (g === 'cloche') faire('sonner');
     else if (g === 'prendre') { if (!faire('prendre', o.accu)) Son.jouer('refus'); } else if (g === 'brancher') { if (!faire('brancher')) Son.jouer('refus'); }
     else if (g === 'cacher') { if (faire('cacher', true)) { Object.assign(moi, { x: o.c.x, z: o.c.z, abri: o.c }); viser(o.c.cap, 0); vis.noir = 0.1; Son.jouer('charniere', 0.5, 0); $('fente').hidden = false; } else Son.jouer('refus'); }
     else if (g === 'sortir') quitterCachette(true); else if (g === 'page') lirePage(moi.esp); else if (g === 'fermer') fermerPage();
     else if (g === 'aide') { moi.tenu = 'aide'; moi.aide = o.qui; faire('tenir', { aide: o.qui, projo: null, vapeur: false, oeuvre: null }); }
     else { moi.tenu = g; moi.objet = o; faire('tenir', { oeuvre: g === 'oeuvre' ? o.nom : null, projo: g === 'projG' ? 'g' : g === 'projD' ? 'd' : null, vapeur: g === 'vapeur', aide: null }); }
   }
-  function relacher() { appui = false; if (!moi.tenu) return; moi.tenu = null; if (etat() && fiche()) faire('tenir', { projo: null, vapeur: false, aide: null, oeuvre: null, souffle: false }); }
+  // --- marteler : la manivelle, l'ordinateur, les étoiles de mer ---
+  // Un appui, un coup. Avec l'option « maintenir », on garde la touche et les coups partent
+  // seuls. « machine » dit ce que l'on tient alors : 'objet', 'etoile' ou rien.
+  let machine = null, relais = 0;
+  function cogner(quoi, id) {
+    if (!(quoi === 'etoile' ? faire('decoller', id) : faire('frapper', quoi))) return;
+    vis.frappe = temps; vis.heurt = 1; relais = 0.15; if (!memo.doux) vis.secousse = Math.max(vis.secousse, quoi === 'gene' ? 0.16 : 0.07);
+  }
+  function majMarteau(dt) {
+    const e = etat(), j = fiche(), m = $('mart'), doigts = $('hud').classList.contains('doigt'); let k = -1, x = innerWidth / 2, y = innerHeight / 2, cle = 'E', quoi = null, id;
+    vis.heurt = Math.max(0, vis.heurt - dt * 7);
+    if (e && j && ecran === 'jeu' && !e.fin && !vis.attaque && j.debout) {
+      if (assis()) { const q = etoileEn(); if (q && q.t > 1.2 && q.reste > 0) { const O = objectif(), c = placeEtoile(q); quoi = 'etoile'; id = q.id; k = q.coups / K.MARTEAU.etoile; x = O.x + c.x * O.u; y = O.y - c.y * O.u; cle = 'X'; } }
+      else if (moi.vise) { const p = proposition(moi.vise, e); if (p[1] === 'marteau') { quoi = p[5]; k = p[3]; cle = p[4]; } }
+    }
+    if (memo.maintien && machine && quoi && (machine === 'etoile') === (quoi === 'etoile') && (relais -= dt) <= 0) cogner(quoi, id);
+    if (m.hidden !== !quoi) m.hidden = !quoi; $('invite').classList.toggle('mart', !!quoi && quoi !== 'etoile'); if (!quoi) return;
+    m.style.left = x + 'px'; m.style.top = y + 'px'; m.style.setProperty('--h', vis.heurt.toFixed(2)); m.style.setProperty('--k', borne(k, 0, 1).toFixed(3)); const vif = j.elan > 0.55; m.classList.toggle('vif', vif); m.classList.toggle('doigt', doigts);
+    ecrire(m.children[1], cle); ecrire(m.children[2], vif ? 'Plein élan !' : doigts ? (memo.maintien ? 'Gardez le doigt appuyé' : 'Touchez vite, plusieurs fois') : memo.maintien ? 'Maintenez' : 'Martelez');
+  }
+  function relacher() { appui = false; machine = null; if (!moi.tenu) return; moi.tenu = null; if (etat() && fiche()) faire('tenir', { projo: null, vapeur: false, aide: null, oeuvre: null, souffle: false }); }
   // Au moniteur, sur la caméra du bassin : le compresseur souffle dans l'orgue tant qu'on appuie.
   function souffler() { const e = etat(); if (moi.tenu || !e || !assis() || e.cam !== 'bassin' || !(e.niveaux.octave > 0) || e.orgue.k >= 0.995) return; if (e.signal.k <= 0.2) { Son.jouer('refus'); return; } moi.tenu = 'souffle'; faire('tenir', { souffle: true }); }
   function quitterCachette(moiMeme) { if (moiMeme) faire('cacher', false); $('fente').hidden = true; const c = moi.abri; moi.abri = null; if (c && c.devant) { moi.x = c.devant[0]; moi.z = c.devant[1]; } Son.jouer('charniere', 0.4, 0); }
@@ -1156,7 +1178,7 @@
     if (partie.aube) { if ((k === ' ' || k === 'enter') && vis.finale > 1.5) partie.passer(); return; }
     if (assis()) {
       if (ev.repeat) return;
-      if (k === 'x') { ev.preventDefault(); if (!ev.repeat) decoller(etoileEn()); }
+      if (k === 'x') { ev.preventDefault(); decoller(etoileEn()); }
       else if (k === ' ' && etat().cam === 'bassin' && etat().niveaux.octave > 0) { ev.preventDefault(); souffler(); }
       else if (k === 'e' || k === ' ') { ev.preventDefault(); if (ev.target && ev.target.blur) ev.target.blur(); faire('asseoir', false); }
       else if (k === 'arrowright' || k === 'arrowdown') { ev.preventDefault(); camSuivante(1); } else if (k === 'arrowleft' || k === 'arrowup') { ev.preventDefault(); camSuivante(-1); }
@@ -1169,7 +1191,11 @@
     if (k === 'e' || k === ' ' || k === 'enter') { ev.preventDefault(); if (!ev.repeat) appuyer(); }
     else if (k === 'r' && !ev.repeat && moi.vise && moi.vise.id === 'signal') { appuyer(); }
   });
-  addEventListener('keyup', (ev) => { const k = ev.key.toLowerCase(), c = CODES[ev.code]; if (c) touches[c] = false; if (ev.key === 'Shift') touches.court = false; if (k === 'e' || k === ' ' || k === 'enter' || k === 'r') relacher(); });
+  addEventListener('keyup', (ev) => { const k = ev.key.toLowerCase(), c = CODES[ev.code]; if (c) touches[c] = false; if (ev.key === 'Shift') touches.court = false; if (k === 'e' || k === ' ' || k === 'enter' || k === 'r') relacher(); if (k === 'x') machine = null; });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { machine = null; });
+  // au doigt, l'anneau se touche aussi
+  $('mart').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (assis()) decoller(etoileEn(ev.clientX, ev.clientY) || etoileEn()); else appuyer(); });
+  for (const n of ['pointerup', 'pointercancel']) $('mart').addEventListener(n, relacher);
   const toutLacher = () => { for (const k in touches) touches[k] = false; manche.id = null; manche.x = manche.z = 0; $('manche').hidden = true; doigt = glisse = null; doigtCourt = false; bord = { x: 0, y: 0 }; relacher(); };
   addEventListener('blur', toutLacher);
 
@@ -1181,7 +1207,7 @@
   // Le mot d'accueil, tant que la cloche n'a pas sonné.
   function accueil() {
     const e = etat(), a = $('accueil'); a.hidden = !(e && e.attente); if (a.hidden) return;
-    $('ac-touches').textContent = $('hud').classList.contains('doigt') ? 'Pouce gauche : marcher. Pouce droit : regarder. Un bouton apparaît devant chaque objet.' : (capture ? '' : 'Cliquez dans l’image pour regarder à la souris. ') + 'ZQSD (ou WASD) : marcher. Maj : courir. F : torche, dehors. E ou clic : utiliser ce que vous visez. Échap : pause.';
+    $('ac-touches').textContent = $('hud').classList.contains('doigt') ? 'Pouce gauche : marcher. Pouce droit : regarder. Un bouton apparaît devant chaque objet.' : (capture ? '' : 'Cliquez dans l’image pour regarder à la souris. ') + 'ZQSD (ou WASD) : marcher. Maj : courir. F : torche, dehors. E ou clic : utiliser ce que vous visez (à marteler sur le générateur et l’ordinateur). Échap : pause.';
     const c = $('ac-code'); c.hidden = !(S.role === 'hote' && S.code); c.textContent = ''; if (!c.hidden) { const s = document.createElement('strong'); s.textContent = S.code; c.append('Code pour vous rejoindre : ', s); }
   }
 
@@ -1249,13 +1275,15 @@
   }
   // Fond l'état de l'hôte dans le nôtre, sauf les gestes qu'on vient de faire.
   function fondre(e, r) {
-    if (!r || typeof r !== 'object') return; const g = (k) => (S.fige[k] || 0) > temps;
+    if (!r || typeof r !== 'object') return; const g = (k) => (S.fige[k] || 0) > temps, tours = e.oeuvres.gene, relance = e.signal.r;
     for (const k in e) {
       if (k === 'rnd' || k === 'fin' || k === 'joueurs' || (k === 'accus' && (g('prendre') || !Array.isArray(r[k]))) || r[k] === undefined || typeof r[k] !== typeof e[k] || g(k)) continue;
       if (k === 'cam' && !Object.prototype.hasOwnProperty.call(K.SALLES, r.cam)) continue;
       if (k === 'etoiles') { if (Array.isArray(r.etoiles.l)) e.etoiles = { proch: 9, l: r.etoiles.l.slice(0, K.ETOILES.maxi).filter((q) => q && [q.id, q.x, q.y, q.r, q.a, q.t, q.reste, q.coups, q.sorte].every(fini)) }; continue; }
       e[k] = r[k];
     }
+    // on martèle : nos derniers coups ne sont pas encore revenus de l'hôte, l'anneau ne recule pas
+    if (g('frapper')) { if (K.utile(e, 'gene')) e.oeuvres.gene = Math.max(e.oeuvres.gene, tours); if (e.signal.panne) e.signal.r = Math.max(e.signal.r || 0, relance || 0); }
     if (!Array.isArray(r.joueurs)) return; const vieux = K.joueur(e, moi.id);
     e.joueurs = r.joueurs.slice(0, K.MAXI).filter((j) => j && fini(j.id) && fini(j.x) && fini(j.z) && fini(j.yaw) && Object.prototype.hasOwnProperty.call(CA.NOMS, j.lieu));
     const j = K.joueur(e, moi.id); if (j && vieux) { if (g('asseoir')) j.moniteur = vieux.moniteur; if (g('tenir')) { j.projo = vieux.projo; j.vapeur = vieux.vapeur; j.aide = vieux.aide; j.oeuvre = vieux.oeuvre; j.souffle = vieux.souffle; } if (g('cacher')) j.cache = vieux.cache; if (g('prendre') || g('brancher')) j.accu = vieux.accu; }
@@ -1333,7 +1361,7 @@
   function carnet(d) {
     retour = d; const c = $('carnet'); c.textContent = '';
     for (const [, nom, txt, conseil] of X.carnet) { const a = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p'), q = document.createElement('p'); h.textContent = nom; p.textContent = txt; q.textContent = conseil; a.append(h, p, q); c.append(a); }
-    const a = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p'); h.textContent = 'Commandes'; p.textContent = 'ZQSD (WASD) ou flèches haut et bas : marcher. Souris ou flèches gauche et droite : regarder. Maj : courir. F : torche, hors de la cabine ou générateur calé. E ou clic : utiliser l’objet visé, à maintenir pour les projecteurs, la vapeur, les commandes des salles et relever quelqu’un. R : la touche de l’ordinateur. Au moniteur : clic sur le plan ou flèches pour changer de caméra, E pour se lever, Espace maintenue pour souffler dans l’orgue (caméra du bassin), X ou clic pour décoller une étoile de mer. Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder.'; a.append(h, p); p.style.cssText = 'color:inherit;font-weight:400'; c.append(a);
+    const a = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p'); h.textContent = 'Commandes'; p.textContent = 'ZQSD (WASD) ou flèches haut et bas : marcher. Souris ou flèches gauche et droite : regarder. Maj : courir. F : torche, hors de la cabine ou générateur calé. E ou clic : utiliser l’objet visé, à maintenir pour les projecteurs, la vapeur, les commandes des salles et relever quelqu’un. R : la touche de l’ordinateur. Au moniteur : clic sur le plan ou flèches pour changer de caméra, E pour se lever, Espace maintenue pour souffler dans l’orgue (caméra du bassin), X ou clics répétés pour décoller une étoile de mer. Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder.'; a.append(h, p); p.style.cssText = 'color:inherit;font-weight:400'; c.append(a);
     { const b = document.createElement('article'), t = document.createElement('h3'), l = Object.keys(X.trouvailles); t.textContent = 'Pages retrouvées : ' + memo.pages.length + ' sur ' + l.length; b.append(t); for (const k of l) { const q = document.createElement('p'); q.className = 'trouvee'; q.textContent = memo.pages.includes(k) ? X.trouvailles[k].join(' ') : 'Il en manque une ' + OU[k] + '.'; b.append(q); } c.append(b); }
     const k = $('credits'); if (!k.firstChild) {
       const ligne = (t, u, r) => { const x = document.createElement('p'); if (u) { const l = document.createElement('a'); l.href = u; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.textContent = t; x.append(l, r); } else x.textContent = t; k.append(x); };
@@ -1344,7 +1372,7 @@
     }
     montrer('carnet');
   }
-  function options(d) { retour = d; $('o-volume').value = memo.volume; $('o-sens').value = memo.sens; $('o-qualite').value = memo.qualite; $('o-doux').checked = memo.doux; $('o-radio').checked = memo.radio; montrer('options'); }
+  function options(d) { retour = d; $('o-volume').value = memo.volume; $('o-sens').value = memo.sens; $('o-qualite').value = memo.qualite; $('o-doux').checked = memo.doux; $('o-maintien').checked = memo.maintien; $('o-radio').checked = memo.radio; montrer('options'); }
   const clic = (id, f) => $(id).addEventListener('click', () => { Son.demarrer(); Son.volume(memo.volume / 100); Son.jouer('clic'); f(); });
   clic('m-continuer', () => commencer(memo.nuit)); clic('m-marees', marees); clic('s-menu', () => (S.role ? ouvrirSalon() : menu())); clic('m-libre', libreMenu); clic('co-libre', libreMenu); clic('s-libre', libreMenu);
   clic('m-coop', () => { dire(''); ouvrirSalon(); }); clic('co-ouvrir', ouvrirPartie); clic('co-entrer', rejoindre); clic('co-marees', marees); clic('co-menu', quitterSalon); clic('co-m-valider', validerManuel);
@@ -1355,7 +1383,7 @@
   document.querySelectorAll('.retour').forEach((b) => b.addEventListener('click', () => { if (retour === 'pause' && !partie) retourMenu(); else montrer(retour); }));
   $('e-intro').addEventListener('click', () => { if (ecran === 'intro') { lancer(); capturer(); } });
   $('o-volume').addEventListener('input', (e) => { memo.volume = +e.target.value; Son.volume(memo.volume / 100); garder(); }); $('o-sens').addEventListener('input', (e) => { memo.sens = +e.target.value; garder(); });
-  $('o-qualite').addEventListener('change', (e) => { memo.qualite = e.target.value; echelle = 1; garder(); taille(); }); $('o-doux').addEventListener('change', (e) => { memo.doux = e.target.checked; Son.doux(memo.doux); garder(); }); $('o-radio').addEventListener('change', (e) => { memo.radio = e.target.checked; garder(); });
+  $('o-qualite').addEventListener('change', (e) => { memo.qualite = e.target.value; echelle = 1; garder(); taille(); }); $('o-doux').addEventListener('change', (e) => { memo.doux = e.target.checked; Son.doux(memo.doux); garder(); }); $('o-maintien').addEventListener('change', (e) => { memo.maintien = e.target.checked; garder(); }); $('o-radio').addEventListener('change', (e) => { memo.radio = e.target.checked; garder(); });
   $('o-plein').addEventListener('click', () => { const d = document; try { const p = d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* refusé */ } });
   $('l-reglages').innerHTML = Object.keys(REGLAGES).map((k) => `<label for="l-${k}">${REGLAGES[k]} <output id="v-${k}">10</output></label><input id="l-${k}" type="range" min="0" max="20" value="10">`).join('');
   Object.keys(REGLAGES).forEach((k) => $('l-' + k).addEventListener('input', (e) => ($('v-' + k).textContent = e.target.value)));

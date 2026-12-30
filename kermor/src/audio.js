@@ -189,6 +189,10 @@
     // --- générateur ---
     // il tousse, ratatouille, s'arrête ; puis les relais retombent un à un
     calage: (k, pan) => { const o = { pan, echo: 0.8 }; for (let i = 0; i < 7; i++) { const d = i * (0.1 + i * 0.022); note('sine', 78 - i * 5, 34, 0.13, 0.5 * k * (1 - i * 0.09), Object.assign({ dans: d }, o)); souffle('bandpass', 700 - i * 60, 220, 1.2, 0.1, 0.5 * k, Object.assign({ dans: d }, o)); } note('sawtooth', 100, 24, 1.6, 0.16 * k, Object.assign({ dans: 0.5, filtre: 700 }, o)); for (let i = 0; i < 4; i++) { note('square', 260, 90, 0.05, 0.08, { dans: 1.25 + i * 0.17, pan: pan * 0.5, echo: 0.6 }); metal(190 + i * 23, 0.5, 0.04, { dans: 1.26 + i * 0.17, pan: pan * 0.5, echo: 0.9 }); } },
+    // un coup de manivelle : le cliquet, la compression, un raté ; plus il est lancé, plus il monte
+    toux: ([v, p], pan) => { const o = { pan, echo: 0.5 }; metal(230 + 90 * p + Math.random() * 16, 0.16, 0.17 * v, o); note('sine', 62 + 58 * p, 34 + 20 * p, 0.15, 1.1 * v, o); souffle('bandpass', 340 + 760 * p, 240, 1.1, 0.12, (0.75 + 0.6 * p) * v, o); if (p > 0.45) note('sawtooth', 30 + 34 * p, 27 + 30 * p, 0.2, 0.26 * v * p, { pan, filtre: 800 }); },
+    // une frappe sur la touche, et l'ordinateur qui répond un peu plus haut à chaque fois
+    tape: ([v, p], pan) => { souffle('highpass', 2600, 1700, 1, 0.024, 0.8 * v, { pan }); note('square', 360, 200, 0.028, 0.14 * v, { pan }); const f = 330 * Math.pow(2, Math.round(p * 14) / 12); note('square', f, f, 0.07, 0.1 * v, { pan, filtre: 3000, dans: 0.012 }); },
     // manivelle, quelques ratés, il prend et monte en régime
     demarrage: (k, pan) => { const o = { pan, echo: 0.6 }; for (let i = 0; i < 9; i++) { const d = i < 3 ? i * 0.24 : 0.6 + (i - 3) * (0.13 - i * 0.008); note('sine', 60 + i * 4, 34, 0.14, 0.55 * k, Object.assign({ dans: d }, o)); souffle('bandpass', 420 + i * 60, 260, 1.1, 0.11, 0.6 * k, Object.assign({ dans: d }, o)); } note('sawtooth', 28, 100, 1.1, 0.2 * k, Object.assign({ dans: 0.7, att: 0.3, filtre: 900 }, o)); note('square', 90, 240, 0.05, 0.1, { dans: 1.2, pan }); },
     // --- orgue de marée ---

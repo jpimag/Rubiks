@@ -45,6 +45,7 @@
     <p id="d-accu">Accumulateur en main</p>
   </section>
   <i id="viseur" aria-hidden="true"></i>
+  <div id="mart" hidden aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="fond" cx="60" cy="60" r="50"/><circle class="part" cx="60" cy="60" r="50" pathLength="1"/></svg><kbd>E</kbd><p>Martelez</p></div>
   <p id="invite" hidden><kbd></kbd><span></span><i></i></p>
   <button type="button" id="b-lever" hidden>Se lever du moniteur <kbd>E</kbd></button>
   <p id="terre" hidden>À terre. <span></span></p>
@@ -147,9 +148,10 @@
       <label for="o-sens">Vitesse du regard</label><input id="o-sens" type="range" min="40" max="160">
       <label for="o-qualite">Qualité d’image</label><select id="o-qualite"><option value="auto">Automatique</option><option value="haute">Haute</option><option value="basse">Basse (PC lent)</option></select>
       <label for="o-doux">Sursauts adoucis</label><input id="o-doux" type="checkbox">
+      <label for="o-maintien">Maintenir au lieu de marteler</label><input id="o-maintien" type="checkbox">
       <label for="o-radio">Messages radio</label><input id="o-radio" type="checkbox">
     </div>
-    <p class="avis">« Sursauts adoucis » baisse le cri des attaques et supprime les flashs et les secousses.</p>
+    <p class="avis">« Sursauts adoucis » baisse le cri des attaques et supprime les flashs et les secousses. « Maintenir au lieu de marteler&nbsp;»&nbsp;: gardez la touche ou le doigt appuyé, les coups partent tout seuls.</p>
     <div class="choix"><button type="button" id="o-plein">Plein écran</button><button type="button" class="fort retour">Fermer les options</button></div>
   </section>
 
