@@ -17,14 +17,17 @@ P, N, C, V, F, base = [], [], [], [], [], 0
 for nom in sc.graph.nodes_geometry:
     M, g = sc.graph[nom]
     m = sc.geometry[g].copy(); m.apply_transform(M)
-    if recette in ('poisson', 'mire') and getattr(m.visual.material, 'name', '') == 'Material.001':
+    if recette in ('poisson', 'mire', 'poulpe') and getattr(m.visual.material, 'name', '') == 'Material.001':
         continue  # la mire de couleurs posée à côté de l'animal
     if recette == 'poisson':  # on ne garde que la tête et le début du corps
         m.update_faces(m.triangles_center[:, 0] < -0.35); m.remove_unreferenced_vertices()
+    if recette == 'poulpe':  # le manteau, la tête et le haut des bras, dressés : le reste est animé dans le jeu
+        m.update_faces(m.triangles_center[:, 0] > 1.1); m.remove_unreferenced_vertices()
+        m.apply_transform(np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1]], float))
     mat = m.visual.material
     img = getattr(mat, 'baseColorTexture', None)
     fac = np.array(getattr(mat, 'baseColorFactor', None) if getattr(mat, 'baseColorFactor', None) is not None else [255] * 4, float)[:3] / 255
-    n = int(1.5e6 * m.area / max(1e-9, sum(x.area for x in sc.geometry.values())) * (3 if recette == 'poisson' else 1)) + 20000
+    n = int(1.5e6 * m.area / max(1e-9, sum(x.area for x in sc.geometry.values())) * (3 if recette in ('poisson', 'poulpe') else 1)) + 20000
     pts, fi = trimesh.sample.sample_surface(m, n, seed=3)
     b = trimesh.triangles.points_to_barycentric(m.triangles[fi], pts)
     vn = (m.vertex_normals[m.faces[fi]] * b[:, :, None]).sum(1)

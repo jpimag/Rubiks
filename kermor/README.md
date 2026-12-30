@@ -15,17 +15,27 @@ Tenir de la pleine mer à la basse mer (4 minutes). On visite d'abord la cabine 
 | Lison, la baudroie | tribord, porte cassée | lampe coupée et personne au moniteur, longtemps |
 | Coquette, le crabe | le conduit du plafond | tenir la vanne de vapeur jusqu'à ce qu'elle lâche |
 | Dame Gelée, la méduse | le hublot | ne pas la regarder |
+| Octave, le poulpe du Grand Bassin (dès la 2e marée) | la bonde du plancher | garder du souffle dans l'orgue de marée |
 | La mer | partout | pomper, garder de la batterie |
 
 De temps en temps, l'image des caméras noircit : il faut aller appuyer sur la touche **R** de l'ordinateur, au fond de la cabine.
 
 L'écoutille fermée use beaucoup la batterie, la lampe presque pas.
 
+## Le générateur
+
+Il est dans l'angle du hall et s'essouffle tout seul (de une à deux minutes et demie selon le niveau). La lumière tremble une dizaine de secondes avant qu'il ne cale. Une fois calé : plus de lampe, plus de projecteurs, plus de moniteur ni d'ordinateur, et toutes les salles s'éteignent. Il ne reste que la torche. L'écoutille, la pompe et la vapeur marchent encore, sur la batterie de secours. Il faut aller au hall et tenir la manivelle trois secondes et demie ; on peut aussi refaire le plein avant la panne.
+
+## L'orgue de marée
+
+Un vieil orgue à air comprimé joue une berceuse au fond du Grand Bassin, et Octave dort dessus. L'orgue fuit. Depuis la caméra du bassin, maintenir **Espace** (ou le bouton) le regonfle. Presque vide, il ralentit et chante faux : on l'entend depuis la cabine. S'il se tait, Octave traverse le bassin, passe devant le hublot, puis glisse ses bras par la bonde. Regonfler l'orgue le renvoie dormir.
+
 ## Sortir de la cabine
 
 Toutes les salles se visitent à pied : cabine, coursive bâbord, atelier, hall, tunnel, coursive tribord, et retour ; la galerie donne sur le hall, la grotte sur le tunnel, et du hall un escalier de trente-quatre marches remonte jusqu'à la jetée. Les portes s'ouvrent sur la salle suivante, que l'on voit avant d'entrer. L'eau monte partout à la fois : quand la cabine se remplit, les autres salles aussi, et l'on y marche plus lentement. Un petit flotteur signale les accumulateurs noyés. Rien n'oblige à sortir, mais on y trouve :
 
 - des **accumulateurs**, à rapporter un par un au râtelier de la cabine (+18 % de batterie) ;
+- le **générateur** (hall), à relancer quand il cale ;
 - trois commandes à tenir : remplir le tube de La Vive (galerie), fermer le clapet du conduit de Coquette (atelier, 60 s), relancer le manège qui rappelle Lison (grotte, 40 s) ;
 - six pages du journal.
 
@@ -35,7 +45,7 @@ Dehors, on est vu, surtout torche allumée, et entendu, surtout en courant. Un p
 
 Tout se fait sur les objets : volant de l'écoutille, tableau de la lampe, levier de la pompe, vanne de vapeur, projecteurs, moniteur, ordinateur, cloche.
 
-ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · Maj : courir · F : torche (hors de la cabine) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
+ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · Maj : courir · F : torche (hors de la cabine, ou partout quand le générateur a calé) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, Espace maintenue pour souffler dans l'orgue, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
 
 ## À plusieurs
 
@@ -105,6 +115,8 @@ Tous ont été modifiés pour le jeu : allégés, retexturés, articulés, assem
 | coraux | [Diploria labyrinthiformis](https://sketchfab.com/3d-models/cbbf64f211f84a7cb62887fec11f54fe) | The Smithsonian Institution | CC0 |
 | crâne de dauphin | [Right Whale Dolphin skull](https://sketchfab.com/3d-models/8606c5abf5cc4022a4a4258da7f33c5f) | University of Dundee Museum Collections | CC0 |
 | ancre | [Pirate Ship Anchor (Rusted) – Game-ready CC0](https://sketchfab.com/3d-models/b71c2d04f1be4fdd8df7aff4f6f20a08) | Stuffin3D.com | CC0 |
+| générateur | [Abandoned Soviet Generator (Game Ready UE5 Prop)](https://sketchfab.com/3d-models/0f11d8e9b59b431295e42ddf579c38ce) | olegolegperepelica | CC BY 4.0 |
+| Octave, tête et manteau (les bras sont calculés) | [CC0 マダコ ♂ Common Octopus, Octopus vulgaris](https://sketchfab.com/3d-models/db7cab212b95485d8257deaf951e3706) | ffish.asia / floraZia.com | CC0 |
 | cloche de plongée | [Diving Bell - Photoscan](https://sketchfab.com/3d-models/8df206ea1d3c4ca483f89b269bcccadd) | JWjodoin1 | CC BY 4.0 |
 
 [Poly Haven](https://polyhaven.com) (CC0) : Television_01, metal_stool_02, hanging_industrial_lamp, industrial_wall_lamp, portable_searchlight, rubber_boots, life_jacket, metal_toolbox, modified_thermos, metal_office_desk, barrel_03, wooden_crate_02, lifebuoy, painted_wooden_bench, CashRegister_01, vintage_grandfather_clock_01, ship_pinnace, bronze_whale_statue, bronze_ray_statue, bronze_shark_statue, lambis_shell, vintage_suitcase, metal_trash_can, wheelchair_01, worn_metal_rack, tool_cart, metal_tool_chest, bench_vice_01, old_drill_press, wooden_ladder, hand_truck, old_military_compressor, vintage_wooden_drawer_01, utility_box_01, caged_hanging_light, garden_hose_wall_mounted_01, wine_barrel_01, vintage_flashlight, boulder_01, rock_09, namaqualand_boulder_02, treasure_chest, cannon_01, old_tyre, ocean_buoy, et les surfaces metal_plate_02, metal_plate, rust_coarse_01, rusty_metal_04, damaged_concrete_floor_02, square_tiles_03, floor_tiles_06, rock_wall_08, painted_concrete, damp_beach_sand.

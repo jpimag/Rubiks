@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const { maille, tube, segment, deforme, hasard, V } = window.Creatures;
-  const PI = Math.PI;
+  const PI = Math.PI, ENTREE_BONDE = Kermor.ENTREES.bonde;
 
   function creer(scene) {
     const T = Tex.mat, salles = {};
@@ -90,7 +90,7 @@
       const b = new THREE.Group(); b.position.set(0, PH / 2, -0.17); b.userData.mobile = true; q.add(b); boite(PW + 0.04, PH, 0.07, T('ecaille', 0.8, 1.4), 0, 0, 0, b); for (const y of [-0.72, 0.1]) boite(PW, 0.09, 0.03, T('rouille', 1, 0.1), 0, y, 0.045, b);
       maille(new THREE.TorusGeometry(0.19, 0.03, 10, 30), laiton, 0, 0.52, 0.04, b); const vi = maille(new THREE.CircleGeometry(0.18, 26), lueur(0x1c5a50, 0.5), 0, 0.52, 0.038, b); vi.castShadow = false;
       const vo = poser(b, 'roue', 0, -0.2, 0.075, 0, 0.85); vo.rotation.x = PI / 2;
-      const v = lueur(0xff5a36, 1.6); maille(new THREE.SphereGeometry(0.034, 12, 8), v, PW / 2 - 0.02, PH + 0.08, 0.16, q).castShadow = false;
+      const v = lueur(0xff5a36, 1.6); v.userData.secours = true; maille(new THREE.SphereGeometry(0.034, 12, 8), v, PW / 2 - 0.02, PH + 0.08, 0.16, q).castShadow = false;
       const pl = plan(0.62, 0.2, plaque(p.titre || COURT[p.vers], '', 0.62, 0.2), -0.08, PH + 0.29, 0.03, 0, 0, q); pl.castShadow = false;
       const mare = eau(PW, P, 0, 0.5, q, 0, 0.012, 0.7); mare.position.z = -P / 2; mare.visible = false;
       return { p, vers: p.vers, de: p.de, k: 0, y0: y0 || 0, mare, ouvrir(v) { trou.visible = v === 1; nu.visible = !v; }, regler(k) { this.k = k; b.position.x = k * (PW + 0.02); vo.rotation.y = k * 5; v.emissive.setHex(k > 0.05 ? 0x58ff9a : 0xff5a36); } };
@@ -321,6 +321,22 @@
       for (const [x, z] of [[-1.35, -4.2], [-1.35, -2.9], [0.55, -2.9]]) { cyl(0.14, 0.16, 0.04, laiton, x, 0.02, z, g, 20); cyl(0.022, 0.022, 0.92, laiton, x, 0.48, z, g, 10); maille(new THREE.SphereGeometry(0.045, 14, 10), laiton, x, 0.96, z, g); } { const co = new THREE.MeshStandardMaterial({ color: 0x5c1420, roughness: 0.9 }); tube([[-1.35, 0.9, -4.2], [-1.35, 0.62, -3.55], [-1.35, 0.9, -2.9]], 0.018, co, g, 18); tube([[-1.35, 0.9, -2.9], [-0.9, 0.66, -2.9], [-0.52, 0.88, -2.9]], 0.018, co, g, 14); }
       { const rr = hasard(77), pa = new THREE.MeshStandardMaterial({ color: 0xcfc6a8, roughness: 0.9, side: THREE.DoubleSide }), im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.12, 0.05), pa, 60); for (let i = 0; i < 60; i++) { EU.set(-PI / 2 + (rr() - 0.5) * 0.3, rr() * 6, 0); im.setMatrixAt(i, M4.compose(P1.set(2.6 + (rr() - 0.5) * 5, 0.075, -2.2 + (rr() - 0.5) * 3.4), QT.setFromEuler(EU), UN)); } im.receiveShadow = true; g.add(im); }
       fuite(g, -0.6, 4.3, 2.3, 0.07); fuite(g, 4.6, 4.3, -1.0, 0.07);
+      // le groupe électrogène, dans son coin : socle, bac à huile, échappement, tableau, manivelle
+      {
+        const [X, Z] = [4.7, 4.52], q = new THREE.Group(); q.position.set(X, 0, Z); g.add(q);
+        boite(1.46, 0.13, 0.78, T('beton', 0.8, 0.5), 0, 0.065, 0, q); boite(1.5, 0.04, 0.82, fonte, 0, 0.02, 0, q); boite(1.38, 0.025, 0.7, T('rouille', 1, 0.6, { metalness: 0.4 }), 0, 0.142, 0, q);
+        const m = Modeles.creer('generateur').objet; m.rotation.y = -PI / 2; m.position.y = 0.155; q.add(m); s.groupe = m;
+        // l'échappement monte dans l'angle et sort par le plafond
+        tuyau(g, [[X + 0.6, 0.62, Z + 0.1], [X + 0.6, 0.62, Z + 0.3], [X + 0.6, 1.3, Z + 0.32], [X + 0.6, 4.4, Z + 0.32]], 0.05, T('rouille', 0.5, 5, { metalness: 0.45 })); for (const y of [1.0, 2.1, 3.3]) { const t = maille(new THREE.TorusGeometry(0.062, 0.016, 8, 22), fonte, X + 0.6, y, Z + 0.32, g); t.rotation.x = PI / 2; boite(0.03, 0.03, 0.16, fonte, X + 0.6, y, Z + 0.42, g); }
+        // la manivelle de lancement, sur le flanc du moteur
+        const ma = new THREE.Group(); ma.position.set(X - 0.44, 0.5, Z - 0.34); g.add(ma); const ax = cyl(0.022, 0.022, 0.16, laiton, 0, 0, 0.05, ma, 14); ax.rotation.x = PI / 2; const br = cyl(0.015, 0.018, 0.24, fonte, 0, 0.11, -0.03, ma, 10); br.position.y = 0.11; const po = cyl(0.021, 0.021, 0.13, T('bois', 0.2, 0.3), 0, 0.225, -0.095, ma, 14); po.rotation.x = PI / 2; maille(new THREE.SphereGeometry(0.03, 14, 10), fonte, 0, 0, -0.03, ma); s.manivelle = ma;
+        // le tableau : deux voyants, un cadran, la plaque
+        poser(g, 'tableau', X - 0.18, 1.62, 4.94, PI, 0.92); s.voyantV = lueur(0x58ff9a, 3); s.voyantR = lueur(0xff3a1c, 0.1); for (const [v, x] of [[s.voyantV, 0.16], [s.voyantR, 0.27]]) { v.userData.secours = true; cyl(0.034, 0.034, 0.05, laiton, X + x, 1.72, 4.965, g, 16).rotation.x = PI / 2; const b = maille(new THREE.SphereGeometry(0.027, 16, 12), v, X + x, 1.72, 4.935, g); b.castShadow = false; }
+        plan(0.5, 0.17, plaque('Générateur', '', 0.5, 0.17), X + 0.0, 2.06, 4.955, 0, PI, g).castShadow = false; tuyau(g, [[X - 0.18, 1.4, 4.96], [X - 0.18, 1.0, 4.95], [X - 0.1, 0.72, 4.82]], 0.018, noir); tuyau(g, [[X - 0.32, 1.86, 4.96], [X - 0.32, 3.2, 4.96], [X - 0.32, 4.38, 4.94]], 0.022, noir);
+        poser(g, 'bidon', X - 1.02, 0, Z + 0.14, 1.9, 0.62);
+        s.fumee = gerbe(g, 46, X + 0.6, 0.72, Z + 0.24, { c: 0x6d7471, k: 0, fumee: true, duree: 2.6, taille: '60. + 420. * a', voile: '.10 * smoothstep(0., .1, a) * (1. - a)', pos: 'return vec3((h.x - .5) * (.1 + a * .7) - a * .25, a * (1.3 + h.y * .5), (h.z - .5) * (.08 + a * .5) - a * .3);' });
+        s.moteur = (t, k) => { m.position.y = 0.155 + Math.sin(t * 71) * 0.0021 * k; m.rotation.z = Math.sin(t * 53) * 0.0026 * k; };
+      }
       s.nappes = [eau(11, 10, 0.07, 0.42, g, 0, 0.016, 1.0)];
       s.place = V(-0.4, 0, 0.2);
     }
@@ -510,8 +526,26 @@
       const hh = maille(new THREE.CircleGeometry(0.62, 40), hub, 0, 1.75, 0.74, cab); hh.castShadow = false;
       const ba = maille(new THREE.TorusGeometry(0.68, 0.09, 12, 44), T('cuivre', 6, 1, { metalness: 0.7 }), 0, 1.75, 0.74, cab); ba.castShadow = true;
       for (let i = 0; i < 9; i++) { const b = maille(deforme(new THREE.IcosahedronGeometry(0.4 + r() * 0.8, 3), (q) => q.multiplyScalar(0.8 + Tex.champ('a', (q.x + 3) * 60 + i * 40, (q.y + q.z + 3) * 60) * 0.5)), T('roche', 1, 1), -5 + r() * 10, 0, -4.5 + r() * 4, g); b.scale.y = 0.7; }
-      const k1 = kelp(g, 26, -6, -2.4, -4.5, 1.4, 4.2, -0.2), k2 = kelp(g, 12, -0.6, 1.5, -7.0, -5.7, 4.2, -0.2), pf = banc(g, 60, (t) => [Math.sin(t * 0.12) * 3.6, 2.7 + Math.sin(t * 0.19) * 0.7, -2.6 + Math.cos(t * 0.1) * 2.2], 1.5, 1.3), rq = passant(g, 'requin', 'requin', (t) => [Math.sin(t * 0.075) * 5.4, 3.3 + Math.sin(t * 0.11) * 0.8, -4.4 + Math.cos(t * 0.075) * 1.9], 1), ra = passant(g, 'raie', 'raie', (t) => [Math.cos(t * 0.09) * 4.6, 1.5 + Math.sin(t * 0.17) * 0.5, -1.7 + Math.sin(t * 0.09) * 2.2], 1);
-      for (const [n, x, y, z, ry, e] of [['rocher', -1.9, -0.3, -2.2, 0.5, 1], ['canon', 0.9, -0.15, -1.2, 2.2, 0.8], ['coffre', -0.7, 0.05, 0.3, 0.6, 1], ['corailcerveau', 1.9, 0, 0.2, 0, 1.4], ['corailbranche', -2.6, 0.1, -0.3, 0, 1.5], ['corailrose', 2.5, 0, -1.9, 0, 1.3], ['eboulis', 3.2, -0.1, -0.3, 1, 1]]) poser(g, n, x, y, z, ry, e);
+      // l'orgue de marée : un buffet de fer, quinze tuyaux de cuivre, et Octave qui dort dessus
+      {
+        const q = new THREE.Group(), n = 15, ori = V(-0.64, 0.02, -3.55), ry = -0.15; q.position.copy(ori); q.rotation.y = ry; g.add(q); const cu = T('cuivre', 1, 2, { metalness: 0.72, roughness: 0.42 }), hau = (u) => 1.0 + 1.75 * Math.pow(Math.abs(u), 1.25), ray = (u) => 0.044 + 0.036 * Math.abs(u), xs = (i) => -1.16 + (i / (n - 1)) * 2.32, BY = 0.84, BZ = -0.12;
+        boite(2.72, 0.8, 0.8, T('ecaille', 2.2, 0.7), 0, 0.4, -0.05, q); boite(2.84, 0.07, 0.92, cu, 0, BY - 0.02, -0.05, q); boite(2.84, 0.1, 0.92, fonte, 0, 0.05, -0.05, q); for (const x of [-1.32, -0.66, 0.66, 1.32]) boite(0.09, 0.74, 0.05, laiton, x, 0.42, 0.36, q);
+        plan(0.94, 0.26, plaque('Orgue de marée', 'Kermor · 1911', 0.94, 0.26), 0, 0.5, 0.362, 0, 0, q); for (const x of [-0.98, 0.98]) { const gr = maille(new THREE.CircleGeometry(0.2, 28), noir, x, 0.44, 0.357, q); gr.castShadow = false; maille(new THREE.TorusGeometry(0.21, 0.025, 10, 30), laiton, x, 0.44, 0.36, q); for (let i = -2; i <= 2; i++) boite(0.4 * Math.sqrt(1 - (i * i) / 9), 0.018, 0.02, laiton, x, 0.44 + i * 0.066, 0.364, q); }
+        const bou = []; for (let i = 0; i < n; i++) { // pied conique, bouche, corps, collerette
+          const u = xs(i) / 1.16, h = hau(u), R1 = ray(u), l = new THREE.LatheGeometry([[R1 * 0.3, 0], [R1 * 0.42, 0.02], [R1, 0.2], [R1, 0.205], [R1 * 1.05, 0.21], [R1, 0.216], [R1, h - 0.03], [R1 * 1.14, h - 0.02], [R1 * 1.14, h], [R1 * 0.96, h], [R1 * 0.94, h - 0.2]].map((p) => new THREE.Vector2(p[0], p[1])), 26); maille(l, cu, xs(i), BY, BZ, q);
+          const f = lueur(0xffb25a, 0.05); f.side = THREE.DoubleSide; bou.push(f); const fe = maille(new THREE.CylinderGeometry(R1 * 1.02, R1 * 1.02, 0.045, 14, 1, true, -0.75, 1.5), f, xs(i), BY + 0.262, BZ, q); fe.castShadow = false; const le = maille(new THREE.CylinderGeometry(R1 * 1.05, R1 * 1.05, 0.07, 14, 1, true, -0.8, 1.6), laiton, xs(i), BY + 0.33, BZ, q); le.scale.z = 0.9;
+        }
+        for (const [y, w] of [[1.42, 2.5], [2.2, 0]]) if (w) boite(w, 0.05, 0.03, cu, 0, y, BZ - 0.09, q); for (const c of [-1, 1]) { boite(0.1, 2.3, 0.12, cu, c * 1.3, BY + 1.12, BZ, q); maille(new THREE.SphereGeometry(0.1, 20, 14), laiton, c * 1.3, BY + 2.36, BZ, q); }
+        for (const [nm, x, y, z, e] of [['corailrose', -1.42, 0, 0.35, 0.7], ['corailbranche', 1.45, 0, 0.3, 0.8], ['corailcerveau', 1.2, 0.82, 0.2, 0.42], ['corailrose', -1.18, 0.84, 0.18, 0.34]]) poser(q, nm, x, y, z, x * 3, e);
+        tuyau(q, [[1.36, 0.3, -0.1], [1.9, 0.08, 0.2], [2.7, 0.06, 0.15], [3.3, 0.4, -0.6]], 0.05, noir); // l'air vient de la cabine
+        const M = `float i = floor(h.x * ${n}.); float u = i / ${(n - 1).toFixed(1)} * 2. - 1.; float y0 = ${BY.toFixed(2)} + 1. + 1.75 * pow(abs(u), 1.25);`;
+        const bu = gerbe(q, 150, 0, 0, 0, { c: 0xb8f0e2, duree: 4.2, bulle: true, taille: '(7. + 15. * position.z) * (.6 + .7 * a)', voile: '.7 * smoothstep(0., .03, a) * smoothstep(1., .85, a)', pos: `${M} return vec3(u * 1.16 + sin(a * 19. + h.y * 40.) * .07 * a, y0 + a * 3.6, ${BZ.toFixed(2)} + cos(a * 15. + h.z * 50.) * .07 * a);` });
+        const loc = (i) => { const u = xs(i) / 1.16; return [xs(i), BZ - 0.3, ray(u), 0.02, Math.min(1.25, hau(u) - 0.25)]; };
+        // chant : le tuyau qui sonne ; k : le souffle qui reste
+        s.orgue = { p: ori.clone().add(V(Math.sin(ry) * 0.3, BY + 0.02, Math.cos(ry) * 0.3)), ry, tuyaux: [[12, 1.5], [10, 1.6], [8, 1.7], [6, 1.7], [4, 1.6], [2, 1.5]].map(([i, t]) => [...loc(i), t]), lum: V(-0.85, 1.6, -2.55), jouer(k, note, dt) { bu.userData.u.k.value += ((k > 0 ? 0.25 + 0.75 * k : 0) - bu.userData.u.k.value) * Math.min(1, dt * 2); bou.forEach((f, i) => { f.emissiveIntensity = Math.max(0.04 + 0.35 * k, f.emissiveIntensity - dt * 7); if (i === note) f.emissiveIntensity = 6; }); } };
+      }
+      const k1 = kelp(g, 26, -6.4, -4.2, -4.5, 1.4, 4.2, -0.2), k2 = kelp(g, 12, -0.6, 1.5, -7.0, -5.7, 4.2, -0.2), pf = banc(g, 60, (t) => [Math.sin(t * 0.12) * 3.6, 3.5 + Math.sin(t * 0.19) * 0.6, -3.4 + Math.cos(t * 0.1) * 1.8], 1.5, 1.3), rq = passant(g, 'requin', 'requin', (t) => [Math.sin(t * 0.075) * 5.4, 3.3 + Math.sin(t * 0.11) * 0.8, -4.4 + Math.cos(t * 0.075) * 1.9], 1), ra = passant(g, 'raie', 'raie', (t) => [Math.cos(t * 0.09) * 4.6, 1.5 + Math.sin(t * 0.17) * 0.5, -1.7 + Math.sin(t * 0.09) * 2.2], 1);
+      for (const [n, x, y, z, ry, e] of [['rocher', -3.0, -0.3, -2.3, 0.5, 1], ['canon', 0.9, -0.15, -1.2, 2.2, 0.8], ['coffre', -0.7, 0.05, 0.3, 0.6, 1], ['corailcerveau', 1.9, 0, 0.2, 0, 1.4], ['corailbranche', -2.6, 0.1, -0.3, 0, 1.5], ['corailrose', 2.5, 0, -1.9, 0, 1.3], ['eboulis', 3.2, -0.1, -0.3, 1, 1]]) poser(g, n, x, y, z, ry, e);
       bulles(g, -0.7, 0.3, 0.3, 6, 50); bulles(g, 3.4, 0, -3.6, 7, 40);
       for (let i = 0; i < 6; i++) { const c = cone(7, 0.55 + r() * 0.7, 0x8fe8d4, -3 + i * 1.3, 7.2, -3 + r() * 3, g, 0.055); c.rotation.z = 0.16; c.rotation.x = -0.1; }
       plancton(520, 11, 6, 11, g, 10).position.set(0, 2.8, -1);
@@ -741,6 +775,8 @@
       const ta = maille(new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.046, 0.1], [0.041, 0.1], [0.038, 0.012], [0, 0.012]].map((p) => new THREE.Vector2(p[0], p[1])), 28), T('porcelaine', 1, 1), 0.66, 0.86, -1.52, g); ta.castShadow = true;
       s.tabouret = met('tabouret', 0.95, 0, -0.75, 0.6);
 
+      // la bonde où la pompe aspire : une grille de fonte, sur charnière
+      { const [x, z] = [ENTREE_BONDE[0], ENTREE_BONDE[1]], puits = maille(new THREE.CircleGeometry(0.25, 30), noir, x, 0.006, z, g); puits.rotation.x = -PI / 2; puits.castShadow = false; const an = maille(new THREE.TorusGeometry(0.27, 0.028, 10, 36), fonte, x, 0.012, z, g); an.rotation.x = PI / 2; an.scale.z = 0.7; const c = new THREE.Group(); c.position.set(x - 0.26, 0.022, z); g.add(c); for (let i = -3; i <= 3; i++) boite(0.5 * Math.sqrt(1 - (i * i) / 13), 0.018, 0.026, fonte, 0.26, 0, i * 0.066, c); boite(0.026, 0.02, 0.44, fonte, 0.26, 0.002, 0, c); s.bonde = c; }
       // --- au fond : bureau, cloche et ordinateur du signal
       met('bureau', 0.56, 0, 3.16, PI).scale.setScalar(1.2);
       const pc = met('ordinateur', 0.98, 0.735, 3.16, PI);

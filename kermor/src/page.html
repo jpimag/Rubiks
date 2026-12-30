@@ -13,10 +13,12 @@
     <div class="ligne petit"><span>Consommation</span><span class="pips" id="h-pips"><i></i><i></i><i></i><i></i><i></i></span></div>
     <div class="ligne"><span>Niveau de l’eau</span><b id="h-eau">8 %</b></div>
     <div class="barre eau"><i id="b-eau"></i></div>
+    <div class="ligne gene" hidden><span>Générateur</span><b id="h-gene">tourne</b></div>
   </section>
 
   <div id="moniteur" hidden>
     <div class="cam"><b id="m-nom"></b><span id="m-etat">En direct</span></div>
+    <div id="orgue" hidden><div class="ligne petit"><span>Orgue de marée</span><b id="h-orgue">Joue</b></div><div class="barre"><i id="b-orgue"></i></div><button type="button" id="b-souffler">Souffler dans l’orgue <kbd>Espace</kbd></button></div>
     <canvas id="sonar" width="720" height="460" hidden></canvas>
     <svg id="plan" viewBox="0 -40 340 286" role="group" aria-label="Plan de l’océanarium"></svg>
   </div>

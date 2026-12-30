@@ -32,6 +32,8 @@ export const MODELES = [
     os: [['corps', null, [0, 0.5, 0]]].concat(...pattes.map((p) => [[p + 'G', 'corps', p + 'G:1'], [p + 'G2', p + 'G', p + 'G:2'], [p + 'D', 'corps', p + 'D:1'], [p + 'D2', p + 'D', p + 'D:2']])),
     vers: (n, x) => { if (!/^leg[1-9]/.test(n) || /end/.test(n)) return /end/.test(n) ? null : 'corps'; const k = +(/^leg\d_(\d)/.exec(n) || [0, 0])[1]; if (k === 0) return 'corps'; return patteDe(x[2], x[0]) + (x[0] < 0 ? 'G' : 'D') + (k >= 3 ? '2' : ''); } },
   { nom: 'masque', src: 'm_porcelaine', tri: 1800, erreur: 0.1, tourne: [90 * D, 0, 0], taille: ['y', 0.27], origine: 'centre', tex: 512, texN: 512 },
+  { nom: 'poulpe', src: 'r_poulpe', tri: 6000, taille: ['y', 1.15], type: 'os', tex: 1024, texN: 1024, os: [['tete', null, [0, 0.3, 0]], ['manteau', 'tete', [0, 0.55, -0.02]], ['pointe', 'manteau', [0, 0.86, -0.02]]],
+    poids: (P) => P.map((p) => { const a = pas(0.48, 0.64, p[1]), b = pas(0.72, 1.0, p[1]); return [1 - a, a * (1 - b), a * b]; }) },
   { nom: 'casque', src: 'casque_c', tri: 9000, taille: ['y', 0.56] },
   // --- gardiens
   { nom: 'yann', src: 'j_ouvrier', tri: 13000, coupe: (c, m) => m !== 'shirt' || c[1] > 1.17, taille: ['y', 1.8], type: 'mixamo' },
@@ -85,6 +87,7 @@ export const MODELES = [
   { nom: 'escabeau', src: 'ph_wooden_ladder', tri: 1800, taille: ['y', 1.5], tex: 512, texN: 512 },
   { nom: 'diable', src: 'ph_hand_truck', tri: 3000, taille: ['y', 1.25], tex: 512, texN: 256 },
   { nom: 'compresseur', src: 'ph_old_military_compressor', tri: 7000, taille: ['y', 0.98], tex: 512, texN: 512 },
+  { nom: 'generateur', src: 'o_generateur', tri: 11000, tourne: [0, 0, 0], taille: ['z', 1.32], tex: 1024, texN: 1024 },
   { nom: 'tiroirs', src: 'ph_vintage_wooden_drawer_01', tri: 1800, taille: ['y', 0.8], tex: 512, texN: 512 },
   { nom: 'armoire', src: 'ph_utility_box_01', tri: 1600, taille: ['y', 1.35], tex: 512, texN: 512 },
   { nom: 'neon', src: 'ph_caged_hanging_light', tri: 3400, taille: ['x', 1.16], tex: 512, texN: 512 },

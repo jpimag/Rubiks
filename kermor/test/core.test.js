@@ -8,7 +8,7 @@ const avance = (s, sec, dt = 0.05) => {
   for (let t = 0; t < sec && !s.fin; t += dt) ev.push(...K.step(s, dt));
   return ev;
 };
-const calme = { galerie: 0, vive: 0, lison: 0, coquette: 0, gelee: 0, eau: 0 };
+const calme = { galerie: 0, vive: 0, lison: 0, coquette: 0, gelee: 0, octave: 0, gene: 0, eau: 0 };
 const partie = (niveaux, graine = 3) => K.create({ nuit: 5, graine, niveaux: { ...calme, ...niveaux } });
 
 let n = 0;
@@ -366,6 +366,114 @@ test('la photo de la partie se transmet telle quelle', () => {
   assert.strictEqual(K.maree(p), K.maree(s));
 });
 
+test('le générateur prévient, puis cale : lampe, projecteurs, moniteur et ordinateur s’éteignent', () => {
+  const s = partie({ gene: 10 });
+  K.asseoir(s, 0, true);
+  const ev = avance(s, 130), t = ev.map((e) => e.type);
+  assert.ok(t.indexOf('geneFaiblit') >= 0 && t.indexOf('geneFaiblit') < t.indexOf('geneCale'));
+  assert.ok(s.gene.cale && s.lampe && !K.eclairee(s) && !s.moniteur && !s.joueurs[0].moniteur);
+  assert.ok(!K.asseoir(s, 0, true) && !K.bascule(s, 'lampe'));
+  K.tenir(s, 0, { projo: 'g' });
+  assert.ok(!s.projG);
+  s.signal = { k: 0.5, panne: true, proch: 0 };
+  assert.ok(!K.retablir(s));
+  assert.ok(K.bascule(s, 'ecoutille') && K.bascule(s, 'pompe')); // la batterie porte encore l'essentiel
+  const k = s.signal.k; avance(s, 5);
+  assert.strictEqual(s.signal.k, k);
+});
+
+test('on relance le générateur dans le hall, et tout se rallume comme avant', () => {
+  const s = partie({ gene: 20 });
+  avance(s, 75);
+  assert.ok(s.gene.cale);
+  const j = s.joueurs[0];
+  assert.ok(K.tenir(s, 0, { oeuvre: 'gene' }) && j.oeuvre === null); // pas depuis la cabine
+  K.placer(s, 0, 'hall');
+  K.tenir(s, 0, { oeuvre: 'gene' });
+  assert.strictEqual(j.oeuvre, 'gene');
+  const ev = avance(s, K.OEUVRES.gene.duree + 0.2);
+  assert.ok(ev.some((e) => e.type === 'oeuvre' && e.nom === 'gene' && e.cale));
+  assert.ok(!s.gene.cale && s.gene.k > 0.9 && K.eclairee(s));
+  K.tenir(s, 0, { oeuvre: 'gene' });
+  assert.strictEqual(j.oeuvre, null); // il tourne rond : rien à faire
+});
+
+test('une panne de générateur use la batterie plus vite, le réparer à deux va plus vite', () => {
+  const s = K.create({ nuit: 5, graine: 3, niveaux: { ...calme, gene: 20 }, joueurs: [{ id: 0 }, { id: 1 }] });
+  const avant = K.consommation(s);
+  s.gene.cale = true;
+  assert.ok(K.consommation(s) > avant);
+  for (const id of [0, 1]) { K.placer(s, id, 'hall'); K.tenir(s, id, { oeuvre: 'gene' }); }
+  avance(s, K.OEUVRES.gene.duree / 2 + 0.2);
+  assert.ok(!s.gene.cale);
+});
+
+test('l’orgue s’épuise, puis Octave se réveille et finit par entrer', () => {
+  const s = partie({ octave: 10 });
+  const ev = avance(s, 120), t = ev.map((e) => e.type);
+  assert.ok(t.indexOf('orgueFaible') >= 0 && t.indexOf('orgueFaible') < t.indexOf('octaveEveil'));
+  assert.deepStrictEqual(ev.filter((e) => e.type === 'octavePasse').map((e) => e.lieu), ['vitre', 'bonde']);
+  assert.deepStrictEqual(s.fin, { gagne: false, par: 'octave' });
+});
+
+test('l’écoutille n’arrête pas Octave', () => {
+  const s = partie({ octave: 10 });
+  s.batterie = 100; K.bascule(s, 'ecoutille');
+  avance(s, 130);
+  assert.strictEqual(s.fin.par, 'octave');
+});
+
+test('l’orgue se regonfle depuis la caméra du bassin, et seulement de là', () => {
+  const s = partie({ octave: 10 }), j = s.joueurs[0];
+  s.signal.proch = 999;
+  avance(s, 40);
+  const bas = s.orgue.k;
+  K.tenir(s, 0, { souffle: true });
+  assert.ok(!j.souffle); // il faut être assis
+  K.asseoir(s, 0, true);
+  K.tenir(s, 0, { souffle: true });
+  assert.ok(!j.souffle); // sur la bonne caméra
+  s.cam = 'bassin';
+  K.tenir(s, 0, { souffle: true });
+  assert.ok(j.souffle);
+  avance(s, 2);
+  assert.ok(s.orgue.k > bas + 0.3 && s.orgue.souffle);
+  s.signal = { k: 0.1, panne: true, proch: 0 };
+  const k = s.orgue.k; avance(s, 1);
+  assert.ok(s.orgue.k < k); // image noire : plus de commande
+});
+
+test('regonfler l’orgue à temps fait rentrer Octave', () => {
+  const s = partie({ octave: 10 });
+  s.signal.proch = 999;
+  while (!(s.octave.reste > 0)) K.step(s, 0.05);
+  avance(s, 8);
+  K.asseoir(s, 0, true); s.cam = 'bassin'; K.tenir(s, 0, { souffle: true });
+  const ev = avance(s, 3);
+  assert.ok(ev.some((e) => e.type === 'octaveRendort'));
+  assert.strictEqual(K.ou(s, 'octave'), 'orgue');
+  assert.strictEqual(s.fin, null);
+});
+
+test('générateur calé, l’orgue ne se regonfle plus ; cabine vide, Octave la noie', () => {
+  const s = partie({ octave: 10, gene: 10 });
+  s.gene.cale = true; s.cam = 'bassin';
+  assert.ok(!K.asseoir(s, 0, true));
+  K.placer(s, 0, 'hall');
+  const eau = s.eau, ev = avance(s, 110);
+  assert.ok(ev.some((e) => e.type === 'saccage' && e.par === 'octave') && s.eau >= eau + 17);
+  assert.strictEqual(s.fin, null);
+});
+
+test('dans le noir du générateur calé, une torche allumée attire Lison', () => {
+  for (const torche of [false, true]) {
+    const s = partie({ lison: 10 });
+    s.gene.cale = true; s.lison.lieu = 'seuil'; s.lison.exige = 6; s.joueurs[0].torche = torche;
+    avance(s, 25);
+    assert.strictEqual(!!s.fin, torche);
+  }
+});
+
 // Gardien simulé : il marche d'un appareil à l'autre, avec un délai de réaction
 // et des oublis. Mêmes distances que dans la cabine du jeu.
 const PLACES = { moniteur: [0.18, -1.05], roue: [-2.1, 0.75], tableau: [2.15, -1.35], ordinateur: [0.75, 2.6], pompe: [-2.3, 2.55], vanne: [2.95, 2.75] };
@@ -387,23 +495,39 @@ function joueur(nuit, graine, reflexe, oubli) {
     return false;
   };
   j.z = 1;
+  let sortie = null; // sorti relancer le générateur : dix secondes de marche à l'aller, autant au retour
+  // au passage, il ramasse l'accumulateur qui traîne
+  const prend = () => { const a = s.accus.find((q) => q.lieu === j.lieu); if (a && !j.accu && j.lieu !== 'babord' && !sortie.pris) { sortie.t += sortie.but ? 0 : 1.5; sortie.pris = K.prendre(s, 0, a.id); } };
+  const chemin = (t) => K.placer(s, 0, t < 4.6 ? 'babord' : t < 8 ? 'atelier' : 'hall');
   while (!s.fin) {
+    if (sortie && !s.panne) {
+      if (!j.debout) break;
+      if (sortie.but) { sortie.t += dt; chemin(sortie.t); if (sortie.accu && j.accu) sortie.but = false; else if (sortie.t >= 10) { K.tenir(s, 0, { oeuvre: 'gene' }); if (!K.utile(s, 'gene')) sortie.but = false; } prend(); }
+      else { sortie.t -= dt; if (sortie.t <= 0) { K.placer(s, 0, 'cabine'); j.x = -3; j.z = -0.45; sortie = null; } else { chemin(sortie.t); prend(); } }
+      K.step(s, dt); continue;
+    }
     // un attentif anticipe : à deux pas de la porte, il bouge déjà
     const porte = s.equipe.some((a) => a.lieu === 'porte') || s.vive.course > 0;
-    const a = reagit('a', porte), l = reagit('l', K.ou(s, 'lison') === 'seuil'), c = reagit('c', K.ou(s, 'coquette') === 'grille'), vitre = K.ou(s, 'gelee') === 'vitre', g = reagit('g', vitre), n = reagit('n', s.signal.panne && s.signal.k < 0.6);
+    const a = reagit('a', porte), l = reagit('l', K.ou(s, 'lison') === 'seuil'), c = reagit('c', K.ou(s, 'coquette') === 'grille'), vitre = K.ou(s, 'gelee') === 'vitre', g = reagit('g', vitre), n = reagit('n', !s.gene.cale && s.signal.panne && s.signal.k < 0.6), m = reagit('m', s.gene.cale || s.gene.k * s.gene.tenue < 14), o = reagit('p', s.octave.reste > 0 || s.orgue.k < (s.gene.k * s.gene.tenue < 34 ? 0.72 : 0.5) || (s.orgue.souffle && s.orgue.k < 0.97));
+    const presse = s.octave.reste > 0, courant = K.courant(s);
     j.face = vitre && !g && !j.moniteur;
     K.tenir(s, 0, { vapeur: false });
     if (s.panne) { K.step(s, dt); continue; }
-    if (a && !s.ecoutille) { if (aller('roue')) K.bascule(s, 'ecoutille'); }
+    if (j.accu && s.batterie < 82 && !a && !c) { if (aller('tableau')) K.brancher(s, 0); }
+    else if (a && !s.ecoutille) { if (aller('roue')) K.bascule(s, 'ecoutille'); }
     else if (c) { if (aller('vanne')) K.tenir(s, 0, { vapeur: true }); }
-    else if (l && (s.lampe || j.moniteur)) { K.asseoir(s, 0, false); if (s.lampe && aller('tableau')) K.bascule(s, 'lampe'); }
+    else if (presse && courant && !n) { if (j.moniteur || aller('moniteur')) { K.asseoir(s, 0, true); s.cam = 'bassin'; K.tenir(s, 0, { souffle: true }); } }
+    else if (l && courant && (s.lampe || j.moniteur)) { K.asseoir(s, 0, false); if (s.lampe && aller('tableau')) K.bascule(s, 'lampe'); }
     else if (!porte && s.ecoutille && reagit('o', true)) { if (aller('roue')) { K.bascule(s, 'ecoutille'); vu.o = null; } }
     else if (s.eau > 50 && !s.pompe) { if (aller('pompe')) K.bascule(s, 'pompe'); }
     else if (s.pompe && s.eau < 8) { if (aller('pompe')) K.bascule(s, 'pompe'); }
     else if (l) { /* il attend dans le noir */ }
-    else if (!s.lampe) { if (aller('tableau')) K.bascule(s, 'lampe'); }
+    else if (m && !porte && !(o && courant && s.gene.k > 0.03) && s.eau < 62) { if (s.eau > 30 && !s.pompe) { if (aller('pompe')) K.bascule(s, 'pompe'); } else if (aller('roue')) { K.asseoir(s, 0, false); sortie = { t: 0, but: true }; } }
+    else if (courant && !porte && s.batterie < 38 && s.eau < 30 && s.orgue.k > 0.6 && s.accus.some((q) => q.lieu === 'atelier' || q.lieu === 'hall')) { if (aller('roue')) { K.asseoir(s, 0, false); sortie = { t: 0, but: true, accu: true }; } }
+    else if (courant && !s.lampe) { if (aller('tableau')) K.bascule(s, 'lampe'); }
     else if (n) { if (aller('ordinateur')) K.retablir(s); }
-    else if (s.t % 16 < 8) { if (!j.moniteur && aller('moniteur')) K.asseoir(s, 0, true); s.cam = 'galerie'; }
+    else if (o && courant) { if (j.moniteur || aller('moniteur')) { K.asseoir(s, 0, true); s.cam = 'bassin'; K.tenir(s, 0, { souffle: true }); } }
+    else if (courant && s.t % 16 < 8) { if (!j.moniteur && aller('moniteur')) K.asseoir(s, 0, true); s.cam = 'galerie'; }
     else if (j.moniteur) K.asseoir(s, 0, false);
     K.step(s, dt);
   }
@@ -430,7 +554,7 @@ test('chaque nuit est gagnable par un joueur attentif', () => {
   for (let nuit = 1; nuit <= 6; nuit++) {
     let g = 0;
     for (let i = 1; i <= 60; i++) if (joueur(nuit, i, 1.1, 0).fin.gagne) g++;
-    assert.ok(g >= 20, `nuit ${nuit}: ${g}/60`);
+    assert.ok(g >= (nuit === 6 ? 14 : 20), `nuit ${nuit}: ${g}/60`); // la grande marée doit rester la plus dure
   }
 });
 

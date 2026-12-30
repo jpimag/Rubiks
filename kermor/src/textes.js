@@ -18,12 +18,15 @@ window.Textes = {
       [54, 'Tant que son tube est plein, elle dort. S’il se vide, elle court. Vous l’entendrez crier : fermez l’écoutille tout de suite.'],
       [67, 'La porte fermée vide la batterie. Il reste des accumulateurs dans les salles, si vous osez aller les chercher. Regardez d’abord les caméras.'],
       [80, 'Si les caméras noircissent, allez appuyer sur la touche R de l’ordinateur, au fond. Et surveillez la batterie : sans courant, la vitre ne tient pas.'],
+      [94, 'Ah, le générateur. Il est dans le hall, au fond à droite, à côté du tunnel. Quand il faiblit, il faut lui refaire le plein. S’il cale, plus de lampe, plus de caméras, plus d’ordinateur : il faudra y aller à la torche.'],
     ],
     [
       [3, 'Vous êtes encore là ! Tant mieux. Ce soir, vous allez peut-être entendre chanter, à tribord.'],
       [12, 'C’est Lison, la baudroie du vieux manège. L’écoutille tribord est tordue : elle ne ferme plus.'],
       [22, 'Lison suit la lumière. Quand son ampoule brille à tribord, coupez la lampe au tableau, et que personne ne reste au moniteur.'],
       [33, 'Restez dans le noir jusqu’à ce qu’elle se taise. C’est long, et la moindre lueur la fait tout recommencer.'],
+      [46, 'Vous entendez l’orgue, sous l’eau ? C’est lui qui endort Octave, le poulpe du Grand Bassin. Il marche à l’air comprimé, et il fuit.'],
+      [58, 'Sur la caméra du bassin, maintenez le souffle pour le regonfler. Ne le laissez jamais se taire. Octave passe par la bonde du plancher, et aucune porte ne ferme une bonde.'],
     ],
     [
       [3, 'J’ai compté les masques de la boutique. Il en manque quinze. Coquette est de sortie.'],
@@ -59,6 +62,7 @@ window.Textes = {
     lison: ['Lison a trouvé la lumière', 'Son ampoule s’est éteinte. La vôtre aussi.', 'Dès qu’elle chante à tribord : lampe coupée, personne au moniteur, et patience.'],
     coquette: ['Coquette a choisi un visage', 'Il lui en manquait un. Il lui va très bien.', 'Ça gratte au plafond ? Tenez la vanne de vapeur ouverte jusqu’à ce qu’elle lâche la grille.'],
     gelee: ['Dame Gelée vous garde', 'C’était si beau que vous avez oublié de respirer.', 'Quand elle est au hublot, tournez-lui le dos ou asseyez-vous au moniteur.'],
+    octave: ['Octave ne dort plus', 'Huit bras, trois cœurs, et pas un os. La bonde lui suffisait.', 'Écoutez l’orgue : s’il ralentit et chante faux, regonflez-le depuis la caméra du bassin. Tant qu’Octave n’est pas dans la bonde, un orgue bien plein le renvoie dormir.'],
     mer: ['La mer est entrée', 'À Kermor, elle finit toujours par reprendre sa place.', 'Pompez avant 60 % d’eau et gardez de la batterie : sans courant, la vitre cède.'],
   },
   // Pris hors de la cabine : [titre, phrase]
@@ -85,7 +89,9 @@ window.Textes = {
     [1, 'Les scaphandriers', 'Anselme, Odile et Firmin. Jamais deux fois de suite le même, parfois deux à la fois. Ils errent au hasard, puis viennent à bâbord. À la porte, ils attendent, puis se penchent : c’est votre dernier délai. La pompe les attire, une caméra braquée les ralentit.', 'Fermer l’écoutille jusqu’à ce que tous les pas s’éloignent.'],
     [1, 'La Vive', 'Un poisson-lézard dans la combinaison de Barnabé. Elle attend dans le tube du bout de la galerie. Son eau baisse cran par cran ; à sec, le tube s’ouvre, elle crie et court d’une traite jusqu’à bâbord. La regarder la fige presque. Si elle s’écrase sur la porte, elle fait entrer de l’eau.', 'Au cri, fermer l’écoutille sans attendre.'],
     [1, 'Le signal', 'De temps en temps, l’image des caméras noircit. L’ordinateur du fond bipe. Tant qu’il fait noir, regarder une caméra ne retient plus personne.', 'Appuyer sur R devant l’ordinateur.'],
+    [1, 'Le générateur', 'Il gronde dans l’angle du hall et alimente tout l’océanarium. Il s’essouffle peu à peu ; la lumière tremble quand il va caler. Une fois calé : plus de lampe, plus de projecteurs, plus de caméras ni d’ordinateur. La batterie de secours ne tient que l’écoutille, la pompe et la vapeur. Dans le noir, votre torche attire Lison.', 'Aller au hall, tenir la manivelle jusqu’à ce qu’il reparte. Refaire le plein avant qu’il ne cale va aussi vite.'],
     [2, 'Lison', 'Baudroie du manège. Vient de la grotte, se perd parfois dans le hall, puis s’arrête à tribord, où la porte ne ferme plus. Elle suit toute lumière, moniteur compris, et chaque lueur remet sa patience à zéro.', 'Lampe coupée, personne au moniteur.'],
+    [2, 'Octave', 'Le poulpe du Grand Bassin. L’orgue de marée le berce ; l’orgue fuit. Quand il se tait, Octave se déroule, traverse le bassin, passe devant le hublot et cherche la bonde du plancher. On entend l’orgue de partout ou presque : lent et faux, il est presque vide.', 'Souffler dans l’orgue depuis la caméra du bassin, souvent, par petites goulées. Regonfler l’orgue le rendort même en route.'],
     [3, 'Coquette', 'Crabe décorateur, collectionne les visages. Part de l’atelier, puis rampe au hasard des conduits ; seul le sonar l’y voit. Elle s’accroche à la grille, au-dessus du pupitre.', 'Tenir la vanne de vapeur jusqu’à ce qu’elle lâche.'],
     [4, 'Dame Gelée', 'Méduse du Grand Bassin. Monte et redescend, se colle au hublot, hypnotise. Chaque regard la retient.', 'Ne pas la regarder.'],
     [1, 'Sortir', 'Toutes les salles se visitent, par bâbord ou par tribord. On y trouve des accumulateurs à rapporter au râtelier (18 % de batterie), des pages perdues, et trois commandes : la vanne qui remplit le tube de La Vive (galerie), le clapet qui ferme les conduits à Coquette (atelier), le manège qui rappelle Lison (grotte). Mais ce qui rôde vous voit de loin si votre torche est allumée, vous entend courir, et vous suit par les portes. Une cabine vide se fait saccager.', 'Regarder les caméras avant de sortir. Torche éteinte près d’eux, casier en dernier recours.'],
@@ -120,6 +126,8 @@ window.Textes = {
     ['Diploria labyrinthiformis', 'The Smithsonian Institution', 'CC0', 'cbbf64f211f84a7cb62887fec11f54fe'],
     ['Right Whale Dolphin skull', 'University of Dundee Museum Collections', 'CC0', '8606c5abf5cc4022a4a4258da7f33c5f'],
     ['Pirate Ship Anchor (Rusted) – Game-ready CC0', 'Stuffin3D.com', 'CC0', 'b71c2d04f1be4fdd8df7aff4f6f20a08'],
+    ['Abandoned Soviet Generator (Game Ready UE5 Prop)', 'olegolegperepelica', 'CC BY 4.0', '0f11d8e9b59b431295e42ddf579c38ce'],
+    ['CC0 マダコ 🐙 ♂ Common Octopus, Octopus vulgaris', 'ffish.asia / floraZia.com', 'CC0', 'db7cab212b95485d8257deaf951e3706'],
     ['Diving Bell - Photoscan', 'JWjodoin1', 'CC BY 4.0', '8df206ea1d3c4ca483f89b269bcccadd'],
   ],
 };
