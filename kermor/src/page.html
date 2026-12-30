@@ -72,6 +72,8 @@
       <button type="button" id="m-coop">Jouer à plusieurs</button>
       <button type="button" id="m-marees">Choisir une marée</button>
       <button type="button" id="m-libre">Marée libre</button>
+      <button type="button" id="m-vestiaire">Vestiaire</button>
+      <button type="button" id="m-palmares">Palmarès</button>
       <button type="button" id="m-carnet">Carnet de veille</button>
       <button type="button" id="m-options">Options</button>
     </div>
@@ -81,9 +83,8 @@
   <section id="e-coop" class="ecran coop" hidden>
     <h2>Veille à plusieurs</h2>
     <div class="moi">
-      <div class="gardiens" id="co-gardiens" role="radiogroup" aria-label="Votre gardien"></div>
-      <p id="co-mot"></p>
-      <p class="champ"><label for="co-nom">Surnom</label><input id="co-nom" maxlength="12" autocomplete="off" spellcheck="false"></p>
+      <p id="co-moi"><b></b> <span></span></p>
+      <p class="champ"><label for="co-nom">Surnom</label><input id="co-nom" maxlength="12" autocomplete="off" spellcheck="false"><button type="button" id="co-changer">Changer de gardien</button></p>
     </div>
     <div class="duo" id="co-choix">
       <article><h3>Vous invitez</h3><p>Un code de cinq lettres s’affiche. Donnez-le à vos amis, jusqu’à trois.</p><button type="button" id="co-ouvrir" class="fort">Ouvrir une partie</button></article>
@@ -107,6 +108,24 @@
     <div class="choix"><button type="button" id="co-menu">Menu</button></div>
   </section>
 
+  <section id="e-vestiaire" class="ecran coop vestiaire" hidden>
+    <h2>Vestiaire</h2>
+    <div class="gardiens" id="ve-gardiens" role="radiogroup" aria-label="Votre gardien"></div>
+    <p id="ve-mot"></p>
+    <p class="champ"><label for="ve-nom">Surnom</label><input id="ve-nom" maxlength="12" autocomplete="off" spellcheck="false"></p>
+    <div class="choix"><button type="button" id="ve-ok" class="fort">Prendre ce gardien</button></div>
+  </section>
+
+  <section id="e-palmares" class="ecran voile" hidden>
+    <h2>Palmarès</h2>
+    <div class="grade" id="pa-grade"><p></p><div class="barre"><i></i></div><p></p></div>
+    <p class="champ"><label for="pa-tri">Marée</label><select id="pa-tri"></select></p>
+    <table class="palmares"><thead><tr><th scope="col">Rang</th><th scope="col">Équipe</th><th scope="col">Marée</th><th scope="col">Tenue</th><th scope="col">Points</th></tr></thead><tbody id="pa-lignes"></tbody></table>
+    <p id="pa-vide">Aucune veille notée ici pour l’instant.</p>
+    <p class="avis">Ce palmarès est gardé dans ce navigateur, sur cet appareil.</p>
+    <div class="choix"><button type="button" id="pa-menu" class="fort">Menu</button></div>
+  </section>
+
   <section id="e-marees" class="ecran voile" hidden>
     <h2>Choisir une marée</h2>
     <p>Toutes sont ouvertes : commencez par celle que vous voulez.</p>
@@ -124,6 +143,7 @@
 
   <section id="e-mort" class="ecran noir" hidden>
     <h2 id="d-titre"></h2><p id="d-texte"></p><p class="conseil" id="d-conseil"></p>
+    <div class="points" id="d-points" hidden></div>
     <p class="patience" hidden>L’hôte relance la veille quand il est prêt.</p>
     <div class="choix"><button type="button" id="d-encore" class="fort">Reprendre cette marée</button><button type="button" id="d-menu">Menu</button></div>
   </section>
@@ -131,6 +151,7 @@
   <section id="e-gagne" class="ecran noir" hidden>
     <h2 id="g-titre">Basse mer</h2>
     <article class="feuille" id="g-page"></article>
+    <div class="points" id="g-points" hidden></div>
     <p class="patience" hidden>L’hôte choisit la marée suivante.</p>
     <div class="choix"><button type="button" id="g-suite" class="fort">Marée suivante</button><button type="button" id="g-menu">Menu</button></div>
   </section>

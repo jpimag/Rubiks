@@ -810,7 +810,9 @@
         s.cadrans.air = (() => { const avant = g.children.length, f = cadran('AIR', -2.42, 1.33, -2.08, 0.115, '#c2452c'); g.children[avant].rotation.set(0, 0, 0); return f; })();
       }
       // projecteurs de coursive
-      s.projos = {}; for (const c of [-1, 1]) { const q = met('projecteur', c * (L - 0.24), 1.62, -1.6, c * 1.95, g, { color: 0xcfd6c0 }); q.scale.setScalar(1.15); q.rotation.z = 0; segment(V(c * L, 1.45, -1.6), V(c * (L - 0.24), 1.47, -1.6), 0.025, 0.02, fonte, g, 8); s.projos[c < 0 ? 'g' : 'd'] = q; }
+      s.projos = {}; for (const c of [-1, 1]) { const q = met('projecteur', c * (L - 0.24), 1.62, -1.6, -c * 2.32, g, { color: 0xcfd6c0 }); q.scale.setScalar(1.15); q.rotation.order = 'YXZ'; q.rotation.x = -0.12; // la vitre vers la coursive, par l'encadrement de la porte
+        { const b = Modeles.geometrie('projecteur'); b.computeBoundingBox(); const z = b.boundingBox.min.z, y = (b.boundingBox.min.y + b.boundingBox.max.y) / 2 - 0.03, v = new THREE.Mesh(new THREE.CircleGeometry(0.078, 26), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })), f = Creatures.faisceau(0.85, 3.4); v.position.set(0, y, z - 0.004); f.position.set(0, y, z); f.rotation.y = PI; q.add(v, f);
+          q.userData.allumer = (k) => { v.visible = f.visible = k > 0.01; v.material.color.setRGB(2.6 * k, 2.4 * k, 1.9 * k); f.material.uniforms.f.value = 0.3 * k; }; q.userData.allumer(0); } segment(V(c * L, 1.45, -1.6), V(c * (L - 0.24), 1.47, -1.6), 0.025, 0.02, fonte, g, 8); s.projos[c < 0 ? 'g' : 'd'] = q; }
       // conduites et rivets
       tuyau(g, [[-L + 0.15, 0, -2.05], [-L + 0.15, 2.48, -2.05], [L - 0.15, 2.48, -2.05], [L - 0.15, 0, -2.05]], 0.06);
       tuyau(g, [[-2.9, 0, -2.1], [-2.9, 2.28, -2.1], [-1.5, 2.28, -2.1], [-1.5, h, -2.1]], 0.035, T('cuivre', 1, 4, { metalness: 0.7 }));
@@ -872,7 +874,7 @@
       const objet = (id, p, cote, o) => { const m = new THREE.Mesh(new THREE.TorusGeometry(cote || 0.1, 0.007, 8, 28), s.phos); m.position.set(...(o.anneau || p)); if (o.tourne) m.rotation.set(...o.tourne); if (cote !== 0) g.add(m); s.objets.push(Object.assign({ id, p: V(...p), portee: 1.75, large: 0.3 }, o)); };
       objet('ecoutille', [-2.62, 1.0, 0.92], 0.13, { tourne: [PI / 2, 0, 0], anneau: [-2.62, 1.04, 0.92], large: 0.42 });
       objet('ecoutille', [-L + 0.14, 1.12, ZP], 0, { porte: true, large: 0.85, portee: 1.7 });
-      objet('projG', [-L + 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [-L + 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
+      objet('projG', [-L + 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [-L + 0.42, 1.62, -1.56], tenir: true, large: 0.48 });
       objet('projD', [L - 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [L - 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
       objet('soufflet', [-2.42, 0.92, -1.86], 0, { tenir: true, large: 0.42 });
       objet('rateau', [2.45, 0.62, -1.9], 0, { large: 0.45 });

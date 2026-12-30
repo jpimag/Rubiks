@@ -156,6 +156,8 @@
     patte: (k, pan) => { souffle('bandpass', 3200 + Math.random() * 900, 2100, 8, 0.03, 0.4 * k, { pan, echo: 0.5 }); note('triangle', 1900 + Math.random() * 500, 900, 0.03, 0.05 * k, { pan, echo: 0.5 }); },
     // --- ambiance ---
     grincement: (k, pan) => grince({ d: 1.6 + Math.random() * 2.4, v0: 26 + Math.random() * 50, v1: 14 + Math.random() * 90, gl: 0.86 + Math.random() * 0.3, vol: 0.5 * k, pan, echo: 1.1, res: [[340 + Math.random() * 160, 18, 0.5], [880 + Math.random() * 260, 24, 0.5], [1500 + Math.random() * 500, 26, 0.3], [2700, 20, 0.12]] }),
+    // ébloui : le métal qui se cabre, un râle qui remonte, et l'air qui s'échappe du casque
+    ebloui: (k, pan) => { const o = { pan, echo: 0.7 }; grince({ d: 0.75, v0: 260, v1: 95, gl: 0.8, vol: 0.4 * k, pan, echo: 1, res: [[620, 16, 0.6], [1480, 22, 0.4], [2700, 20, 0.2]] }); souffle('bandpass', 900, 300, 1.8, 0.8, 0.8 * k, Object.assign({ att: 0.03 }, o)); note('sawtooth', 128, 52, 0.7, 0.13 * k, Object.assign({ att: 0.02 }, o)); for (let i = 0; i < 9; i++) { const f = 300 + Math.random() * 600; note('sine', f, f * 1.7, 0.07, 0.07 * k, Object.assign({ dans: 0.15 + i * 0.07 + Math.random() * 0.05 }, o)); } },
     charniere: (k, pan) => grince({ d: 0.9 + Math.random() * 0.9, v0: 90 + Math.random() * 60, v1: 210 + Math.random() * 120, gl: 1.25, vol: 0.32 * k, pan, echo: 1.2, res: [[1250, 22, 0.5], [2150, 30, 0.5], [3300, 24, 0.25]] }),
     bois: (k, pan) => grince({ d: 0.5 + Math.random() * 0.6, v0: 34, v1: 20, gl: 0.92, vol: 0.5 * k, pan, echo: 0.7, res: [[210, 9, 0.6], [470, 11, 0.5], [960, 9, 0.2]] }),
     chaine: (k, pan) => { for (let i = 0; i < 9; i++) metal(1500 + Math.random() * 1700, 0.16, 0.035 * k, { pan, echo: 0.9, dans: i * 0.11 + Math.random() * 0.09 }); },

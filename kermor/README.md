@@ -10,8 +10,8 @@ Tenir de la pleine mer à la basse mer (4 minutes). On visite d'abord la cabine 
 
 | Pensionnaire | Arrive par | Parade |
 | --- | --- | --- |
-| Anselme, Odile et Firmin, les scaphandriers | l'écoutille bâbord | garder l'écoutille fermée jusqu'à ce que tous les pas s'éloignent |
-| La Vive, dans le tube à l'écart de la galerie | l'écoutille bâbord, en courant | surveiller l'eau de son tube ; au cri, fermer sans attendre |
+| Anselme, Odile et Firmin, les scaphandriers | l'écoutille bâbord | tenir le projecteur bâbord deux secondes, ou garder l'écoutille fermée jusqu'à ce que tous les pas s'éloignent |
+| La Vive, dans le tube à l'écart de la galerie | l'écoutille bâbord, en courant | surveiller l'eau de son tube ; au cri, fermer sans attendre (la lumière ne l'arrête pas) |
 | Lison, la baudroie | tribord, porte cassée | lampe coupée et personne au moniteur, longtemps |
 | Coquette, le crabe | le conduit du plafond | tenir la vanne de vapeur jusqu'à ce qu'elle lâche |
 | Dame Gelée, la méduse | le hublot | ne pas la regarder |
@@ -21,6 +21,20 @@ Tenir de la pleine mer à la basse mer (4 minutes). On visite d'abord la cabine 
 De temps en temps, l'image des caméras noircit : il faut aller marteler la touche **R** de l'ordinateur, au fond de la cabine.
 
 L'écoutille fermée use beaucoup la batterie, la lampe presque pas.
+
+## Le projecteur bâbord
+
+À droite de l'écoutille. Tant qu'on tient **E**, il éclaire la coursive : les scaphandriers qui s'y trouvent s'arrêtent, se protègent le casque, puis font demi-tour au bout d'une seconde et demie à deux secondes et demie, porte ouverte ou fermée, même s'ils sont deux. Un anneau montre où l'on en est ; on peut regarder la porte sans lâcher. Lâché trop tôt, l'effet retombe. Si l'un d'eux se penche déjà dans la cabine, la lumière le ralentit, mais il faut faire vite. Ils s'y habituent un peu à chaque fois. Dehors, elle met aussi fin à une poursuite dans la coursive. L'écoutille reste la seule parade contre La Vive.
+
+## Points et palmarès
+
+Chaque veille rapporte des points, tenue ou perdue : le temps passé (600 pour une nuit entière), les scaphandriers éblouis (40), les pensionnaires repoussés (30), le générateur relancé (60), les caméras rétablies (30), les étoiles décollées (15), les accumulateurs rapportés (40), les gardiens relevés (50). Une marée tenue ajoute 500 points et 3 par pour cent de batterie restante. Le tout est multiplié par la difficulté : de 1 (première marée) à 2,5 (sixième), et de 0,1 à 3 en marée libre selon les réglages. En équipe, l'hôte compte et tout le monde touche le même total.
+
+Les points s'ajoutent et donnent un grade, de Mousse à Gardien de Kermor. Le **Palmarès** garde les cinquante meilleures veilles, à trier par marée. Tout reste dans le navigateur, sur l'appareil : aucun score n'est envoyé ailleurs. Dans Firefox, la sauvegarde est liée à l'emplacement du fichier : garder le même nom et le même dossier d'une version à l'autre pour ne rien perdre.
+
+## Vestiaire
+
+Dix gardiens au choix, tous ouverts dès le début : Yann, Soizic, Titouan, Gwenaël, ses jumeaux Malo (ciré jaune) et Ronan (marinière), la Statue de bronze, Goulven le gardien de phare, Fañch le patron pêcheur, Maïwenn la pêcheuse à pied. Le gardien choisi attend au menu et regarde le jour se lever sur la jetée quand la marée est tenue ; à plusieurs, les autres le voient partout. Chacun le sien : si deux joueurs arrivent avec le même, le second en reçoit un autre.
 
 ## Le générateur
 
@@ -91,7 +105,7 @@ node build.js                    # génère dist/minuit-a-kermor.html
 - `src/creatures.js`, `src/gardiens.js`, `src/rooms.js`, `src/textures.js` : pensionnaires, joueurs, décors, matières
 - `src/shaders.js` : houle, océan, ciel, brume et lumière diffusée, débordement des lumières, ombres de contact, murs ruisselants
 - `src/acteurs.js` : mise en scène des déplacements et poursuites ; `src/audio.js` : synthèse sonore ; `src/textes.js` : scénario et crédits
-- `outils/` : préparation des modèles (`recuire.py` refait un scan avec moins de triangles et une texture recuite, `modeles.mjs` allège, articule et range selon `recettes.mjs`, `matieres.py` prépare les surfaces). Les fichiers d'origine ne sont pas dans le dépôt.
+- `outils/` : préparation des modèles (`recuire.py` refait un scan avec moins de triangles et une texture recuite, `modeles.mjs` allège, articule et range selon `recettes.mjs`, `matieres.py` prépare les surfaces, `pecheuse.py` nettoie le modèle de Maïwenn, `tenues.py` découpe les vêtements de Gwenaël que le jeu reteint pour ses jumeaux). Les fichiers d'origine ne sont pas dans le dépôt.
 - `vendor/` : three.js r160 (licence MIT) et polices Limelight, Barlow Semi Condensed, Kalam (licence SIL OFL)
 
 ## Origine des modèles
@@ -108,7 +122,10 @@ Tous ont été modifiés pour le jeu : allégés, retexturés, articulés, assem
 | Coquette | [Crab mountain](https://sketchfab.com/3d-models/ac8fa79586f84c84a8a55dd86b7a2e2f) | pro100voron | CC BY 4.0 |
 | masques | [Porcelain Mask](https://sketchfab.com/3d-models/596d7fbddfdd4cbab5a81878e1bd7741) | sleepwalker77 | CC BY 4.0 |
 | Titouan | [Firefighter](https://sketchfab.com/3d-models/9f45580a3e3f4f10a9918fbb89307e84) | teacherap123 | CC BY 4.0 |
-| Gwenaël | ['The Old Fisherman of Greystone Cove'](https://sketchfab.com/3d-models/35d29e58d21b4380bac081949b898c81) | Simon | CC BY 4.0 |
+| Gwenaël, Malo, Ronan, la Statue | ['The Old Fisherman of Greystone Cove'](https://sketchfab.com/3d-models/35d29e58d21b4380bac081949b898c81) | Simon | CC BY 4.0 |
+| Goulven | [Lighthouse Keeper](https://sketchfab.com/3d-models/2e52963f895a427a8845021ae2ca3885) | jeffeastin | CC BY 4.0 |
+| Fañch | [Old Man Character Concept \[MESHY\]](https://sketchfab.com/3d-models/bb6b14d763034643815e725236e65d6e) | Ethan Cox | CC BY 4.0 |
+| Maïwenn | [Old Fisherwoman](https://sketchfab.com/3d-models/3af21f2e25374e6787ec2f57c7d1855c) | angemturc | CC BY 4.0 |
 | Yann | [Worker talk animation](https://sketchfab.com/3d-models/620e27e5126f40d080c5d4bffab9eedb) | Bazsi1986 | CC BY 4.0 |
 | Soizic | [Hazmat suit with rig](https://sketchfab.com/3d-models/e8ebf955f90e450f8b1d03074ce6d671) | Evanbl | CC BY 4.0 |
 | ordinateur | [Retro CRT Computer (1990s Desktop PC)](https://sketchfab.com/3d-models/ea9faf1298d24497b916c27a4ea38636) | MadeByYeshe | CC BY 4.0 |

@@ -44,14 +44,37 @@
     return (geos[nom] = g);
   }
 
-  // extra : réglages en plus (color, roughness, metalness, emissiveIntensity, side…)
+  // Vêtements reteints : un masque dit où sont le bonnet (rouge), la salopette (vert) et la
+  // chemise (bleu, avec les rayures). On garde les plis de la photo, on change la couleur.
+  const lin = (c) => new THREE.Color(c);
+  function reteindre(m, nom, q) {
+    if (q === 'bronze') { // la photo ne sert plus que de relief : creux sombres, bosses vert-de-gris
+      m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { float l = pow(clamp(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)) / .5, 0., 1.), .7), c = fract(sin(dot(floor(vMapUv * 90.), vec2(12.9, 78.2))) * 43758.5) * .12;
+          diffuseColor.rgb = mix(vec3(.035, .04, .026), mix(vec3(.11, .085, .035), vec3(.07, .185, .14), smoothstep(.18, .75, l + c)), smoothstep(.0, .5, l + c)); }`); };
+      m.customProgramCacheKey = () => 'bronze'; return;
+    }
+    const masque = images[nom + '_tenuetc']; masque.colorSpace = THREE.NoColorSpace; const u = { tenueM: { value: masque }, tBonnet: { value: lin(q.bonnet) }, tSalopette: { value: lin(q.salopette) }, tChemise: { value: lin(q.chemise) }, tRaie: { value: lin(q.raie === undefined ? q.chemise : q.raie) } };
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, u);
+      s.fragmentShader = 'uniform sampler2D tenueM; uniform vec3 tBonnet, tSalopette, tChemise, tRaie;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 q = texture2D(tenueM, vMapUv).rgb; float l = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
+          diffuseColor.rgb = mix(diffuseColor.rgb, tBonnet * min(1.7, l / .15), smoothstep(.3, .7, q.r));
+          diffuseColor.rgb = mix(diffuseColor.rgb, tSalopette * min(1.7, l / .085), smoothstep(.3, .7, q.g));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(tRaie, tChemise, smoothstep(.62, .84, q.b)) * min(1.25, l / .45), smoothstep(.16, .4, q.b)); }`);
+    };
+    m.customProgramCacheKey = () => 'tenue';
+  }
+
+  // extra : réglages en plus (color, roughness, metalness, emissiveIntensity, side, tenue…)
   function matiere(nom, extra) {
     const cle = nom + JSON.stringify(extra || {}); if (mats[cle]) return mats[cle];
     const f = fiches[nom], im = (c) => images[nom + c], o = { map: im('tc'), metalness: f.metal || 0, roughness: f.rug === undefined ? 0.8 : f.rug };
     if (im('tn')) { o.normalMap = im('tn'); o.normalScale = new THREE.Vector2(1, -1); }
     if (im('to')) { o.roughnessMap = o.metalnessMap = o.aoMap = im('to'); o.metalness = o.roughness = 1; }
     if (im('te')) { o.emissiveMap = im('te'); o.emissive = 0xffffff; o.emissiveIntensity = 1; }
-    return (mats[cle] = new THREE.MeshStandardMaterial(Object.assign(o, extra)));
+    const { tenue, ...reste } = extra || {}, m = mats[cle] = new THREE.MeshStandardMaterial(Object.assign(o, reste)); if (tenue) reteindre(m, nom, tenue);
+    return m;
   }
 
   function creer(nom, extra) {

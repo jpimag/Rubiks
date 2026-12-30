@@ -79,6 +79,12 @@
   // penche dans la cabine : ENTREE secondes pour lui fermer la porte au nez.
   const ENTREE = 2.8;
 
+  // Le projecteur de bâbord, à côté de l'écoutille. Tant qu'il éclaire la coursive, les
+  // scaphandriers qui s'y trouvent n'avancent plus ; au bout de « duree » secondes ils
+  // tournent les talons, porte ouverte ou fermée. Ils s'y habituent un peu à chaque fois,
+  // et la lumière lâchée trop tôt s'oublie. La Vive, elle, ne regarde rien.
+  const PHARE = { duree: (n, vus) => Math.min(2.4, (1.25 + n * 0.04) * (1 + 0.1 * Math.min(vus || 0, 4))), oubli: 0.4, frein: 0.2, recul: 0.4 };
+
   // La Vive, seule dans le quatrième tube. À chaque tic réussi, son eau baisse d'un
   // cran ; au dernier, la vitre éclate et elle court d'une traite jusqu'à bâbord.
   const VIVE = {
@@ -145,7 +151,7 @@
 
   const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 
-  const plongeur = (nom) => ({ nom, lieu: 'galerie', eveil: false, tic: TICS.plongeur, de: 0, porte: 0, entre: 0, penche: false, coup: 0, exige: 0, frappes: 0, traque: null });
+  const plongeur = (nom) => ({ nom, lieu: 'galerie', eveil: false, tic: TICS.plongeur, de: 0, porte: 0, entre: 0, penche: false, coup: 0, exige: 0, frappes: 0, traque: null, ebloui: 0, vus: 0 });
 
   const gardien = (j, i) => ({ id: j.id === undefined ? i : j.id, nom: j.nom || 'yann', x: 0, z: 0, yaw: 0, pit: 0, pas: 0, debout: true, moniteur: false, face: false, projo: null, vapeur: false, souffle: false, aide: null, emprise: 0, releve: 0, chutes: 0, lieu: 'cabine', torche: false, cache: false, accu: false, oeuvre: null, elan: 0 });
 
@@ -197,6 +203,7 @@
       repos: { gene: 9, signal: 9 }, // secondes depuis le dernier coup
       clapet: 0, // secondes restantes : conduits fermés du côté de l'atelier
       manege: 0, // secondes restantes : le manège tourne et rappelle Lison
+      faits: { eblouis: 0, repousses: 0, relances: 0, reparees: 0, etoiles: 0, accus: 0, releves: 0 }, // ce qui rapporte des points
     };
     const g = alea((o.graine === undefined ? 1 : o.graine) ^ 0x5bd1e995); // un autre tirage : les trajets restent les mêmes
     for (let i = 0; i < ACCU.nombre; i++) poser(s, g);
@@ -343,7 +350,7 @@
   function repartir(s, par, ev) {
     if (EQUIPE.includes(par)) {
       const a = s.equipe[EQUIPE.indexOf(par)];
-      Object.assign(a, { lieu: 'atelier', tic: TICS.plongeur * 1.6, porte: 0, penche: false, coup: 0, frappes: 0, traque: null });
+      Object.assign(a, { lieu: 'atelier', tic: TICS.plongeur * 1.6, porte: 0, penche: false, coup: 0, frappes: 0, traque: null, ebloui: 0 });
       ev.push({ type: 'plongeurRepart', nom: par, lieu: a.lieu });
     } else if (par === 'vive') Object.assign(s.vive, { i: 0, course: 0, tic: TICS.vive * 2 });
     else if (par === 'lison') Object.assign(s.lison, { lieu: 'tunnel', tic: TICS.lison * 2, colere: 0, calme: 0, traque: null });
@@ -446,6 +453,7 @@
     if (!libre(s, j) || !j.accu || j.lieu !== 'cabine' || s.panne) return false;
     j.accu = false;
     s.batterie = Math.min(100, s.batterie + ACCU.gain);
+    s.faits.accus++;
     return true;
   }
   function cacher(s, id, oui) {
@@ -465,7 +473,7 @@
       s.oeuvres[nom] = 0;
       for (const j of s.joueurs) if (j.oeuvre === nom) j.oeuvre = null;
       if (nom === 'tube') { if (!s.vive.course) Object.assign(s.vive, { i: 0, tic: TICS.vive * 2.5 }); }
-      else if (nom === 'gene') { ev.push({ type: 'oeuvre', nom, cale: s.gene.cale }); if (s.gene.cale) s.batterie = Math.min(100, s.batterie + GENE.regain); s.gene = { k: 1, cale: false, tenue: tenue(s, s.rnd) }; for (const j of s.joueurs) j.souffle = false; if (s.lison.lieu === 'seuil') s.lison.colere = 0; continue; }
+      else if (nom === 'gene') { ev.push({ type: 'oeuvre', nom, cale: s.gene.cale }); if (s.gene.cale || s.gene.k < 0.5) s.faits.relances++; if (s.gene.cale) s.batterie = Math.min(100, s.batterie + GENE.regain); s.gene = { k: 1, cale: false, tenue: tenue(s, s.rnd) }; for (const j of s.joueurs) j.souffle = false; if (s.lison.lieu === 'seuil') s.lison.colere = 0; continue; }
       else s[nom] = o.effet;
       ev.push({ type: 'oeuvre', nom });
     }
@@ -483,6 +491,7 @@
         v.debout = true;
         v.releve = 0;
         for (const j of s.joueurs) if (j.aide === v.id) j.aide = null;
+        s.faits.releves++;
         ev.push({ type: 'releve', id: v.id });
       }
     }
@@ -613,7 +622,7 @@
     const j = joueur(s, id), q = s.etoiles.l.find((o) => o.id === qui);
     if (!q || !j || !j.debout || !j.moniteur || !regarde(s, q.cam) || s.fin || q.t < 0) return false;
     q.coups += coup(j); q.h = 0;
-    if (q.coups >= MARTEAU.etoile) s.etoiles.l = s.etoiles.l.filter((o) => o !== q);
+    if (q.coups >= MARTEAU.etoile) { s.etoiles.l = s.etoiles.l.filter((o) => o !== q); s.faits.etoiles++; }
     return true;
   }
   // Sur la manivelle du générateur (dans le hall) ou sur la touche de l'ordinateur (dans la
@@ -663,6 +672,7 @@
     }
     if (o.k >= ORGUE.rappel) {
       q.reste = 0;
+      s.faits.repousses++;
       ev.push({ type: 'octaveRendort' });
       return;
     }
@@ -680,7 +690,7 @@
   function signal(s, dt, ev) {
     const g = s.signal;
     if (s.gene.cale) { g.r = 0; return; } // tout est éteint : rien ne se dégrade
-    if (g.r >= 1 && retablir(s)) { ev.push({ type: 'signalRetabli' }); return; }
+    if (g.r >= 1 && retablir(s)) { s.faits.reparees++; ev.push({ type: 'signalRetabli' }); return; }
     if (s.repos.signal > MARTEAU.repos) g.r = Math.max(0, g.r - dt * MARTEAU.perte);
     if (!g.panne) {
       g.proch -= dt;
@@ -711,6 +721,7 @@
         v.i = 0;
         v.tic = TICS.vive * 1.5;
         s.eau = borne(s.eau + 3 + 2 * Math.min(4, v.coups), 0, 99);
+        s.faits.repousses++;
         ev.push({ type: 'viveCogne', n: v.coups });
       } else perdre(s, 'vive', ev, 'porte');
       return;
@@ -755,10 +766,26 @@
     ev.push({ type: 'plongeurPorte', nom: a.nom });
   }
 
+  // La lumière du projecteur dans le casque. Renvoie true s'il vient de faire demi-tour.
+  function eblouir(s, a, n, dt, ev) {
+    const pris = s.projG && (a.lieu === 'porte' || a.lieu === 'babord');
+    if (!pris) { a.ebloui = Math.max(0, a.ebloui - dt * PHARE.oubli); return false; }
+    a.ebloui += dt / PHARE.duree(n, a.vus);
+    if (a.ebloui < 1) return false;
+    const de = a.lieu;
+    a.lieu = tirer(s, [['atelier', 0.45], ['hall', 0.35], ['galerie', 0.2]]);
+    Object.assign(a, { ebloui: 0, vus: a.vus + 1, tic: TICS.plongeur * 1.4, porte: 0, penche: false, coup: 0, frappes: 0, traque: null });
+    s.faits.eblouis++;
+    ev.push({ type: 'plongeurEbloui', nom: a.nom, de, lieu: a.lieu });
+    if (a.lieu === 'galerie') dormir(a, ev);
+    return true;
+  }
+
   // Un scaphandrier fait sa ronde au hasard des salles. Seule l'écoutille l'arrête,
   // et il s'acharne : elle doit rester fermée jusqu'à ce que ses pas s'éloignent.
   function ronde(s, a, dt, ev) {
     const n = niveau(s, 'galerie'), nom = a.nom;
+    if (eblouir(s, a, n, dt, ev)) return;
     if (chasse(a)) return;
     if (a.lieu === 'porte') {
       if (s.ecoutille) {
@@ -770,6 +797,7 @@
           ev.push({ type: 'plongeurFrappe', nom, n: a.frappes });
         }
         if (a.coup >= a.exige) {
+          s.faits.repousses++;
           a.lieu = tirer(s, [['babord', 0.15], ['atelier', 0.35], ['hall', 0.2], ['galerie', 0.3]]);
           a.tic = TICS.plongeur;
           ev.push({ type: 'plongeurRepart', nom, lieu: a.lieu });
@@ -782,7 +810,13 @@
           a.coup = Math.max(0, a.coup - dt * 0.6);
           a.frappes = Math.floor(a.coup / 1.6);
         }
-        if (a.porte > 0) a.porte -= dt;
+        if (s.projG && a.penche) {
+          // en pleine figure : il se redresse, à condition d'éclairer à temps
+          a.entre -= dt * PHARE.frein;
+          if (a.ebloui >= PHARE.recul) { a.penche = false; a.entre = ENTREE; a.porte = 0.6; }
+          if (a.entre <= 0) perdre(s, nom, ev, 'porte');
+        } else if (s.projG) return;
+        else if (a.porte > 0) a.porte -= dt;
         else {
           if (!a.penche) {
             a.penche = true;
@@ -794,6 +828,7 @@
       }
       return;
     }
+    if (s.projG && a.lieu === 'babord') return; // cloué sur place par la lumière
     // Une caméra braquée le gêne, le bruit de la pompe l'attire.
     const malus = (surveille(s, a.lieu) ? n * 0.5 : 0) - (s.pompe ? 4 : 0);
     if (!tic(s, 'galerie', dt, malus, a)) return;
@@ -838,6 +873,7 @@
         l.lieu = tirer(s, [['tribord', 0.2], ['tunnel', 0.5], ['grotte', 0.3]]);
         l.tic = TICS.lison;
         l.colere = l.calme = 0;
+        s.faits.repousses++;
         ev.push({ type: 'lisonRepart', lieu: l.lieu });
       }
       return;
@@ -868,6 +904,7 @@
         c.noeud = tirer(s, [[3, 0.12], [2, 0.33], [6, 0.25], [1, 0.3]]);
         c.tic = TICS.coquette;
         c.brulure = 0;
+        s.faits.repousses++;
         ev.push({ type: 'coquetteFuit' });
       } else if (c.grille <= 0) perdre(s, 'coquette', ev, 'grille');
       return;
@@ -908,6 +945,7 @@
       if (g.reste <= 0) {
         g.i = s.rnd() < 0.5 ? 0 : 1;
         g.tic = TICS.gelee;
+        s.faits.repousses++;
         ev.push({ type: 'geleeRepart' });
       }
       return;
@@ -946,6 +984,23 @@
     return true;
   }
 
+  // Le décompte de fin de partie, le même pour toute l'équipe. Une marée libre vaut ce que
+  // valent ses réglages : tout à zéro, elle ne rapporte presque rien.
+  const POINTS = { temps: 600, tenue: 500, eblouis: 40, repousses: 30, relances: 60, reparees: 30, etoiles: 15, accus: 40, releves: 50, batterie: 3 };
+  const COEFS = [1, 1.2, 1.4, 1.6, 2, 2.5];
+  function coefficient(s, libre) {
+    if (!libre) return COEFS[borne(s.nuit, 1, COEFS.length) - 1];
+    const l = ['galerie', 'vive', 'lison', 'coquette', 'gelee', 'octave', 'gene', 'etoile'], m = l.reduce((a, k) => a + borne(s.niveaux[k] || 0, 0, 20), 0) / l.length;
+    return Math.round((0.1 + m * 0.145) * 10) / 10;
+  }
+  function points(s, libre) {
+    const part = borne(s.t / s.duree, 0, 1), gagne = !!(s.fin && s.fin.gagne), l = [['temps', part, Math.round((part * POINTS.temps) / 10) * 10]];
+    for (const k in s.faits) if (s.faits[k] > 0) l.push([k, s.faits[k], s.faits[k] * POINTS[k]]);
+    if (gagne) { const b = Math.round(s.batterie); if (b > 0) l.push(['batterie', b, b * POINTS.batterie]); l.push(['tenue', 1, POINTS.tenue]); }
+    const coef = coefficient(s, libre);
+    return { lignes: l, coef, total: Math.round(l.reduce((a, q) => a + q[2], 0) * coef), gagne, part };
+  }
+
   // Copie transmissible aux autres gardiens (sans le tirage au sort).
   function photo(s) {
     const o = Object.assign({}, s);
@@ -955,8 +1010,8 @@
   }
 
   root.Kermor = {
-    DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, SIGNAL, RELEVE, DEHORS, CACHETTES, ACCUS, ACCU, OEUVRES, PISTES, GENE, ORGUE, OCTAVE, ETOILES, MARTEAU, ENTREES,
-    create, step, bascule, tenir, asseoir, sonner, retablir, ajouter, retirer, joueur, debout, dedans, photo,
+    DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, PHARE, SIGNAL, RELEVE, DEHORS, CACHETTES, ACCUS, ACCU, OEUVRES, PISTES, GENE, ORGUE, OCTAVE, ETOILES, MARTEAU, ENTREES,
+    POINTS, points, create, step, bascule, tenir, asseoir, sonner, retablir, ajouter, retirer, joueur, debout, dedans, photo,
     traquer, mener, attraper, placer, prendre, brancher, cacher,
     maree, niveau, ou, avance, approche, courant, eclairee, utile, bouchee, decoller, frapper, dehors, appareils, consommation,
   };

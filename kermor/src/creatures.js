@@ -51,6 +51,7 @@
     penche: { t: [0.35, -0.3, 0.28], b: [[-0.45, 0.25, 0.5], [-0.2, 0.2, 0.35]], c: [0.42, 0.14], j: [-0.18, 0.3, -0.1, 0.25] },
     guette: { t: [-0.22, 0, -0.32], b: [[0.1, 0.16, 0.12], [0.05, 0.14, 0.12]], c: [0.05, -0.05], j: [0.02, 0, -0.04, 0.05] },
     frappe: { t: [0.1, 0, 0.18], b: [[-1.6, 0.2, 0.9], [-0.2, 0.2, 0.4]], c: [0.14, 0], j: [-0.15, 0.2, 0.1, 0.1] },
+    ebloui: { t: [0.3, 0.42, 0.22], b: [[-1.3, -0.22, 1.75], [-1.0, -0.12, 1.95]], c: [-0.2, 0.12], j: [-0.3, 0.3, 0.22, 0.12] },
     attaque: { t: [0.05, 0, 0.1], b: [[-1.75, 0.35, 0.45], [-1.6, 0.35, 0.5]], c: [0.4, 0], j: [-0.5, 0.4, 0.3, 0.3] },
     // gardiens
     tient: { t: [0.05, 0, 0], b: [[-0.2, 0.1, 0.5], [-1.25, 0.1, 0.35]], c: [0.1, 0], j: [0, 0, 0, 0] },
@@ -526,5 +527,11 @@
     };
   }
 
-  window.Creatures = { scaphandre, TENUES, POSES, articuler, vive, baudroie, crabe, meduse, pieuvre, etoile, visage, maille, tube, segment, deforme, hasard, V };
+  // Un rai de lumière vers +z : un cône creux, plus clair de face que de profil. « f » règle sa force.
+  function faisceau(r, l) {
+    const g = new THREE.ConeGeometry(r, l, 26, 1, true); g.translate(0, -l / 2, 0); g.rotateX(-Math.PI / 2);
+    return new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { f: { value: 0.16 }, l: { value: l } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'uniform float l; varying float d; varying vec3 n, v; void main(){ d = position.z / l; vec4 m = modelViewMatrix * vec4(position, 1.); v = -m.xyz; n = normalMatrix * normal; gl_Position = projectionMatrix * m; }', fragmentShader: 'uniform float f; varying float d; varying vec3 n, v; void main(){ float k = abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(vec3(1., .93, .78) * f * k * k * (1. - d) * (1. - d), 1.); }' }));
+  }
+
+  window.Creatures = { faisceau, scaphandre, TENUES, POSES, articuler, vive, baudroie, crabe, meduse, pieuvre, etoile, visage, maille, tube, segment, deforme, hasard, V };
 })();

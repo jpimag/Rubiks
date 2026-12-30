@@ -589,8 +589,9 @@ test('générateur calé, l’orgue se remplit au soufflet à main, debout dans 
 
 // Gardien simulé : il marche d'un appareil à l'autre, avec un délai de réaction
 // et des oublis. Mêmes distances que dans la cabine du jeu.
-const PLACES = { moniteur: [0.18, -1.05], roue: [-2.1, 0.75], tableau: [2.15, -1.35], ordinateur: [0.75, 2.6], pompe: [-2.3, 2.55], vanne: [2.95, 2.75], soufflet: [-2.3, -1.2] };
-function joueur(nuit, graine, reflexe, oubli) {
+const PLACES = { projecteur: [-2.85, -1.3], moniteur: [0.18, -1.05], roue: [-2.1, 0.75], tableau: [2.15, -1.35], ordinateur: [0.75, 2.6], pompe: [-2.3, 2.55], vanne: [2.95, 2.75], soufflet: [-2.3, -1.2] };
+// phare : devant un scaphandrier, il éclaire la coursive au lieu de fermer l'écoutille.
+function joueur(nuit, graine, reflexe, oubli, phare) {
   const s = K.create({ nuit, graine }), j = s.joueurs[0];
   const rnd = (() => { let x = graine * 7919 + 13; return () => ((x = (x * 48271) % 2147483647) / 2147483647); })();
   const vu = {}, dt = 0.05;
@@ -628,7 +629,9 @@ function joueur(nuit, graine, reflexe, oubli) {
     if (x && cadence()) K.decoller(s, 0, (s.etoiles.l.find((q) => q.cam === s.cam && q.t > 0.4 && q.reste > 0) || {}).id);
     K.tenir(s, 0, s.gene.cale ? { vapeur: false, souffle: false } : { vapeur: false }); if (!s.gene.cale || s.orgue.k >= 0.95) pompe = false;
     if (s.panne) { K.step(s, dt); continue; }
-    if (j.accu && s.batterie < 82 && !a && !c) { if (aller('tableau')) K.brancher(s, 0); }
+    if (j.projo && !(phare && !c && !l && !s.vive.course && s.equipe.some((q) => q.lieu === 'porte'))) K.tenir(s, 0, { projo: null });
+    if (phare && a && !c && !l && !presse && courant && !s.vive.course && !s.ecoutille) { if (aller('projecteur')) K.tenir(s, 0, { projo: 'g' }); }
+    else if (j.accu && s.batterie < 82 && !a && !c) { if (aller('tableau')) K.brancher(s, 0); }
     else if (a && !s.ecoutille) { if (aller('roue')) K.bascule(s, 'ecoutille'); }
     else if (c) { if (aller('vanne')) K.tenir(s, 0, { vapeur: true }); }
     else if (s.gene.cale && s.octave && s.niveaux.octave > 0 && (presse || s.orgue.k < 0.6 || (pompe && s.orgue.k < 0.95))) { pompe = true; if (aller('soufflet')) K.tenir(s, 0, { souffle: true }); }
@@ -657,7 +660,7 @@ if (process.argv.includes('--bilan')) {
       let g = 0, bat = 0;
       const N = 150;
       for (let i = 1; i <= N; i++) {
-        const s = joueur(nuit, i, reflexe, oubli);
+        const s = joueur(nuit, i, reflexe, oubli, process.argv.includes('phare'));
         if (s.fin.gagne) { g++; bat += s.batterie; } else morts[s.fin.par] = (morts[s.fin.par] || 0) + 1;
       }
       console.log(nom, 'nuit', nuit, Math.round((g / N) * 100) + ' %', 'batterie', Math.round(bat / (g || 1)), JSON.stringify(morts));
@@ -665,6 +668,56 @@ if (process.argv.includes('--bilan')) {
   }
   process.exit(0);
 }
+
+// Un scaphandrier posé devant l'écoutille, dans une partie sans autre danger.
+const visiteur = (niv = 8, porte = 8) => { const s = partie({ galerie: 0 }), a = s.equipe[0]; s.niveaux.galerie = niv; s.galerie.tic = 999; Object.assign(a, { eveil: true, lieu: 'porte', porte, entre: K.ENTREE, exige: 6 }); return [s, a]; };
+
+test('le projecteur de bâbord fait partir le scaphandrier à la porte, ouverte ou fermée', () => {
+  for (const ferme of [false, true]) {
+    const [s, a] = visiteur(); s.ecoutille = ferme; K.tenir(s, 0, { projo: 'g' });
+    const ev = avance(s, 1); assert.strictEqual(a.lieu, 'porte'); assert.ok(a.ebloui > 0.5);
+    ev.push(...avance(s, 1)); const e = ev.find((q) => q.type === 'plongeurEbloui');
+    assert.ok(e && e.nom === a.nom && e.de === 'porte' && ['atelier', 'hall', 'galerie'].includes(e.lieu)); assert.strictEqual(s.faits.eblouis, 1); assert.ok(!s.fin);
+  }
+  // sans lumière, au bout du même temps, il est toujours là
+  const [s, a] = visiteur(); avance(s, 2.4); assert.strictEqual(a.lieu, 'porte');
+});
+
+test('ébloui à temps, il se redresse et n’entre pas ; trop tard, il entre', () => {
+  { const [s, a] = visiteur(8, 0); avance(s, 1.2); assert.ok(a.penche); K.tenir(s, 0, { projo: 'g' }); avance(s, 1); assert.ok(!a.penche); avance(s, 1.5); assert.ok(!s.fin && a.lieu !== 'porte'); }
+  { const [s, a] = visiteur(8, 0); avance(s, 2.75); assert.ok(a.penche); K.tenir(s, 0, { projo: 'g' }); avance(s, 1); assert.ok(s.fin && !s.fin.gagne); }
+});
+
+test('lâcher la lumière trop tôt ne suffit pas, et il s’y habitue', () => {
+  const [s, a] = visiteur(); K.tenir(s, 0, { projo: 'g' }); avance(s, 1); const k = a.ebloui; K.tenir(s, 0, { projo: null }); avance(s, 1); assert.ok(a.ebloui < k && a.lieu === 'porte');
+  let avant = 0; for (let i = 0; i < 7; i++) { const d = K.PHARE.duree(8, i); assert.ok(d >= avant && d <= 2.4); avant = d; }
+});
+
+test('la lumière chasse les deux scaphandriers d’un coup, aussi dans la coursive et en pleine poursuite', () => {
+  const [s, a] = visiteur(), b = s.equipe[1]; Object.assign(b, { eveil: true, lieu: 'babord', traque: 0 }); K.tenir(s, 0, { projo: 'g' });
+  const ev = avance(s, 2.4); assert.strictEqual(ev.filter((q) => q.type === 'plongeurEbloui').length, 2); assert.strictEqual(b.traque, null); assert.ok(a.lieu !== 'porte' && b.lieu !== 'babord');
+});
+
+test('le projecteur n’arrête pas La Vive et s’éteint avec le générateur', () => {
+  { const s = partie({ vive: 10 }); s.vive.i = K.VIVE.crans; s.vive.duree = s.vive.course = 6; K.tenir(s, 0, { projo: 'g' }); avance(s, 6.5); assert.ok(s.fin && s.fin.par === 'vive'); }
+  { const [s, a] = visiteur(); s.gene.cale = true; K.tenir(s, 0, { projo: 'g' }); avance(s, 2.4); assert.ok(!s.projG && a.ebloui === 0); }
+});
+
+test('les points récompensent le temps, les gestes, la victoire et la difficulté', () => {
+  const s = K.create({ nuit: 1 }); assert.strictEqual(K.points(s).total, 0);
+  s.t = s.duree / 2; assert.strictEqual(K.points(s).total, 300);
+  s.faits.eblouis = 2; const p = K.points(s); assert.deepStrictEqual(p.lignes[1], ['eblouis', 2, 80]); assert.strictEqual(p.total, 380); assert.ok(!p.gagne);
+  s.fin = { gagne: true }; s.t = s.duree; s.batterie = 50; assert.strictEqual(K.points(s).total, 600 + 80 + 150 + 500);
+  const d = K.create({ nuit: 6 }); d.t = d.duree / 2; assert.strictEqual(K.points(d).total, 750);
+  const zero = K.create({ nuit: 5, niveaux: calme }), dur = K.create({ nuit: 5, niveaux: Object.fromEntries(Object.keys(calme).map((k) => [k, 20])) });
+  for (const q of [zero, dur]) { q.t = q.duree; q.fin = { gagne: true }; }
+  assert.ok(K.points(zero, true).total < 200 && K.points(dur, true).total > 3500);
+});
+
+test('les gestes utiles sont comptés dans les faits de la veille', () => {
+  const tot = {}; for (let i = 1; i <= 40; i++) { const s = joueur(1 + (i % 6), i, 1.1, 0, i % 2); for (const k in s.faits) tot[k] = (tot[k] || 0) + s.faits[k]; }
+  for (const k of ['eblouis', 'repousses', 'relances', 'reparees', 'etoiles', 'accus']) assert.ok(tot[k] > 0, k);
+});
 
 test('chaque nuit est gagnable par un joueur attentif', () => {
   for (let nuit = 1; nuit <= 6; nuit++) {

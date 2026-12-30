@@ -4,21 +4,23 @@
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 8; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 9; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
-  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [] };
+  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], points: 0, palmares: [] };
   try { Object.assign(memo, JSON.parse(localStorage.getItem('kermor') || '{}')); } catch (e) { /* stockage indisponible */ }
   if (!Array.isArray(memo.faites)) memo.faites = [];
   if (!Array.isArray(memo.pages)) memo.pages = [];
-  if (!GA.EQUIPAGE[memo.qui]) memo.qui = 'yann';
+  if (!Object.prototype.hasOwnProperty.call(GA.EQUIPAGE, memo.qui)) memo.qui = 'yann';
+  if (!(memo.points >= 0 && isFinite(memo.points))) memo.points = 0;
+  memo.palmares = (Array.isArray(memo.palmares) ? memo.palmares : []).filter((q) => q && q.p >= 0 && isFinite(q.p) && Array.isArray(q.n));
   if (!EQUIPE.includes(memo.dernier)) memo.dernier = null;
   // sauvegardes d'avant le choix libre des marées
   if (!memo.faites.length) { for (let i = 1; i < memo.nuit; i++) memo.faites.push(i); if (memo.finie) memo.faites.push(5); if (memo.grande) memo.faites.push(6); }
   const garder = () => { try { localStorage.setItem('kermor', JSON.stringify(memo)); } catch (e) { /* idem */ } };
 
   // --- écrans ----------------------------------------------------------------
-  const ECRANS = ['charge', 'menu', 'coop', 'marees', 'intro', 'pause', 'mort', 'gagne', 'carnet', 'options', 'libre'];
+  const ECRANS = ['charge', 'menu', 'coop', 'marees', 'intro', 'pause', 'mort', 'gagne', 'carnet', 'options', 'libre', 'vestiaire', 'palmares'];
   let clavier = false;
   addEventListener('keydown', () => (clavier = true), true); addEventListener('pointerdown', () => (clavier = false), true);
   let ecran = 'charge', retour = 'menu', partie = null, perso = null;
@@ -188,6 +190,8 @@
 
   // Les reflets d'ambiance éclairent tout, même lampe éteinte : on les coupe avec elle.
   let refletsMat = [], reflet = 1;
+  // Un objet arrivé après coup : ses matières rejoignent celles dont on baisse les reflets.
+  function reflechir(o) { if (refletsMat) o.traverse((q) => { for (const m of [].concat(q.material || [])) if (m.isMeshStandardMaterial && !refletsMat.some((r) => r[0] === m)) { refletsMat.push([m, m.envMapIntensity]); m.envMapIntensity *= reflet; } }); }
   function recenser() { const vus = new Map(); scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) vus.set(m, m.envMapIntensity); }); refletsMat = [...vus]; }
   function refleter(k) { if (Math.abs(k - reflet) < 0.004) return; reflet = k; for (const [m, v] of refletsMat) m.envMapIntensity = v * k; }
 
@@ -225,7 +229,7 @@
   }
 
   // --- état d'affichage --------------------------------------------------------
-  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, heurt: 0, mani: 0, manette: 1, pompage: 0, course: 0 };
+  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, ebloui: 0, glace: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, heurt: 0, mani: 0, manette: 1, pompage: 0, course: 0 };
   let temps = 0, dernier = 0;
   // le joueur devant cet écran
   const moi = { id: 0, x: 0, z: 1.3, tenu: null, vise: null, esp: 'cabine', lieu: 'cabine', torche: true, lecture: null };
@@ -252,7 +256,7 @@
 
   const tourner = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   function placer(nomVue, t, dt) {
-    const s = D.salles[nomVue], e = etat(), menu = ecran === 'menu' || ecran === 'coop' || !e;
+    const s = D.salles[nomVue], e = etat(), menu = accueille() || !e;
     for (const k in bet) bet[k].objet.visible = false;
     const ici = CA.espace(nomVue), flaque = (x, z, k) => { const g = ici === 'cabine' && Math.abs(x) > 3.45 ? D.salles[x < 0 ? 'babord' : 'tribord'].g : D.salles[ici].g; for (const f of D.flaques) if (f.parent === g) f.material.userData.u.uPas.value.set(x, z, k, 0); };
     for (const f of D.flaques) f.material.userData.u.uPas.value.z = 0;
@@ -272,9 +276,10 @@
       if (a.mode === 'absent' || CA.espace(a.salle) !== ici || (nom === 'coquette' && !(e.niveaux.coquette > 0))) continue;
       if (g) { const q = g.penche && g.lieu === 'porte' ? 1 : 0; vis.penche[nom] = mix(vis.penche[nom] || 0, q, Math.min(1, dt * (q ? 1.8 : 6))); }
       const pl = g && a.salle === 'porte' ? vis.penche[nom] : 0, colle = nom === 'lison' && a.salle === 'seuil' ? borne(e.lison.colere / 5, 0, 1) * 0.6 : -1.0 * pl, fixe = a.mode === 'pause';
-      if (g) b.pose(a.mode === 'chasse' ? 'frappe' : a.mode === 'poste' ? (g.coup > 0.3 && e.ecoutille ? 'frappe' : pl > 0.25 ? 'penche' : 'guette') : a.salle === 'atelier' && fixe ? 'penche' : a.y > 0.1 ? 'debout' : 'guette');
+      const eb = g && e.projG && (g.lieu === 'porte' || g.lieu === 'babord') ? g.ebloui || 0 : 0;
+      if (g) b.pose(eb > 0.08 && a.mode !== 'sort' ? 'ebloui' : a.mode === 'chasse' ? 'frappe' : a.mode === 'poste' ? (g.coup > 0.3 && e.ecoutille ? 'frappe' : pl > 0.25 ? 'penche' : 'guette') : a.salle === 'atelier' && fixe ? 'penche' : a.y > 0.1 ? 'debout' : 'guette');
       if (nom === 'lison') b.pose(a.salle === 'seuil' ? 'seuil' : a.salle === 'grotte' && fixe && a.y > 0.1 ? 'repos' : 'debout');
-      b.objet.visible = true; b.objet.position.set(a.x - colle, a.y, a.z); b.objet.rotation.set(0, a.cap, 0); if (g) b.objet.scale.set(...b.taille); else b.objet.scale.setScalar(nom === 'lison' && a.salle === 'seuil' ? 1.1 : nom === 'coquette' ? 0.85 : 1);
+      b.objet.visible = true; b.objet.position.set(a.x - colle - eb * 0.22 + (eb ? Math.sin(t * 37) * 0.008 * eb : 0), a.y, a.z); b.objet.rotation.set(0, a.cap + (eb ? Math.sin(t * 5.3) * 0.14 * eb : 0), 0); if (g) b.objet.scale.set(...b.taille); else b.objet.scale.setScalar(nom === 'lison' && a.salle === 'seuil' ? 1.1 : nom === 'coquette' ? 0.85 : 1);
       b.anime(t, dt, a.allure, tourner(Math.atan2(camera.position.x - a.x, camera.position.z - a.z) - a.cap));
       if (nom === 'lison') leurre = b.lumiere;
       if (a.y < 0.1) flaque(a.x, a.z, 0.12 + a.allure * 0.75);
@@ -372,7 +377,7 @@
   const sacs = [], feuilles = {};
   function objetsEpars(nomVue, t) {
     const e = etat(), ici = CA.espace(nomVue); let n = 0; const mettre = (x, y, z, ry, p, prof) => { const o = sacs[n++]; if (!o) return; if (o.parent !== (p || scene)) (p || scene).add(o); o.visible = true; o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.userData.flotte(prof || 0, t); };
-    if (e) { for (const a of e.accus) if (CA.espace(a.lieu) === ici) { const p = CA.SALLES[ici].accus[a.i]; if (p) mettre(p[0], p[1], p[2], p[3] === undefined ? a.id * 1.7 : p[3], null, eauDans(a.lieu) - p[1]); } for (const j of e.joueurs) if (j.accu && j.id !== moi.id && CA.espace(j.lieu) === ici && gard[j.nom] && j.debout) mettre(j.x - Math.sin(j.yaw) * 0.34, 0.92 + CA.sol(j.lieu, j.x, j.z), j.z - Math.cos(j.yaw) * 0.34, j.yaw); }
+    if (e) { for (const a of e.accus) if (CA.espace(a.lieu) === ici) { const p = CA.SALLES[ici].accus[a.i]; if (p) mettre(p[0], p[1], p[2], p[3] === undefined ? a.id * 1.7 : p[3], null, eauDans(a.lieu) - p[1]); } for (const j of e.joueurs) if (j.accu && j.id !== moi.id && CA.espace(j.lieu) === ici && gard[j.nom] && j.debout) { const dos = (GA.EQUIPAGE[j.nom] || {}).dos, q = dos ? -0.38 : 0.34; mettre(j.x - Math.sin(j.yaw) * q, (dos ? 0.72 : 0.92) + CA.sol(j.lieu, j.x, j.z), j.z - Math.cos(j.yaw) * q, j.yaw); } }
     while (n < sacs.length) sacs[n++].visible = false;
     for (const l in feuilles) { const f = feuilles[l]; f.visible = l === ici && !memo.pages.includes(l); if (f.visible) f.material.emissiveIntensity = 0.22 + 0.1 * Math.sin(t * 2); }
     if (!e) return; const A = D.salles.atelier, G = D.salles.galerie, M = D.salles.grotte;
@@ -388,7 +393,12 @@
   // Les autres gardiens dans la cabine, et la ligne de présentation du salon.
   function equipage(nomVue, t, dt) {
     for (const q in gard) gard[q].objet.visible = false;
-    if (nomVue !== 'cabine' && (ecran === 'coop' || ecran === 'menu')) return;
+    if (vis.finale !== null && nomVue === 'jetee') { aube(t, dt); return; }
+    if (nomVue !== 'cabine' && accueille()) return;
+    if (ecran === 'menu' || ecran === 'vestiaire') { // le gardien choisi, au menu et devant la glace du vestiaire
+      const g = gard[memo.qui], v = ecran === 'vestiaire'; g.objet.visible = v || camera.aspect > 1.15; g.tag.visible = false;
+      g.anime(t, dt, v ? { x: -1.0, z: 0.55, yaw: -0.6 + (t - vis.glace) * 0.42, pit: 0.02, debout: true, geste: 0 } : { x: 1.02, z: -1.32, yaw: 2.45 + 0.12 * Math.sin(t * 0.3), pit: 0.03, debout: true, geste: 0 }); return;
+    }
     if (ecran === 'coop') {
       const l = S.role ? S.membres : [{ id: 0, qui: memo.qui }], large = camera.aspect > 1.15;
       l.forEach((m, i) => { const g = gard[m.qui]; if (!g) return; g.objet.visible = large; g.tag.visible = !!S.role; g.tag.material.opacity = 0.9; g.anime(t, dt, { x: l.length > 1 ? -1.75 + i * 0.44 : -1.0, z: l.length > 1 ? 1.0 + (i % 2) * 0.7 : 0.55, yaw: 0.12 + 0.35 * Math.sin(t * 0.35 + i), pit: 0.05, debout: true, geste: 0 }); });
@@ -401,6 +411,13 @@
       if (g.anime(t, dt, j, CA.sol(j.lieu, j.x, j.z)) && !assis()) { const o = oreille([j.x, j.z], CA.espace(j.lieu)); Son.jouer('soi', 1.2 * o.k, o.pan); if (profondeur(j.lieu, j.x, j.z) > 0.05) Son.jouer('plouf', 0.5 * o.k, o.pan); }
     }
   }
+
+  // Au matin, l'équipe est sortie sur la jetée et regarde le jour se lever.
+  function aube(t, dt) {
+    const l = partie ? partie.etat.joueurs : []; l.forEach((j, i) => { const g = gard[j.nom]; if (!g) return; g.objet.visible = true; g.tag.visible = l.length > 1; g.tag.material.opacity = 0.8; const [x, z] = AUBE[i % AUBE.length]; g.anime(t, dt, { x, z, yaw: 0.05 - 0.1 * i + 0.06 * Math.sin(t * 0.4 + i), pit: 0.02, debout: true, geste: 0 }, CA.sol('jetee', x, z)); });
+  }
+  const AUBE = [[1.0, 2.4], [0.2, 1.7], [1.9, 1.5], [-0.6, 2.7]];
+  const accueille = () => ecran === 'menu' || ecran === 'coop' || ecran === 'vestiaire';
 
   // L'attaque : la créature traverse la cabine jusqu'au joueur.
   const VIENT = { lison: 'seuil', coquette: 'grille', gelee: 'hublot', octave: 'bonde' };
@@ -438,7 +455,7 @@
   }
   function perdu(par, lieu) {
     Son.silence(); const h = lieu && lieu !== 'cabine' && Object.prototype.hasOwnProperty.call(X.dehors, par) ? X.dehors[par] : null, m = h ? [h[0], h[1], X.dehors.conseil] : Object.prototype.hasOwnProperty.call(X.morts, par) ? X.morts[par] : X.morts.mer;
-    $('d-titre').textContent = m[0]; $('d-texte').textContent = m[1]; $('d-conseil').textContent = m[2]; roles(); montrer('mort');
+    $('d-titre').textContent = m[0]; $('d-texte').textContent = m[1]; $('d-conseil').textContent = m[2]; roles(); montrer('mort'); decompte('d-points');
   }
 
   function cadrer(nom, t, dt, pied) {
@@ -446,7 +463,8 @@
     let fov = pied ? 72 : s.fov;
     if (nom === 'cabine' || pied) {
       if (vis.attaque && vis.attaque.par !== 'mer') camera.rotation.set(vis.pit, vis.yaw, 0);
-      else if (ecran === 'coop') { camera.position.set(0.15, 1.45, -1.05); camera.rotation.set(-0.06, PI - 0.18 + Math.sin(t * 0.2) * 0.02, 0); fov = 52; }
+      else if (ecran === 'vestiaire' && camera.aspect < 1.15) { camera.position.set(0.05, 1.3, -1.35); camera.lookAt(-1.0, 0.2, 0.55); fov = 52; }
+      else if (ecran === 'coop' || ecran === 'vestiaire') { camera.position.set(0.15, 1.45, -1.05); camera.rotation.set(-0.06, PI - 0.18 + Math.sin(t * 0.2) * 0.02, 0); fov = 52; }
       else if (ecran === 'menu' || !partie) { camera.position.set(0, HAUT + Math.sin(t * 1.1) * 0.006, 0.55); camera.rotation.set(0.05, 0.1 + Math.sin(t * 0.1) * 0.05, 0); }
       else {
         // debout, ou couché sur le côté quand on est à terre
@@ -487,7 +505,7 @@
   }
 
   function animerCabine(t, dt) {
-    const s = D.salles.cabine, salon = ecran === 'menu' || ecran === 'coop', e = partie && !salon ? partie.etat : null, a = Math.min(1, dt * 9);
+    const s = D.salles.cabine, salon = accueille(), e = partie && !salon ? partie.etat : null, a = Math.min(1, dt * 9);
     const lum = e ? K.eclairee(e) : true, entre = e && !e.fin && e.equipe.some((q) => q.penche && q.lieu === 'porte'), vacille = lum && ((entre && Math.sin(t * 31) * Math.sin(t * 13.7) > -0.1) || Math.sin(t * 1.7) * Math.sin(t * 11.3) > 0.93 || (e && e.eau > 60 && Math.random() < 0.06)) ? 0.35 : 1;
     vis.lampe += ((lum ? 1 : 0) - vis.lampe) * Math.min(1, dt * 16);
     const L = vis.lampe * vacille * mix(1, vis.F, vis.courant);
@@ -513,11 +531,11 @@
     if (!vis.attaque) {
       vis.projG += ((e && e.projG ? 1 : 0) - vis.projG) * a; vis.projD += ((e && e.projD ? 1 : 0) - vis.projD) * a;
       const f = Math.sin(t * 47) > 0.9 ? 0.6 : 1, c = vis.projD > vis.projG ? 1 : -1, pj = Math.max(vis.projD, vis.projG), autre = Math.min(vis.projD, vis.projG), dc = autre > 0.05 ? -c : c;
-      rig.proj.position.set(c * (s.L + 0.24), 2.28, s.ZP - 0.15); rig.proj.target.position.set(c * (s.L + 2.5), 0.7, s.ZP); rig.proj.color.set(c < 0 ? 0xe6f0cf : 0xd6f0e4); rig.proj.angle = 0.8; rig.proj.intensity = pj < 0.01 ? 0 : 34 * pj * f;
+      rig.proj.position.set(c * (s.L + 0.16), 1.8, s.ZP - 0.72); rig.proj.target.position.set(c * (s.L + 2.3), 1.05, s.ZP + 0.35); s.projos.g.userData.allumer(vis.projG * f * (1 + vis.ebloui)); s.projos.d.userData.allumer(vis.projD * f); { const eb = c < 0 && e && e.projG ? Math.max(0, ...e.equipe.map((q) => (q.lieu === 'porte' || q.lieu === 'babord' ? q.ebloui || 0 : 0))) : 0; vis.ebloui += (eb - vis.ebloui) * Math.min(1, dt * 8); } rig.proj.color.set(c < 0 ? (vis.ebloui > 0.02 ? 0xfff6dc : 0xe6f0cf) : 0xd6f0e4); rig.proj.angle = 0.8; rig.proj.intensity = pj < 0.01 ? 0 : (c < 0 ? 52 + 60 * vis.ebloui : 34) * pj * f;
       rig.pts[0].position.set(dc * (s.L + 0.5), 1.9, s.ZP); rig.pts[0].color.copy(rig.proj.color); rig.pts[0].intensity = (autre > 0.05 ? 9 * autre : 2.4 * pj) * f;
       if (e && K.ou(e, 'coquette') === 'grille' && !e.projG && !e.projD) { rig.pts[0].position.set(0.7, 2.12, -0.55); rig.pts[0].color.set(0xffb890); rig.pts[0].intensity = 0.35 + 0.75 * L; }
       if (!(e && ['seuil', 'tribord'].includes(K.ou(e, 'lison')))) rig.pts[1].intensity = 0;
-      if (ecran === 'coop') { rig.pts[0].position.set(-1.6, 2.1, -1.0); rig.pts[0].color.set(0xffd2a0); rig.pts[0].intensity = 7; }
+      if (ecran === 'coop' || ecran === 'vestiaire') { rig.pts[0].position.set(-1.6, 2.1, -1.0); rig.pts[0].color.set(0xffd2a0); rig.pts[0].intensity = 7; }
     }
     coursives(t, dt, L);
     const g = vis.gvit; if (vis.hors < 0.5) rig.pts[2].intensity = mix(0.05, 2.6, L) + g * mix(0.7, 3.5 + (e ? e.gelee.emprise * 7 : 0), 0.12 + 0.88 * L); if (vis.hors < 0.5) { rig.pts[2].distance = 0; rig.pts[2].position.set(0, 1.6, mix(-3.4, -2.75, g)); rig.pts[2].color.set(g > 0.3 ? 0x74dccc : 0x2fb8a6); }
@@ -633,10 +651,10 @@
     // à plusieurs, la veille suit la vraie horloge : une image lente ne la ralentit pas
     if (enJeu()) { let r = S.role ? borne(brut, 0.001, 0.5) : dt; while (r > 0 && enJeu()) { jouer(Math.min(r, 0.05)); r -= 0.05; } }
     if (ecran === 'jeu') { viserObjet(dt); majMarteau(dt); }
-    if ((ecran === 'menu' || ecran === 'coop') && (vis.amb -= dt) < 0) { vis.amb = 3 + Math.random() * 6; ambiance(0, 1, 0.5); }
+    if (accueille() && (vis.amb -= dt) < 0) { vis.amb = 3 + Math.random() * 6; ambiance(0, 1, 0.5); }
     const e = etat(), cam = ecran === 'jeu' && e && assis() && !vis.attaque && vis.finale === null;
     const sonar = cam && e.cam === 'conduits', nom = vis.finale !== null ? 'jetee' : cam && !sonar ? e.cam : e && ecran === 'jeu' ? moi.esp : 'cabine', pied = ecran === 'jeu' && !!e && !cam && vis.finale === null;
-    const visible = ecran === 'jeu' || ecran === 'menu' || ecran === 'coop';
+    const visible = ecran === 'jeu' || accueille();
     if (!visible) { mats.fin.uniforms.nuit.value = 0; }
     else {
       { const g = e && ecran === 'jeu' ? e.gene : null, c = g && g.cale ? 0 : 1; vis.courant += (c - vis.courant) * Math.min(1, dt * (c ? 9 : 14)); vis.reprise = Math.max(0, vis.reprise - dt); const mou = g && !g.cale && !e.attente && e.niveaux.gene > 0 && g.k * g.tenue < K.GENE.alerte; vis.F = vis.courant * (vis.reprise > 0 && Math.sin(temps * 43) * Math.sin(temps * 17) > -0.15 ? 0.3 : mou && Math.sin(temps * 21) * Math.sin(temps * 6.3) > 0.25 ? 0.38 : 1); }
@@ -718,7 +736,7 @@
     Son.niveau('mer', dehors ? 0.05 : noye ? 0.16 : 0.32 + 0.24 * K.maree(e), 0.3); Son.niveau('large', dehors ? 0.75 : 0, 0.25); Son.niveau('sousmarin', noye ? 0.6 : 0, 0.2);
     Son.niveau('clapot', cab ? 0.1 + borne(e.eau, 0, 100) * 0.0055 : 0.05, 0.3); Son.niveau('vent', e.panne ? 0.42 : cam === 'conduits' ? 0.4 : 0.13, 0.8);
     Son.niveau('lampe', K.eclairee(e) && cab && moi.esp === 'cabine' ? 0.16 : 0); Son.niveau('neige', cab ? (e.moniteur && moi.esp === 'cabine' ? 0.05 * oreille('moniteur').k : 0) : 0.1 + vis.neige * 0.6); Son.niveau('fuite', e.vapeur ? (moi.esp === 'cabine' ? 0.35 : 0) + 0.35 * o.vapeur.k : 0, 0.05, o.vapeur.pan);
-    Son.niveau('pompe', e.pompe ? (moi.esp === 'cabine' ? 0.2 : 0.02) + 0.4 * o.pompe.k : 0, 0.15, o.pompe.pan); Son.niveau('projo', (e.projG || e.projD) && moi.esp === 'cabine' ? 0.5 : 0, 0.15, oreille(e.projG ? 'porte' : 'seuil').pan); Son.niveau('gratte', K.ou(e, 'coquette') === 'grille' ? (e.vapeur ? 0.8 : 0.5) * (moi.esp === 'cabine' ? 1 : 0.1) : 0, 0.15, o.grille.pan);
+    Son.niveau('pompe', e.pompe ? (moi.esp === 'cabine' ? 0.2 : 0.02) + 0.4 * o.pompe.k : 0, 0.15, o.pompe.pan); Son.niveau('projo', (e.projG || e.projD) && moi.esp === 'cabine' ? 0.5 + 0.4 * vis.ebloui : 0, 0.15, oreille(e.projG ? 'porte' : 'seuil').pan); Son.niveau('gratte', K.ou(e, 'coquette') === 'grille' ? (e.vapeur ? 0.8 : 0.5) * (moi.esp === 'cabine' ? 1 : 0.1) : 0, 0.15, o.grille.pan);
     { const l = act.acteurs.lison, pres = dehorsMoi() && e.niveaux.lison > 0 && CA.espace(l.salle) === moi.esp ? oreille([l.x, l.z], moi.esp) : null; Son.niveau('chant', pres ? 0.12 + 0.4 * pres.k : seuil ? 0.3 * (moi.esp === 'cabine' ? 1 : 0.2) + 0.25 * o.seuil.k : tri ? 0.09 : 0, 0.4, pres ? pres.pan : seuil ? o.seuil.pan : o.tri.pan); } Son.niveau('gelee', e.gelee.i >= 3 ? 0.35 + (j ? j.emprise : 0) * 0.8 : 0, 0.5, o.hublot.pan);
     { const ici = moi.esp === 'hall' && cab, q = ici ? oreille([4.7, 4.5], 'hall') : null, c = !cab && e.cam === 'hall'; Son.niveau('groupe', e.gene.cale ? 0 : (ici ? 0.08 + 0.55 * q.k : c ? 0.2 : { atelier: 0.05, galerie: 0.05, tunnel: 0.05, puits: 0.06 }[moi.esp] || 0) * (vis.F < 0.6 ? 0.35 : 1), 0.06, ici ? q.pan : 0); }
     { const l = K.ou(e, 'octave'), b = l === 'bonde' && moi.esp === 'cabine'; Son.niveau('ventouses', b ? 0.3 + 0.4 * oreille('bonde').k : l === 'vitre' && moi.esp === 'cabine' ? 0.35 : 0, 0.3, oreille(b ? 'bonde' : 'hublot').pan); }
@@ -733,7 +751,7 @@
     majHud(e, j);
   }
 
-  const emettre = (l, e) => { if (!l.length) return; diffuser({ t: 'ev', num: partie.num, l }); for (const ev of l) evenement(ev, e); };
+  const emettre = (l, e) => { if (!l.length) return; if (e.fin) for (const ev of l) if (ev.type === 'basseMer' || (ev.type === 'attaque' && !ev.survie)) ev.bilan = K.points(e, !!partie.niveaux); diffuser({ t: 'ev', num: partie.num, l }); for (const ev of l) evenement(ev, e); };
   // Chez l'hôte (ou seul) : où va chacun, et qui voit qui.
   const allures = new Map();
   function mettreEnScene(e, dt) {
@@ -783,7 +801,7 @@
   function evenement(ev, e) {
     const vu = (...l) => { if (assis() && l.includes(e.cam)) vis.neige = Math.max(vis.neige, 0.42); }, bab = oreille('porte'), tremble = (k) => { if (!memo.doux) vis.secousse = Math.max(vis.secousse, k); };
     switch (ev.type) {
-      case 'cloche': vis.cloche = 1; { const o = oreille('cloche'); Son.jouer('cloche1', 1, o.pan); } setTimeout(() => partie && Son.jouer('corne', 0.4), 900); accueil(); break;
+      case 'cloche': e.attente = false; vis.cloche = 1; { const o = oreille('cloche'); Son.jouer('cloche1', 1, o.pan); } setTimeout(() => partie && Son.jouer('corne', 0.4), 900); accueil(); break;
       case 'plongeurBouge': case 'lisonBouge': vu(ev.de, ev.lieu); break;
       case 'repere': if (ev.id === moi.id) { Son.jouer('repere', 1, 0); alerte(({ lison: 'Lison', coquette: 'Coquette' }[ev.nom] || ev.nom[0].toUpperCase() + ev.nom.slice(1)) + ' vous a vu : courez, ou cachez-vous'); tremble(0.15); } break;
       case 'saccage': { const o = oreille(ev.par === 'octave' ? 'bonde' : ev.par === 'coquette' ? 'grille' : ev.par === 'lison' ? 'seuil' : 'porte'); Son.jouer('claque', 0.4 + 0.6 * o.k, o.pan); Son.jouer('fissure'); alerte('La cabine était vide : ' + (ev.par === 'octave' ? 'Octave a noyé la pompe' : ev.eau ? 'La Vive y a fait entrer la mer' : ev.perte ? 'on l’a saccagée, batterie −' + ev.perte + ' %' : 'on l’a saccagée')); if (moi.lieu === 'cabine') tremble(0.4); break; }
@@ -804,6 +822,7 @@
       case 'plongeurEntre': Son.jouer('haleine', 1.3, bab.pan); Son.jouer('charniere', 0.9, bab.pan); tremble(0.22); break;
       case 'plongeurFrappe': Son.jouer('coup', 0.6 + 0.4 * bab.k, bab.pan); vis.coup = 1; tremble(0.16); break;
       case 'plongeurRepart': Son.jouer('charniere', 0.6, bab.pan); break;
+      case 'plongeurEbloui': Son.jouer('ebloui', ev.de === 'porte' ? 1 + bab.k : 0.7, bab.pan); Son.jouer('charniere', 0.5, bab.pan); vu(ev.de, ev.lieu); alerte(ev.nom[0].toUpperCase() + ev.nom.slice(1) + (ev.nom === 'odile' ? ' recule, éblouie' : ' recule, ébloui')); break;
       case 'viveBouge': { const la = assis() && e.cam === 'galerie'; Son.jouer('siphon', la ? 0.9 : 0.12 + ev.i * 0.05, la ? 0.5 : oreille('bab').pan); vu('galerie'); break; }
       case 'viveSort': { const la = assis() && e.cam === 'galerie'; Son.jouer('ouverture', la ? 1 : 0.62, la ? 0.4 : oreille('bab').pan); vu('galerie'); tremble(la ? 0.4 : 0.08); break; }
       case 'vivePasse': vu(ev.de, ev.lieu); if (ev.lieu === 'babord') Son.jouer('cri', 0.95, bab.pan); break;
@@ -822,13 +841,13 @@
       case 'fissure': D.fissures(ev.n); Son.jouer('fissure'); tremble(0.5); break;
       case 'releve': { const l = K.joueur(e, ev.id); if (ev.id === moi.id) { vis.sol = 1; Son.jouer('releve', 1, 0); alerte('Vous êtes de nouveau debout'); } else if (l) { Son.jouer('releve', 1, oreille([l.x, l.z], CA.espace(l.lieu)).pan); alerte(nomDe(ev.id) + ' est de nouveau debout'); } break; }
       case 'attaque': pris(ev, e); break;
-      case 'basseMer': e.fin = { gagne: true }; gagner(); break;
+      case 'basseMer': e.fin = { gagne: true }; noter(ev, e); gagner(); break;
     }
   }
   // Quelqu'un est attrapé. Seul, ou dernier debout : la veille est perdue.
   function pris(ev, e) {
     const mienne = ev.id === moi.id || ev.id === null || ev.id === undefined, l = K.joueur(e, ev.id);
-    if (!ev.survie) { e.fin = { gagne: false, par: ev.par }; Son.silence(); }
+    if (!ev.survie) { e.fin = { gagne: false, par: ev.par }; noter(ev, e); Son.silence(); }
     if (!mienne) {
       if (ev.survie) { const o = l ? oreille([l.x, l.z], CA.espace(l.lieu)) : oreille('porte'); Son.jouer('cri', 0.35 + 0.35 * o.k, o.pan); Son.jouer('chute', o.k, o.pan); if (!memo.doux) vis.secousse = Math.max(vis.secousse, 0.3); alerte(nomDe(ev.id) + ' est à terre' + (l && l.lieu !== 'cabine' ? ', ' + OU[CA.zone(l.lieu)] : '') + ' : allez l’aider'); return; }
       const id = partie.id; vis.noir = 0; Son.jouer('attaque', ev.par); setTimeout(() => { if (partie && partie.id === id) perdu(ev.par, ev.lieu); }, 1100); return;
@@ -837,6 +856,39 @@
     relacher(); fermerPage(); $('fente').hidden = true; vis.attaque = { par: ev.par, t: 0, survie: !!ev.survie, lieu: ev.lieu }; vis.neige = 0; if (ev.par === 'gelee') vis.gvit = 0; cacherRadio(); majMoniteur(); $('hud').hidden = true;
     if (l) Object.assign(l, { debout: false, moniteur: false });
     if (ecran !== 'jeu') { vis.attaque = null; if (ev.survie) vis.sol = 1; else perdu(ev.par, ev.lieu); }
+  }
+
+  // --- points et palmarès -----------------------------------------------------------
+  // L'hôte compte et envoie son décompte avec la dernière nouvelle ; un invité le vérifie.
+  const nombre = (x) => Math.round(x).toLocaleString('fr-FR'), rangDe = (p) => { let i = 0; while (X.grades[i + 1] && p >= X.grades[i + 1][0]) i++; return i; };
+  function lireBilan(b) {
+    if (!b || typeof b !== 'object' || !Array.isArray(b.lignes) || ![b.coef, b.total, b.part].every(fini)) return null;
+    return { lignes: b.lignes.slice(0, 12).filter((q) => Array.isArray(q) && Object.prototype.hasOwnProperty.call(X.points, q[0]) && fini(q[1]) && fini(q[2])).map((q) => [q[0], borne(q[1], 0, 9999), borne(Math.round(q[2]), 0, 99999)]), coef: borne(b.coef, 0, 9), total: borne(Math.round(b.total), 0, 99999), gagne: !!b.gagne, part: borne(b.part, 0, 1) };
+  }
+  function noter(ev, e) {
+    if (partie.bilan) return; const b = lireBilan(ev.bilan) || K.points(e, !!partie.niveaux), noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom];
+    const avant = rangDe(memo.points); memo.points += b.total; const q = { p: b.total, n: noms, m: partie.niveaux ? 0 : partie.nuit, g: b.gagne, t: Math.round(b.part * 1000) / 1000, d: Date.now() };
+    if (b.total > 0) { memo.palmares.push(q); memo.palmares.sort((a, c) => c.p - a.p || a.d - c.d); memo.palmares.length = Math.min(50, memo.palmares.length); } garder();
+    partie.bilan = Object.assign(b, { place: memo.palmares.indexOf(q) + 1, monte: rangDe(memo.points) > avant });
+  }
+  const poser = (balise, classe, texte, parent) => { const x = document.createElement(balise); if (classe) x.className = classe; if (texte !== undefined) x.textContent = texte; if (parent) parent.append(x); return x; };
+  function decompte(ou) {
+    const c = $(ou), b = partie && partie.bilan; c.hidden = !b; c.textContent = ''; if (!b) return;
+    const tot = poser('p', 'total', undefined, c), v = poser('b', '', nombre(b.total), tot); tot.append(b.total > 1 ? ' points' : ' point');
+    const l = poser('dl', '', undefined, c); for (const [k, n, p] of b.lignes) { const d = poser('div', '', undefined, l); poser('dt', '', X.points[k] + (k === 'temps' ? ' : ' + heures(b.part * 240, 240) : k === 'tenue' ? '' : k === 'batterie' ? ' : ' + n + ' %' : ' × ' + n), d); poser('dd', '', '+' + nombre(p), d); }
+    if (b.coef !== 1) { const d = poser('div', 'coef', undefined, l); poser('dt', '', partie.niveaux ? 'Difficulté de vos réglages' : 'Difficulté de la marée', d); poser('dd', '', '× ' + String(b.coef).replace('.', ','), d); }
+    const i = rangDe(memo.points), s = X.grades[i + 1]; if (b.monte) poser('p', 'monte', 'Nouveau grade : ' + X.grades[i][1], c);
+    poser('p', 'cumul', (b.place ? (b.place === 1 ? 'Meilleure veille du palmarès. ' : b.place + 'e au palmarès. ') : '') + 'En tout, ' + nombre(memo.points) + ' points' + (b.monte ? '' : ' (' + X.grades[i][1] + ')') + (s ? ', encore ' + nombre(s[0] - memo.points) + ' pour devenir ' + s[1] + '.' : '.'), c);
+    if (b.monte) Son.jouer('releve', 0.8, 0);
+    if (memo.doux || b.total < 20) return; const t0 = performance.now(), pas = () => { const k = borne((performance.now() - t0) / 900, 0, 1); v.textContent = nombre(b.total * (1 - Math.pow(1 - k, 3))); if (k < 1 && v.isConnected) requestAnimationFrame(pas); }; pas();
+  }
+  function palmares() {
+    const i = rangDe(memo.points), s = X.grades[i + 1], g = $('pa-grade'), t = $('pa-tri');
+    g.firstElementChild.textContent = X.grades[i][1] + ' : ' + nombre(memo.points) + (memo.points > 1 ? ' points' : ' point'); g.querySelector('i').style.transform = `scaleX(${s ? (memo.points - X.grades[i][0]) / (s[0] - X.grades[i][0]) : 1})`; g.lastElementChild.textContent = s ? 'Encore ' + nombre(s[0] - memo.points) + ' pour devenir ' + s[1] : 'Le plus haut grade de Kermor';
+    if (!t.firstChild) for (const [v, n] of [['', 'Toutes'], ...X.marees.map((m, k) => [k + 1, k + 1 + '. ' + m[0]]), [0, 'Marée libre']]) { const o = poser('option', '', n, t); o.value = v; }
+    const f = $('pa-lignes'), l = memo.palmares.filter((q) => t.value === '' || q.m === +t.value).slice(0, 10); f.textContent = '';
+    l.forEach((q, k) => { const r = poser('tr', '', undefined, f); poser('td', 'rang', k + 1, r); poser('td', '', q.n.slice(0, 4).map((x) => String(x).slice(0, 12)).join(', '), r); poser('td', '', q.m ? q.m : 'Libre', r); poser('td', q.g ? 'tenue' : '', q.g ? 'Jusqu’au bout' : heures(borne(+q.t || 0, 0, 1) * 240, 240), r); poser('td', 'pts', nombre(q.p), r); });
+    $('pa-vide').hidden = !!l.length; f.parentNode.hidden = !l.length; if (ecran !== 'palmares') montrer('palmares');
   }
 
   const OU = { cabine: 'dans la cabine', babord: 'à bâbord', tribord: 'à tribord', atelier: 'dans l’atelier', hall: 'dans le hall', galerie: 'dans la galerie', tunnel: 'dans le tunnel', grotte: 'dans la grotte', puits: 'dans l’escalier', jetee: 'sur la jetée' };
@@ -855,7 +907,7 @@
       else if (p.nuit === 5) { f.className = 'feuille plaque'; f.textContent = X.finale[0]; const s = document.createElement('small'); s.textContent = X.finale[1]; f.append(s); $('g-titre').textContent = 'Au matin, derrière la vitre'; $('g-suite').textContent = 'Affronter la grande marée'; }
       else if (p.nuit === 6) { X.finGrande.forEach(par); $('g-titre').textContent = 'Fin'; $('g-suite').hidden = true; }
       else { X.pages[p.nuit - 1].forEach(par); $('g-suite').textContent = 'Marée ' + (p.nuit + 1); }
-      vis.noir = 0; vis.finale = null; roles(); montrer('gagne');
+      vis.noir = 0; vis.finale = null; roles(); montrer('gagne'); decompte('g-points');
     };
     p.passer = page; setTimeout(page, 11800);
   }
@@ -987,7 +1039,7 @@
     switch (o.id) {
       case 'rateau': return !j.accu ? ['Râtelier : rapportez ici un accumulateur'] : e.panne ? ['Trop tard : plus de courant'] : ['Brancher l’accumulateur (+' + K.ACCU.gain + ' %)', 'brancher'];
       case 'ecoutille': return [e.ecoutille ? 'Ouvrir l’écoutille' : 'Fermer l’écoutille', 'ecoutille'];
-      case 'projG': return ['Éclairer la coursive bâbord', 'projG', true];
+      case 'projG': return ['Éblouir les scaphandriers, à bâbord', 'projG', true];
       case 'projD': return ['Éclairer la coursive tribord', 'projD', true];
       case 'lampe': return [e.gene.cale ? (e.lampe ? 'Interrupteur sur arrêt (sans courant)' : 'Interrupteur sur marche (sans courant)') : e.lampe ? 'Couper la lampe' : 'Rallumer la lampe', 'lampe'];
       case 'soufflet': return !(e.niveaux.octave > 0) ? ['Soufflet de l’orgue : inutile cette nuit'] : !e.gene.cale ? ['Soufflet à main : seulement sans générateur'] : e.orgue.k >= 0.995 ? ['L’orgue est plein'] : ['Souffler dans l’orgue', 'soufflet', true, e.orgue.k];
@@ -1009,7 +1061,8 @@
         const l = dx * f.x + dy * f.y + dz * f.z; if (l < 0.05) return;
         const ec = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - l * l)), n = ec / (o.large + plat * 0.12) + plat * 0.05; if (n < note) { note = n; mieux = o; }
       };
-      if (moi.lecture) mieux = { id: 'fermer' }; else if (j.cache) mieux = { id: 'sortir' };
+      if (moi.tenu === 'projG' || moi.tenu === 'projD') mieux = moi.objet; // on peut regarder la porte tout en tenant le projecteur
+      else if (moi.lecture) mieux = { id: 'fermer' }; else if (j.cache) mieux = { id: 'sortir' };
       else {
         const S0 = CA.SALLES[moi.esp];
         if (moi.esp === 'cabine') { for (const o of D.salles.cabine.objets) voir(o, o.p); }
@@ -1056,16 +1109,17 @@
     vis.frappe = temps; vis.heurt = 1; relais = 0.15; if (!memo.doux) vis.secousse = Math.max(vis.secousse, quoi === 'gene' ? 0.16 : 0.07);
   }
   function majMarteau(dt) {
-    const e = etat(), j = fiche(), m = $('mart'), doigts = $('hud').classList.contains('doigt'); let k = -1, x = innerWidth / 2, y = innerHeight / 2, cle = 'E', quoi = null, id;
+    const e = etat(), j = fiche(), m = $('mart'), doigts = $('hud').classList.contains('doigt'); let k = -1, x = innerWidth / 2, y = innerHeight / 2, cle = 'E', quoi = null, id, plusieurs = false;
     vis.heurt = Math.max(0, vis.heurt - dt * 7);
     if (e && j && ecran === 'jeu' && !e.fin && !vis.attaque && j.debout) {
       if (assis()) { const q = etoileEn(); if (q && q.t > 1.2 && q.reste > 0) { const O = objectif(), c = placeEtoile(q); quoi = 'etoile'; id = q.id; k = q.coups / K.MARTEAU.etoile; x = O.x + c.x * O.u; y = O.y - c.y * O.u; cle = 'X'; } }
+      else if (moi.tenu === 'projG') { const l = e.equipe.filter((q) => q.ebloui > 0 && (q.lieu === 'porte' || q.lieu === 'babord')); if (l.length) { quoi = 'phare'; y = innerHeight * 0.76; plusieurs = l.length > 1; k = Math.max(...l.map((q) => q.ebloui)); } }
       else if (moi.vise) { const p = proposition(moi.vise, e); if (p[1] === 'marteau') { quoi = p[5]; k = p[3]; cle = p[4]; } }
     }
     if (memo.maintien && machine && quoi && (machine === 'etoile') === (quoi === 'etoile') && (relais -= dt) <= 0) cogner(quoi, id);
-    if (m.hidden !== !quoi) m.hidden = !quoi; $('invite').classList.toggle('mart', !!quoi && quoi !== 'etoile'); if (!quoi) return;
-    m.style.left = x + 'px'; m.style.top = y + 'px'; m.style.setProperty('--h', vis.heurt.toFixed(2)); m.style.setProperty('--k', borne(k, 0, 1).toFixed(3)); const vif = j.elan > 0.55; m.classList.toggle('vif', vif); m.classList.toggle('doigt', doigts);
-    ecrire(m.children[1], cle); ecrire(m.children[2], vif ? 'Plein élan !' : doigts ? (memo.maintien ? 'Gardez le doigt appuyé' : 'Touchez vite, plusieurs fois') : memo.maintien ? 'Maintenez' : 'Martelez');
+    if (m.hidden !== !quoi) m.hidden = !quoi; $('invite').classList.toggle('mart', !!quoi && quoi !== 'etoile'); $('invite').classList.toggle('tu', quoi === 'phare'); if (!quoi) return;
+    m.style.left = x + 'px'; m.style.top = y + 'px'; m.style.setProperty('--h', vis.heurt.toFixed(2)); m.style.setProperty('--k', borne(k, 0, 1).toFixed(3)); const vif = j.elan > 0.55; m.classList.toggle('vif', vif || quoi === 'phare'); m.classList.toggle('doigt', doigts && quoi !== 'phare'); m.classList.toggle('phare', quoi === 'phare');
+    ecrire(m.children[1], cle); ecrire(m.children[2], quoi === 'phare' ? 'Gardez la lumière sur ' + (plusieurs ? 'eux' : 'lui') : vif ? 'Plein élan !' : doigts ? (memo.maintien ? 'Gardez le doigt appuyé' : 'Touchez vite, plusieurs fois') : memo.maintien ? 'Maintenez' : 'Martelez');
   }
   function relacher() { appui = false; machine = null; if (!moi.tenu) return; moi.tenu = null; if (etat() && fiche()) faire('tenir', { projo: null, vapeur: false, aide: null, oeuvre: null, souffle: false }); }
   // Au moniteur, sur la caméra du bassin : le compresseur souffle dans l'orgue tant qu'on appuie.
@@ -1175,7 +1229,7 @@
   addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key.toLowerCase(); if (ecran === 'jeu' || ecran === 'intro') Son.demarrer();
-    if (k === 'escape') { if (ev.repeat) return; if (ecran === 'jeu') { if (assis()) faire('asseoir', false); else pause(); } else if (ecran === 'pause') reprendre(true); else if (ecran === 'carnet' || ecran === 'options') montrer(retour); else if (ecran === 'libre' || ecran === 'marees') retourMenu(); else if (ecran === 'coop') quitterSalon(); return; }
+    if (k === 'escape') { if (ev.repeat) return; if (ecran === 'jeu') { if (assis()) faire('asseoir', false); else pause(); } else if (ecran === 'pause') reprendre(true); else if (ecran === 'carnet' || ecran === 'options') montrer(retour); else if (ecran === 'libre' || ecran === 'marees') retourMenu(); else if (ecran === 'coop') quitterSalon(); else if (ecran === 'vestiaire') quitterVestiaire(); else if (ecran === 'palmares') montrer('menu'); return; }
     if (saisie(ev)) return;
     if (ecran === 'intro' && (k === ' ' || k === 'enter')) { ev.preventDefault(); lancer(); return; }
     if (ecran !== 'jeu' || !partie) return;
@@ -1298,10 +1352,9 @@
   function quitterReseau() { const { H, L } = S; Object.assign(S, { role: null, H: null, L: null, code: null, membres: [], fige: {}, manuel: null, motif: null }); moi.id = 0; if (H) { H.fermer(); } if (L) L.fermer(); }
   function ouvrirSalon() { Son.niveau('menu', 0.5, 1.2); Son.niveau('mer', 0.3, 1); vis.noir = 0; montrer('coop'); salon(); }
   function salon() {
-    const g = $('co-gardiens'); g.textContent = '';
-    const mien = S.role ? (S.membres.find((m) => m.id === moi.id) || {}).qui : memo.qui;
-    for (const q of GA.ORDRE) { const x = GA.EQUIPAGE[q], b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', q === mien); b.style.setProperty('--c', x.couleur); b.textContent = x.nom; s.textContent = x.metier; b.append(s); b.disabled = !!S.role && q !== mien; b.addEventListener('click', () => { memo.qui = q; garder(); Son.demarrer(); Son.jouer('clic'); gard[q].neuf(); salon(); }); g.append(b); }
-    $('co-mot').textContent = (GA.EQUIPAGE[mien] || GA.EQUIPAGE.yann).mot; const n = $('co-nom'); if (document.activeElement !== n) n.value = memo.surnom; n.disabled = !!S.role;
+    const mien = (S.role && (S.membres.find((m) => m.id === moi.id) || {}).qui) || memo.qui, x = GA.EQUIPAGE[mien] || GA.EQUIPAGE.yann;
+    $('co-moi').style.setProperty('--c', x.couleur); $('co-moi').firstElementChild.textContent = x.nom; $('co-moi').lastElementChild.textContent = x.metier; $('co-changer').hidden = !!S.role;
+    const n = $('co-nom'); if (document.activeElement !== n) n.value = memo.surnom; n.disabled = !!S.role;
     $('co-choix').hidden = !!S.role; $('co-salon').hidden = !S.role; $('co-marees').parentNode.hidden = S.role !== 'hote'; $('co-menu').textContent = S.role === 'hote' ? 'Fermer la partie' : S.role ? 'Quitter la partie' : 'Menu';
     const t = $('co-grand'); t.textContent = '';
     if (S.role === 'hote') { if (S.code) { const s = document.createElement('strong'); s.textContent = S.code; t.append('Donnez ce code à vos amis :', s); } else t.textContent = 'Partie ouverte sans code court. Utilisez les codes à copier.'; }
@@ -1310,6 +1363,15 @@
     const d = $('co-manuel'); d.hidden = S.role === 'invite';
     $('co-m-texte').textContent = S.role === 'hote' ? 'Vous invitez : envoyez votre code à une seule personne. Elle vous renvoie le sien : collez-le à droite. Recommencez pour chaque ami.' : 'On vous invite : collez à droite le code reçu et validez. Renvoyez ensuite à l’hôte celui qui apparaît à gauche. Pour inviter, ouvrez d’abord une partie.';
   }
+  // Le vestiaire : on choisit son gardien et son surnom, seul ou avant de se relier.
+  let retourV = 'menu';
+  function vestiaire(d) { if (d) retourV = d; vis.noir = 0; casiers(); const n = $('ve-nom'); if (document.activeElement !== n) n.value = memo.surnom; gard[memo.qui].neuf(); vis.glace = temps; montrer('vestiaire'); }
+  function casiers() {
+    const g = $('ve-gardiens'); $('ve-mot').textContent = GA.EQUIPAGE[memo.qui].mot;
+    if (!g.firstChild) for (const q of GA.ORDRE) { const x = GA.EQUIPAGE[q], b = poser('button', '', x.nom, g); b.type = 'button'; b.dataset.q = q; b.setAttribute('role', 'radio'); b.style.setProperty('--c', x.couleur); poser('small', '', x.metier, b); b.addEventListener('click', () => { if (memo.qui === q) return; memo.qui = q; garder(); Son.demarrer(); Son.jouer('charniere', 0.3, 0); gard[q].neuf(); vis.glace = temps; casiers(); }); }
+    for (const b of g.children) b.setAttribute('aria-checked', b.dataset.q === memo.qui);
+  }
+  const quitterVestiaire = () => (retourV === 'coop' ? ouvrirSalon() : montrer('menu'));
   async function preparerManuel() { if (S.role !== 'hote' || S.manuel || S.prepare) return; const H = S.H; S.prepare = true; dire('Préparation du code…'); try { const m = await S.H.offreManuelle(); if (S.H !== H) { m.abandonner(); return; } S.manuel = m; $('co-m-sort').value = m.texte; dire(''); } catch (e) { dire(Reseau.erreur(e), true); } finally { S.prepare = false; } }
   async function ouvrirPartie() {
     if (S.role) return; if (!Reseau.possible()) { dire(Reseau.erreur(new Error('webrtc')), true); return; }
@@ -1381,7 +1443,8 @@
   const clic = (id, f) => $(id).addEventListener('click', () => { Son.demarrer(); Son.volume(memo.volume / 100); Son.jouer('clic'); f(); });
   clic('m-continuer', () => commencer(memo.nuit)); clic('m-marees', marees); clic('s-menu', () => (S.role ? ouvrirSalon() : menu())); clic('m-libre', libreMenu); clic('co-libre', libreMenu); clic('s-libre', libreMenu);
   clic('m-coop', () => { dire(''); ouvrirSalon(); }); clic('co-ouvrir', ouvrirPartie); clic('co-entrer', rejoindre); clic('co-marees', marees); clic('co-menu', quitterSalon); clic('co-m-valider', validerManuel);
-  $('co-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') rejoindre(); }); $('co-nom').addEventListener('input', (ev) => { memo.surnom = net(ev.target.value); garder(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
+  $('co-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') rejoindre(); }); for (const i of ['co-nom', 've-nom']) $(i).addEventListener('input', (ev) => { memo.surnom = net(ev.target.value); garder(); });
+  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => { palmares(); }); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', palmares); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
   clic('co-m-copier', () => { const t = $('co-m-sort'); t.select(); const ok = () => dire('Code copié. Collez-le dans un message.'); try { navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); }); } catch (e) { document.execCommand('copy'); ok(); } });
   clic('m-carnet', () => carnet('menu')); clic('m-options', () => options('menu')); clic('p-reprendre', () => reprendre()); clic('p-carnet', () => carnet('pause')); clic('p-options', () => options('pause')); clic('p-menu', retourMenu);
   clic('d-encore', () => commencer(partie.nuit, partie.niveaux, true)); clic('d-menu', retourMenu); clic('g-suite', () => commencer(partie.nuit + 1)); clic('g-menu', retourMenu); clic('b-pause', pause); clic('l-menu', () => (S.role ? ouvrirSalon() : menu())); clic('r-couper', () => { if (partie) partie.radio = []; cacherRadio(); });
@@ -1396,7 +1459,9 @@
   if (memo.libre && typeof memo.libre === 'object') Object.keys(REGLAGES).forEach((k) => { const v = memo.libre[k]; if (fini(v)) $('l-' + k).value = $('v-' + k).textContent = borne(Math.round(v), 0, 20); });
 
   // --- démarrage ---------------------------------------------------------------------
+  // Un gardien n'est monté que lorsqu'il sert : dix corps d'un coup pèseraient pour rien.
   const gard = {};
+  for (const q of GA.ORDRE) Object.defineProperty(gard, q, { configurable: true, enumerable: false, get() { const g = GA.creer(q); Object.defineProperty(gard, q, { value: g, enumerable: true }); g.objet.visible = false; scene.add(g.objet); reflechir(g.objet); return g; } });
   async function demarrer() {
     const pas = (k, t) => { $('ch-barre').style.transform = `scaleX(${k})`; if (t) $('ch-texte').textContent = t; return new Promise((r) => setTimeout(r, 0)); };
     await pas(0.02);
@@ -1409,7 +1474,7 @@
     await pas(0.76);
     for (const q of EQUIPE) bet[q] = Creatures.scaphandre({ qui: q }); bet.vive = Creatures.vive(); bet.lison = Creatures.baudroie(); bet.coquette = Creatures.crabe(); bet.gelee = Creatures.meduse(); bet.octave = Creatures.pieuvre(); collees = [0, 1, 2, 3].map(() => { const o = Creatures.etoile(); o.objet.visible = false; o.objet.traverse((q) => { q.castShadow = q.receiveShadow = false; }); camera.add(o.objet); return Object.assign(o, { id: null }); });
     for (const k in bet) scene.add(bet[k].objet);
-    for (const q of GA.ORDRE) { gard[q] = GA.creer(q); scene.add(gard[q].objet); }
+    gard[memo.qui].objet.visible = true;
     for (let i = 0; i < 6; i++) { const o = D.accumulateur(); o.visible = false; scene.add(o); sacs.push(o); }
     for (const l in CA.SALLES) for (const [x, y, z, ry] of CA.SALLES[l].pages) { const m = Tex.dessin(150, 200, (c) => { c.fillStyle = '#d9cfae'; c.fillRect(0, 0, 150, 200); c.fillStyle = 'rgba(40,52,70,.7)'; for (let i = 0; i < 13; i++) c.fillRect(14, 18 + i * 13, 80 + ((i * 29) % 42), 2.4); c.fillStyle = 'rgba(110,80,30,.25)'; c.beginPath(); c.arc(112, 160, 24, 0, 7); c.fill(); }, { side: THREE.DoubleSide, emissive: 0xffe2a0, emissiveIntensity: 0.25 }); m.emissiveMap = m.map; const f = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.26), m); f.position.set(x, y + 0.012, z); f.rotation.set(-PI / 2, 0, ry); f.visible = false; scene.add(f); feuilles[l] = f; }
     torcheMain = Modeles.creer('torche', { color: 0x8a8a86 }).objet; torcheMain.rotation.set(0.06, PI + 0.1, 0.1); torcheMain.scale.setScalar(0.56); torcheMain.castShadow = false; sacMain = D.accumulateur(); sacMain.scale.setScalar(0.8); sacMain.rotation.set(0.1, 0.42, 0.03); sacMain.traverse((o) => { o.castShadow = false; }); for (const o of [torcheMain, sacMain]) { o.visible = false; camera.add(o); }
