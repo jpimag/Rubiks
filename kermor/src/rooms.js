@@ -46,7 +46,10 @@
     // un cercle de boulons (ou de vis) autour de l'axe z
     const cercle = (g, sorte, m, n, r, z, e, a0) => { const h = hasard(n * 13 + Math.round(r * 97)), l = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.28318 + (a0 || 0); l.push([Math.cos(a) * r, Math.sin(a) * r, z, 0, 0, 1, e, h() * 6]); } return semer(g, sorte, m, l); };
     const membrure = (l, h, e, x, y, z, ry, p, o) => { const m = piece(PC.membrure(l, h, e, o), fonte, x, y, z, p); m.rotation.y = ry || 0; return m; };
-    const plan = (w, h, m, x, y, z, rx, ry, p) => { const q = maille(new THREE.PlaneGeometry(w, h), m, x, y, z, p); q.rotation.set(rx || 0, ry || 0, 0); q.castShadow = false; return q; };
+    const plan = (w, h, m, x, y, z, rx, ry, p) => { const q = maille(new THREE.PlaneGeometry(w, h), m, x, y, z, p); q.rotation.set(rx || 0, ry || 0, 0); q.castShadow = false; if (m.userData.plaque) visser(q); return q; };
+    // une plaque a son épaisseur, décollée du mur par ses entretoises, et ses quatre vis
+    const visser = (q) => { const [w, h, e, dore] = q.material.userData.plaque; q.translateZ(0.011); const t = piece(PC.pave(w + 0.003, h + 0.003, 0.008, 0.0025), dore ? laiton : fonte, 0, 0, -0.0046, q); t.castShadow = false; t.receiveShadow = true;
+      if (e) { const l = []; for (const a of [-1, 1]) for (const b of [-1, 1]) l.push([a * (w / 2 - e), b * (h / 2 - e), 0, 0, 0, 1, Math.min(0.0085, h * 0.04), (a * 3 + b * 7 + w * 40) % 6]); const v = PC.semer(PC.geos.vis(), dore ? laiton : bronze, l); q.add(v); } return q; };
 
     // --- eau, caustiques, plancton -----------------------------------------
     const eauU = { t: Nuances.temps }, flaques = [];
@@ -236,41 +239,27 @@
     });
 
     // --- affiches et plaques -----------------------------------------------
-    const affiche = (titre, sous, fond, motif) => Tex.dessin(384, 544, (g, w, h) => {
-      g.fillStyle = fond; g.fillRect(0, 0, w, h);
-      g.save(); motif(g, w, h); g.restore();
-      g.fillStyle = '#efe6cc'; g.textAlign = 'center';
-      g.font = '46px Limelight, serif'; g.fillText(titre, w / 2, h - 84, w - 30);
-      g.font = '600 24px "Barlow Semi Condensed", sans-serif'; g.fillText(sous, w / 2, h - 42, w - 40);
-      g.strokeStyle = '#efe6cc'; g.lineWidth = 5; g.strokeRect(13, 13, w - 26, h - 26);
-      for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${20 + Math.random() * 30},${24 + Math.random() * 20},16,${Math.random() * 0.22})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, Math.random() * 26, Math.random() * 50, 0, 0, 7); g.fill(); }
-      g.fillStyle = '#0c1210'; g.beginPath(); g.moveTo(w, 0); g.lineTo(w - 70 - Math.random() * 60, 0); g.lineTo(w, 90 + Math.random() * 60); g.fill();
-    });
-    const rayons = (g, w, h, c) => { g.translate(w / 2, h * 0.4); g.fillStyle = c; for (let i = 0; i < 16; i++) { g.rotate(PI / 8); g.beginPath(); g.moveTo(0, 0); g.lineTo(-22, -420); g.lineTo(22, -420); g.fill(); } };
-    const affiches = [
-      affiche('Kermor', 'L’océanarium que la mer visite', '#12494a', (g, w, h) => {
-        rayons(g, w, h, 'rgba(239,230,204,.10)'); g.strokeStyle = '#efe6cc'; g.lineWidth = 7;
-        for (let i = 0; i < 6; i++) { g.beginPath(); for (let x = -200; x <= 200; x += 8) g.lineTo(x, 90 + i * 22 + Math.sin(x * 0.045 + i) * 12); g.stroke(); }
-        g.fillStyle = '#d9593f'; g.beginPath(); g.arc(0, -10, 78, 0, 7); g.fill();
-      }),
-      affiche('Dame Gelée', 'Ne la regardez pas trop', '#5a1f2c', (g, w, h) => {
-        rayons(g, w, h, 'rgba(239,190,170,.10)'); g.fillStyle = '#f0c3ae'; g.beginPath(); g.arc(0, -20, 104, PI, 0); g.quadraticCurveTo(0, 20, -104, -20); g.fill();
-        g.strokeStyle = '#f0c3ae'; g.lineWidth = 5; for (let i = -4; i <= 4; i++) { g.beginPath(); for (let y = 0; y < 180; y += 6) g.lineTo(i * 21 + Math.sin(y * 0.06 + i) * 12, y - 10); g.stroke(); }
-      }),
-      affiche('Le Manège', 'des Profondeurs · 2 F le tour', '#2c3a22', (g, w, h) => {
-        rayons(g, w, h, 'rgba(230,220,160,.10)'); g.fillStyle = '#d9b45c'; g.beginPath(); g.ellipse(-10, 10, 116, 74, 0, 0, 7); g.fill();
-        g.fillStyle = '#2c3a22'; g.beginPath(); g.moveTo(110, -30); g.lineTo(20, 20); g.lineTo(110, 56); g.fill();
-        g.fillStyle = '#efe6cc'; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(34 + i * 13, 12 - i * 8); g.lineTo(44 + i * 13, 26 - i * 4); g.lineTo(48 + i * 13, 4 - i * 8); g.fill(); }
-        g.strokeStyle = '#d9b45c'; g.lineWidth = 6; g.beginPath(); g.moveTo(10, -60); g.quadraticCurveTo(70, -160, 124, -76); g.stroke(); g.fillStyle = '#fff2c0'; g.beginPath(); g.arc(124, -70, 14, 0, 7); g.fill();
-      }),
-    ];
-    const plaque = (l1, l2, w, h) => Tex.dessin(512, Math.round(512 * h / w), (g, W, H) => {
-      g.fillStyle = '#d8d2b8'; g.fillRect(0, 0, W, H); g.strokeStyle = '#173a3a'; g.lineWidth = 10; g.strokeRect(12, 12, W - 24, H - 24);
-      g.fillStyle = '#173a3a'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = `${H * 0.34}px Limelight, serif`; g.fillText(l1, W / 2, l2 ? H * 0.4 : H * 0.52, W - 60);
-      if (l2) { g.font = `600 ${H * 0.17}px "Barlow Semi Condensed", sans-serif`; g.fillText(l2, W / 2, H * 0.72, W - 60); }
-      for (let i = 0; i < 14; i++) { const x = Math.random() * W, q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(110,56,24,.0)'); q.addColorStop(1, 'rgba(110,56,24,.5)'); g.fillStyle = q; g.fillRect(x, 0, 3 + Math.random() * 14, H); }
-    });
+    // De vraies affiches : gravures anciennes du domaine public, composées et vieillies par
+    // outils/affiches. Ici, on les punaise : le papier gondole, un coin se décolle.
+    const reliefP = Modeles.image('a_relieftn'), papiers = {}, papier = (n) => papiers[n] || (papiers[n] = new THREE.MeshStandardMaterial({ map: Modeles.image('a_' + n + 'tc'), normalMap: reliefP, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.82, alphaTest: 0.5, side: THREE.DoubleSide }));
+    const ombreP = (() => { const m = Tex.dessin(96, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.filter = 'blur(5px)'; c.fillStyle = '#000'; c.fillRect(9, 9, w - 18, h - 18); }); return new THREE.MeshBasicMaterial({ map: m.map, transparent: true, opacity: 0.62, depthWrite: false }); })();
+    // coin : [côté x, côté y] du coin qui se décolle ; cadre : un cadre de bois vissé autour
+    const afficher = (g, nom, w, h, x, y, z, ry, o) => {
+      o = Object.assign({ coin: [1, 1], cadre: false, pli: 1 }, o); const q = new THREE.Group(), lg = PC.reglage.leger; q.position.set(x, y, z); q.rotation.y = ry; q.rotation.z = o.penche || 0; g.add(q);
+      const G = new THREE.PlaneGeometry(w, h, lg ? 8 : 18, lg ? 12 : 26), P = G.attributes.position, U = G.attributes.uv, gr = nom.length * 1.7 + w * 9, R = 0.2 * w, k0 = Math.SQRT1_2;
+      for (let i = 0; i < P.count; i++) {
+        let a = P.getX(i), b = P.getY(i), c = 0.004 + 0.0035 * Math.sin(a * 9 + gr) * Math.sin(b * 6.5 + gr * 2) + 0.0025 * Math.sin(a * 21 + b * 13 + gr); U.setY(i, 1 - U.getY(i));
+        if (o.cadre) c = 0.003 + 0.0012 * Math.sin(a * 7 + b * 5 + gr);
+        else { const bo = Math.min(w / 2 - Math.abs(a), h / 2 - Math.abs(b)); c += 0.006 * Math.exp(-bo / 0.03) * (0.5 + 0.5 * Math.sin(a * 17 + b * 15 + gr)); // les bords rebiquent
+          const [sx, sy] = o.coin, u = (sx * a - w / 2 + (sy * b - h / 2)) * k0 + R; if (u > 0) { const ro = 0.05 * w + 0.02, an = Math.min(u / ro, 2.3), s1 = Math.sin(an) * ro + (u > an * ro ? (u - an * ro) * Math.cos(an) : 0), hz = (1 - Math.cos(an)) * ro + (u > an * ro ? (u - an * ro) * Math.sin(an) : 0); a -= sx * (u - s1) * k0; b -= sy * (u - s1) * k0; c += hz; } }
+        P.setXYZ(i, a, b, Math.max(0.0015, c));
+      }
+      G.computeVertexNormals(); const f = maille(G, papier(nom), 0, 0, 0, q); f.castShadow = false; const om = maille(new THREE.PlaneGeometry(w * 1.07, h * 1.05), ombreP, 0.004, -0.008, 0.001, q); om.castShadow = om.receiveShadow = false; om.renderOrder = 1;
+      if (o.cadre) { const e = 0.052, m = T('bois', 1, 1, { color: 0x7d5a3a }); for (const c of [-1, 1]) { boite(w + e * 2, e, 0.034, m, 0, c * (h / 2 + e / 2 - 0.012), 0.017, q); boite(e, h - 0.02, 0.03, m, c * (w / 2 + e / 2 - 0.012), 0, 0.015, q); } const v = maille(new THREE.PlaneGeometry(w, h), verre, 0, 0, 0.014, q); v.castShadow = v.receiveShadow = false; const l = []; for (const a of [-1, 1]) for (const b of [-1, 1]) l.push([a * (w / 2 + e / 2 - 0.012), b * (h / 2 + e / 2 - 0.012), 0.034, 0, 0, 1, 0.009, a + b * 2]); semer(q, ['vis'], laiton, l); }
+      else { const l = []; for (const a of [-1, 1]) for (const b of [-1, 1]) if (a !== o.coin[0] || b !== o.coin[1]) l.push([a * (w / 2 - 0.029 * w), b * (h / 2 - 0.0205 * h), 0.006, 0, 0, 1, 0.0075]); semer(q, ['rivet', 0], fonte, l); }
+      return q;
+    };
+    const plaque = (l1, l2, w, h, o) => Tex.plaque(l1, l2, w, h, Object.assign({ leger: PC.reglage.leger }, o)), LAITON = { laiton: true };
 
     function salle(nom, o) {
       const g = new THREE.Group();
@@ -345,7 +334,7 @@
         maille(new THREE.CylinderGeometry(0.6, 0.6, 2.35, 40, 1, true), vitrage, 0, 0, 0, v).castShadow = false;
         for (const c of [-1, 1]) { const b = tourne([[0.586, -0.055], [0.652, -0.055], [0.652, -0.03], [0.636, -0.018], [0.636, 0.004], [0.624, 0.022], [0.614, 0.046], [0.586, 0.05]], 64, laiton, 0, c * 1.13, 0, v, { y: true, c: 0.003 }); b.castShadow = false; if (c > 0) b.rotation.x = PI; } { const l = []; for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283 + 0.52; for (const c of [-1, 1]) l.push([Math.cos(a) * 0.64, c * 1.133, Math.sin(a) * 0.64, Math.cos(a), 0, Math.sin(a), 0.0105, k]); } semer(v, ['vis'], laiton, l); }
         for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283 + 0.52, m = cyl(0.011, 0.011, 2.3, laiton, Math.cos(a) * 0.605, 0, Math.sin(a) * 0.605, v, 8); m.castShadow = false; }
-        const pl = maille(new THREE.PlaneGeometry(0.62, 0.24), plaque(nom, sous, 0.62, 0.24), x, 0.14, -1.49, g); pl.rotation.x = -0.12;
+        const pl = visser(maille(new THREE.PlaneGeometry(0.62, 0.24), plaque(nom, sous, 0.62, 0.24, LAITON), x, 0.14, -1.49, g)); pl.rotation.x = -0.12;
         tourne([[0, -0.05], [0.655, -0.05], [0.672, -0.034], [0.672, -0.012], [0.655, 0.004], [0.64, 0.03], [0.52, 0.066], [0.26, 0.1], [0.085, 0.112], [0.07, 0.15], [0.03, 0.17], [0.03, 0.19], [0.05, 0.215], [0.03, 0.245], [0, 0.252]], 64, laiton, x, 2.64, -2.2, g, { y: true, c: 0.004 });
       });
       // le quatrième tube, à l'écart, encore plein : l'eau y baisse cran par cran
@@ -358,20 +347,20 @@
         s.saumure = maille(go, new THREE.MeshBasicMaterial({ color: 0x0e4a3e, transparent: true, opacity: 0.4, depthWrite: false }), 0, 0.33, 0, q); s.saumure.castShadow = s.saumure.receiveShadow = false;
         s.surface = maille(new THREE.CircleGeometry(0.655, 40), new THREE.MeshBasicMaterial({ color: 0x3f9c86, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), 0, 1, 0, q); s.surface.rotation.x = -PI / 2; s.surface.castShadow = false;
         s.flaque = maille(new THREE.CircleGeometry(1.5, 40), new THREE.MeshStandardMaterial({ color: 0x06211d, roughness: 0.03, metalness: 0.3, transparent: true, opacity: 0, depthWrite: false }), -0.35, 0.012, 0.3, q); s.flaque.rotation.x = -PI / 2; s.flaque.castShadow = false;
-        const pl = maille(new THREE.PlaneGeometry(0.72, 0.28), plaque('La Vive', 'ne pas taper · ne pas courir', 0.72, 0.28), -0.42, 0.17, 0.75, q); pl.rotation.set(-0.12, -0.5, 0);
+        const pl = visser(maille(new THREE.PlaneGeometry(0.72, 0.28), plaque('La Vive', 'ne pas taper · ne pas courir', 0.72, 0.28, LAITON), -0.42, 0.17, 0.75, q)); pl.rotation.set(-0.12, -0.5, 0);
         const ch = Modeles.creer('applique').objet; ch.position.set(x, 2.2, -3.42); g.add(ch);
         s.voyant = lueur(0xff4326, 2); maille(new THREE.SphereGeometry(0.045, 14, 10), s.voyant, 0, 2.88, 0.3, q).castShadow = false;
         // k : eau restante ; ouvert : hauteur du cylindre, de 0 à 1
         s.niveauVive = (k, ouvert) => { s.glace.position.y = 1.48 + 2.3 * ouvert; s.glace.visible = ouvert < 0.97; s.saumure.visible = s.surface.visible = ouvert < 0.25 && k > 0.02; s.flaque.material.opacity = 0.7 * ouvert; s.saumure.scale.y = Math.max(0.01, 2.25 * k); s.surface.position.y = 0.33 + 2.25 * k; s.voyant.emissiveIntensity = ouvert > 0.1 ? 0.1 : 1 + 6 * (1 - k); };
         s.niveauVive(1, 0);
       }
-      [0, 1, 2].forEach((i) => { const a = plan(0.95, 1.35, affiches[i], -4.47, 1.75, 1.2 - i * 1.35, 0, PI / 2, g); a.rotation.z = (i - 1) * 0.02; });
+      ['scaphandre', 'gelee', 'etoiles'].forEach((n, i) => afficher(g, n, 0.95, 1.35, -4.485, 1.75, 1.2 - i * 1.35, PI / 2, { penche: (i - 1) * 0.015, coin: [[-1, 1], [1, -1], [1, 1]][i] }));
       tuyau(g, [[-4.3, 3.05, -3.2], [4.3, 3.05, -3.2], [4.3, 3.05, 3]], 0.07);
       s.lum = lampe(g, -0.6, 2.85, 1.2, 0xffd9a0, 0.45);
       s.nappes = [eau(9, 7, 0.045, 0.3, g, 0, 0.009, 0.7)];
       // les bronzes sur leur socle, les portraits de l'équipe, la vanne du tube
       boite(1.2, 0.76, 0.78, T('bois', 1, 1), 2.35, 0.38, 3.12, g); boite(1.28, 0.05, 0.86, laiton, 2.35, 0.77, 3.12, g); socle(T('ecaille', 1.4, 0.7), 0.4, 0.33, 0.8, 1.0, -3.05, g); cyl(0.37, 0.37, 0.03, laiton, 1.0, 0.815, -3.05, g, 40);
-      const portrait = (t, an, f) => Tex.dessin(256, 320, (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#b7a988'); q.addColorStop(1, '#5d5442'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = '#2b261d'; f(c, w, h); c.fillStyle = '#e9dfc4'; c.fillRect(0, h - 50, w, 50); c.fillStyle = '#2b261d'; c.textAlign = 'center'; c.font = '600 24px "Barlow Semi Condensed", sans-serif'; c.fillText(t, w / 2, h - 26, w - 16); c.font = '18px "Barlow Semi Condensed", sans-serif'; c.fillText(an, w / 2, h - 8, w - 16); for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(40,30,16,${Math.random() * 0.2})`; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 2 + Math.random() * 14, 2 + Math.random() * 20, 0, 0, 7); c.fill(); } });
+      const portrait = (t, an, f) => Tex.dessin(256, 320, (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#b7a988'); q.addColorStop(1, '#5d5442'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = '#2b261d'; f(c, w, h); c.fillStyle = '#e9dfc4'; c.fillRect(0, h - 50, w, 50); c.fillStyle = '#2b261d'; c.textAlign = 'center'; c.font = '600 24px Barlow, sans-serif'; c.fillText(t, w / 2, h - 26, w - 16); c.font = '18px Barlow, sans-serif'; c.fillText(an, w / 2, h - 8, w - 16); for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(40,30,16,${Math.random() * 0.2})`; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 2 + Math.random() * 14, 2 + Math.random() * 20, 0, 0, 7); c.fill(); } });
       const corps = (c, x, y, e) => { c.beginPath(); c.arc(x, y, 20 * e, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 46 * e, y + 150 * e); c.quadraticCurveTo(x - 44 * e, y + 30 * e, x, y + 26 * e); c.quadraticCurveTo(x + 44 * e, y + 30 * e, x + 46 * e, y + 150 * e); c.fill(); };
       [['L’équipe de plongée', 'été 1986', (c) => { corps(c, 70, 116, 0.9); corps(c, 128, 100, 1); corps(c, 190, 120, 0.9); }], ['Mise à l’eau du tunnel', '1961', (c, w) => { for (let i = 0; i < 6; i++) { c.lineWidth = 5; c.strokeStyle = '#2b261d'; c.beginPath(); c.arc(w / 2, 220, 100 - i * 15, PI, 0); c.stroke(); } corps(c, 60, 170, 0.5); }], ['La dernière plongée', '11 novembre 1987', (c) => { corps(c, 82, 120, 0.85); corps(c, 170, 118, 0.85); c.fillStyle = 'rgba(233,223,196,.8)'; c.fillRect(110, 60, 36, 190); }]].forEach(([t, an, f], i) => { const x = -3.1 + i * 1.1; boite(0.62, 0.76, 0.03, T('bois', 0.5, 0.5), x, 1.8, 3.475, g); plan(0.54, 0.68, portrait(t, an, f), x, 1.8, 3.455, 0, PI, g); });
       const [vx, vy, vz] = Carte.SALLES.galerie.oeuvre.p; poser(g, 'vanne', vx, vy, vz - 0.02, 0, 1.1, { color: 0xffe2d0 }); s.manivelle = poser(g, 'roue', vx, vy + 0.33, vz, 0, 0.72); tuyau(g, [[vx, 0, vz], [vx, vy - 0.2, vz]], 0.045, T('cuivre', 1, 2, { metalness: 0.7 })); tuyau(g, [[vx - 0.18, vy + 0.1, vz], [3.35, vy + 0.1, vz], [3.35, 2.9, vz], [2.75, 2.9, -2.6], [2.75, 2.88, -1.6]], 0.045, T('cuivre', 1, 6, { metalness: 0.7 })); plan(0.62, 0.2, plaque('Remplir le tube', '', 0.62, 0.2), vx, vy + 0.72, -3.47, 0, 0, g);
@@ -407,12 +396,12 @@
       cyl(0.09, 0.12, 1.1, fonte, -0.4, 0.55, -2.9, g);
       for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.28 + 0.4; segment(V(-0.4, 0.95, -2.9), V(-0.4 + Math.cos(a) * 0.62, 0.86, -2.9 + Math.sin(a) * 0.62), 0.024, 0.024, laiton, g); }
       for (const x of [-4.9, 4.9]) for (const z of [-2]) { const X = x * 0.88; tourne([[0.265, 0.2], [0.245, 0.5], [0.235, 3.85], [0.25, 4.0]], 48, T('tole', 1, 2), X, 0, z, g, { y: true }); tourne([[0, 0], [0.4, 0], [0.4, 0.1], [0.385, 0.13], [0.34, 0.15], [0.33, 0.2], [0.29, 0.23], [0.28, 0.3], [0.262, 0.32], [0.25, 0.36]], 48, fonte, X, 0, z, g, { y: true, c: 0.008 }); tourne([[0.236, 3.86], [0.275, 3.88], [0.275, 3.93], [0.255, 3.95], [0.255, 4.05], [0.34, 4.2], [0.4, 4.24], [0.4, 4.4]], 48, fonte, X, 0, z, g, { y: true, c: 0.008 }); const l = []; for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832; l.push([X + Math.cos(a) * 0.365, 0.13, z + Math.sin(a) * 0.365, 0, 1, 0, 0.034, i]); } semer(g, ['boulon', 1], laiton, l); for (const y of [1.45, 2.75]) tourne([[0.24, -0.05], [0.252, -0.045], [0.252, 0.045], [0.24, 0.05]], 40, fonte, X, y, z, g, { y: true, c: 0.004 }); }
-      affiches.forEach((m, i) => plan(1.1, 1.56, m, -3.6 + i * 1.5, 1.9, -4.97, 0, 0, g));
+      ['kermor', 'octave', 'manege'].forEach((n, i) => afficher(g, n, 1.1, 1.56, -3.6 + i * 1.5, 1.9, -4.985, 0, { cadre: true }));
 // la maquette du navire sous verre, le crâne, le plan de la visite, la billetterie et ses cordons
       boite(2.1, 0.86, 0.7, T('bois', 2, 1), -2.7, 0.43, -0.95, g); boite(2.16, 0.05, 0.76, laiton, -2.7, 0.87, -0.95, g); { const v = boite(2.0, 1.4, 0.62, verre, -2.7, 1.58, -0.95, g); v.castShadow = false; for (const c of [-1, 1]) for (const d of [-1, 1]) boite(0.025, 1.4, 0.025, laiton, -2.7 + c, 1.58, -0.95 + d * 0.31, g); }
       socle(T('ecaille', 1.4, 0.7), 0.4, 0.32, 0.95, -5.0, -3.35, g); cyl(0.39, 0.39, 0.03, laiton, -5.0, 0.965, -3.35, g, 40);
-      plan(0.9, 0.26, plaque('L’Aberwen', 'goélette · perdue en 1893', 0.9, 0.26), -2.7, 0.5, -0.59, 0, 0, g);
-      { const m = Tex.dessin(640, 400, (c, w, h) => { c.fillStyle = '#12494a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#efe6cc'; c.lineWidth = 4; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#efe6cc'; c.textAlign = 'center'; c.font = '34px Limelight, serif'; c.fillText('Le parcours', w / 2, 52); c.font = '600 20px "Barlow Semi Condensed", sans-serif'; const sa = [['Galerie', 60, 90, 130, 70], ['Hall', 60, 190, 130, 76], ['Atelier', 60, 296, 130, 70], ['Grotte', 450, 90, 130, 70], ['Tunnel', 450, 190, 130, 76], ['Cabine', 255, 296, 130, 70], ['Jetée', 255, 90, 130, 56]]; c.beginPath(); for (const [a, b, x, y] of [[125, 160, 125, 190], [125, 266, 125, 296], [190, 330, 255, 330], [385, 330, 515, 330], [515, 330, 515, 266], [515, 160, 515, 190], [190, 228, 450, 228], [190, 200, 320, 146]]) { c.moveTo(a, b); c.lineTo(x, y); } c.stroke(); for (const [t, x, y, a, b] of sa) { c.fillStyle = '#0c3233'; c.fillRect(x, y, a, b); c.strokeRect(x, y, a, b); c.fillStyle = '#efe6cc'; c.fillText(t, x + a / 2, y + b / 2 + 7); } }); boite(1.7, 1.1, 0.04, laiton, 3.4, 1.75, 4.97, g); const q = plan(1.6, 1.0, m, 3.4, 1.75, 4.94, 0, PI, g); q.castShadow = false; }
+      plan(0.9, 0.26, plaque('L’Aberwen', 'goélette · perdue en 1893', 0.9, 0.26, LAITON), -2.7, 0.5, -0.59, 0, 0, g);
+      { const m = Tex.dessin(640, 400, (c, w, h) => { c.fillStyle = '#12494a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#efe6cc'; c.lineWidth = 4; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#efe6cc'; c.textAlign = 'center'; c.font = '34px Limelight, serif'; c.fillText('Le parcours', w / 2, 52); c.font = '600 20px Barlow, sans-serif'; const sa = [['Galerie', 60, 90, 130, 70], ['Hall', 60, 190, 130, 76], ['Atelier', 60, 296, 130, 70], ['Grotte', 450, 90, 130, 70], ['Tunnel', 450, 190, 130, 76], ['Cabine', 255, 296, 130, 70], ['Jetée', 255, 90, 130, 56]]; c.beginPath(); for (const [a, b, x, y] of [[125, 160, 125, 190], [125, 266, 125, 296], [190, 330, 255, 330], [385, 330, 515, 330], [515, 330, 515, 266], [515, 160, 515, 190], [190, 228, 450, 228], [190, 200, 320, 146]]) { c.moveTo(a, b); c.lineTo(x, y); } c.stroke(); for (const [t, x, y, a, b] of sa) { c.fillStyle = '#0c3233'; c.fillRect(x, y, a, b); c.strokeRect(x, y, a, b); c.fillStyle = '#efe6cc'; c.fillText(t, x + a / 2, y + b / 2 + 7); } }); boite(1.7, 1.1, 0.04, laiton, 3.4, 1.75, 4.97, g); const q = plan(1.6, 1.0, m, 3.4, 1.75, 4.94, 0, PI, g); q.castShadow = false; }
       for (const [x, z] of [[-1.35, -4.2], [-1.35, -2.9], [0.55, -2.9]]) { tourne([[0, 0], [0.165, 0], [0.165, 0.012], [0.15, 0.028], [0.09, 0.048], [0.045, 0.066], [0.03, 0.1], [0.022, 0.14], [0.021, 0.85], [0.036, 0.862], [0.036, 0.884], [0.022, 0.896], [0.022, 0.918], [0.04, 0.938], [0.046, 0.962], [0.038, 0.988], [0.016, 1.004], [0, 1.006]], 32, laiton, x, 0, z, g, { y: true, c: 0.003 }); } { const co = new THREE.MeshStandardMaterial({ color: 0x5c1420, roughness: 0.9 }); tube([[-1.35, 0.9, -4.2], [-1.35, 0.62, -3.55], [-1.35, 0.9, -2.9]], 0.018, co, g, 18); tube([[-1.35, 0.9, -2.9], [-0.9, 0.66, -2.9], [-0.52, 0.88, -2.9]], 0.018, co, g, 14); }
       { const rr = hasard(77), pa = new THREE.MeshStandardMaterial({ color: 0xcfc6a8, roughness: 0.9, side: THREE.DoubleSide }), im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.12, 0.05), pa, 60); for (let i = 0; i < 60; i++) { EU.set(-PI / 2 + (rr() - 0.5) * 0.3, rr() * 6, 0); im.setMatrixAt(i, M4.compose(P1.set(2.6 + (rr() - 0.5) * 5, 0.075, -2.2 + (rr() - 0.5) * 3.4), QT.setFromEuler(EU), UN)); } im.receiveShadow = true; g.add(im); }
       fuite(g, -0.6, 4.3, 2.3, 0.07); fuite(g, 4.6, 4.3, -1.0, 0.07);
@@ -536,8 +525,8 @@
       // gyrophare au-dessus de la porte
       s.alarme = lueur(0xff4326, 5); cyl(0.07, 0.08, 0.05, fonte, X(9.85), 2.45, ZP - 0.85, g, 16); maille(new THREE.SphereGeometry(0.06, 14, 10), s.alarme, X(9.85), 2.38, ZP - 0.85, g).castShadow = false;
       // algues accrochées aux conduites, coulures, papiers
-      const goemon = lame, al = []; for (let i = 0; i < 22; i++) { const h = 0.18 + r() * 0.5, q = new THREE.PlaneGeometry(0.045 + r() * 0.05, h, 2, 8); q.translate(0, -h / 2, 0); deforme(q, (v) => { v.z += Math.abs(v.x) * 0.5 * Math.sin(v.y * 40 + i); v.x += Math.sin(v.y * 9 + i * 2) * 0.02; v.z += Math.sin(v.y * 7 + i) * 0.03; }); const dg = 0.8 + ((i >> 2) + r() * 0.12) * 1.6, m = maille(q, goemon, X(!(i % 2) && Math.abs(dg - 3.1) < 0.75 ? dg + 1.1 : dg), 2.18 + r() * 0.1, i % 2 ? z0 + 0.2 : z1 - 0.2, g); m.rotation.y = r() * PI; al.push(m); }
-      const pl = plan(0.9, 0.34, plaque(cote < 0 ? 'Bâbord' : 'Tribord', cote < 0 ? 'atelier · hall' : 'tunnel · grotte', 0.9, 0.34), X(3.1), 1.62, z1 - 0.012, 0, PI, g); pl.castShadow = false; { const a = plan(0.6, 0.85, affiches[cote < 0 ? 2 : 0], X(1.3), 1.4, z1 - 0.012, 0, PI, g); a.rotation.z = 0.03; a.castShadow = false; }
+      const goemon = lame, al = []; for (let i = 0; i < 22; i++) { const h = 0.18 + r() * 0.5, q = new THREE.PlaneGeometry(0.045 + r() * 0.05, h, 2, 8); q.translate(0, -h / 2, 0); deforme(q, (v) => { v.z += Math.abs(v.x) * 0.5 * Math.sin(v.y * 40 + i); v.x += Math.sin(v.y * 9 + i * 2) * 0.02; v.z += Math.sin(v.y * 7 + i) * 0.03; }); const dg = 0.8 + ((i >> 2) + r() * 0.12) * 1.6, m = maille(q, goemon, X(!(i % 2) && Math.abs(dg - 2.78) < 0.72 ? dg + 1.1 : dg), 2.18 + r() * 0.1, i % 2 ? z0 + 0.2 : z1 - 0.2, g); m.rotation.y = r() * PI; al.push(m); }
+      const pl = plan(0.9, 0.34, plaque(cote < 0 ? 'Bâbord' : 'Tribord', cote < 0 ? 'atelier · hall' : 'tunnel · grotte', 0.9, 0.34), X(2.78), 1.62, z1 - 0.012, 0, PI, g); pl.castShadow = false; afficher(g, cote < 0 ? 'manege' : 'kermor', 0.62, 0.88, X(1.26), 1.4, z1 - 0.006, PI, { penche: 0.025, coin: cote < 0 ? [1, 1] : [-1, 1] });
       // l'écoutille vue du dehors, et sa commande
       ecoutille(g, cote * 3.52, 1.12, ZP, cote * PI / 2);
       if (cote < 0) { boite(0.1, 0.3, 0.18, T('peinture', 0.3, 0.4), -3.58, 1.32, z1 - 0.13, g); s.bouton = lueur(0xffc04a, 2); const b = cyl(0.045, 0.045, 0.05, s.bouton, -3.645, 1.36, z1 - 0.13, g, 18); b.rotation.z = PI / 2; b.castShadow = false; }
@@ -661,7 +650,7 @@
       {
         const q = new THREE.Group(), n = 15, ori = V(-0.64, 0.02, -3.55), ry = -0.15; q.position.copy(ori); q.rotation.y = ry; g.add(q); const cu = T('cuivre', 1, 2, { metalness: 0.72, roughness: 0.42 }), hau = (u) => 1.0 + 1.75 * Math.pow(Math.abs(u), 1.25), ray = (u) => 0.044 + 0.036 * Math.abs(u), xs = (i) => -1.16 + (i / (n - 1)) * 2.32, BY = 0.84, BZ = -0.12;
         boite(2.72, 0.8, 0.8, T('ecaille', 2.2, 0.7), 0, 0.4, -0.05, q); boite(2.84, 0.07, 0.92, cu, 0, BY - 0.02, -0.05, q); boite(2.84, 0.1, 0.92, fonte, 0, 0.05, -0.05, q); for (const x of [-1.32, -0.66, 0.66, 1.32]) boite(0.09, 0.74, 0.05, laiton, x, 0.42, 0.36, q);
-        plan(0.94, 0.26, plaque('Orgue de marée', 'Kermor · 1911', 0.94, 0.26), 0, 0.5, 0.362, 0, 0, q); for (const x of [-0.98, 0.98]) { const gr = maille(new THREE.CircleGeometry(0.2, 28), noir, x, 0.44, 0.357, q); gr.castShadow = false; tourne([[0.245, 0], [0.245, 0.012], [0.232, 0.024], [0.21, 0.026], [0.198, 0.016], [0.194, 0]], 44, laiton, x, 0.44, 0.355, q, { c: 0.003 }); for (let i = -2; i <= 2; i++) boite(0.4 * Math.sqrt(1 - (i * i) / 9), 0.018, 0.02, laiton, x, 0.44 + i * 0.066, 0.364, q); }
+        plan(0.94, 0.26, plaque('Orgue de marée', 'Kermor · 1911', 0.94, 0.26, LAITON), 0, 0.5, 0.362, 0, 0, q); for (const x of [-0.98, 0.98]) { const gr = maille(new THREE.CircleGeometry(0.2, 28), noir, x, 0.44, 0.357, q); gr.castShadow = false; tourne([[0.245, 0], [0.245, 0.012], [0.232, 0.024], [0.21, 0.026], [0.198, 0.016], [0.194, 0]], 44, laiton, x, 0.44, 0.355, q, { c: 0.003 }); for (let i = -2; i <= 2; i++) boite(0.4 * Math.sqrt(1 - (i * i) / 9), 0.018, 0.02, laiton, x, 0.44 + i * 0.066, 0.364, q); }
         const bou = []; for (let i = 0; i < n; i++) { // pied conique, bouche, corps, collerette
           const u = xs(i) / 1.16, h = hau(u), R1 = ray(u), l = new THREE.LatheGeometry([[R1 * 0.3, 0], [R1 * 0.42, 0.02], [R1, 0.2], [R1, 0.205], [R1 * 1.05, 0.21], [R1, 0.216], [R1, h - 0.03], [R1 * 1.14, h - 0.02], [R1 * 1.14, h], [R1 * 0.96, h], [R1 * 0.94, h - 0.2]].map((p) => new THREE.Vector2(p[0], p[1])), 26); maille(l, cu, xs(i), BY, BZ, q);
           const f = lueur(0xffb25a, 0.05); f.side = THREE.DoubleSide; bou.push(f); const fe = maille(new THREE.CylinderGeometry(R1 * 1.02, R1 * 1.02, 0.045, 14, 1, true, -0.75, 1.5), f, xs(i), BY + 0.262, BZ, q); fe.castShadow = false; const le = maille(new THREE.CylinderGeometry(R1 * 1.05, R1 * 1.05, 0.07, 14, 1, true, -0.8, 1.6), laiton, xs(i), BY + 0.33, BZ, q); le.scale.z = 0.9;
@@ -713,7 +702,7 @@
       function rouilleF() { return ro; }
       // le niveau de la mer : un filet bleu tout autour, une échelle graduée, deux plaques
       { const bl = new THREE.MeshStandardMaterial({ color: 0x1f5f86, roughness: 0.35 }); for (const c of [-1, 1]) boite(0.012, 0.08, 9.2, bl, c * 1.744, MER, 0, g); boite(3.5, 0.08, 0.012, bl, 0, MER, -4.594, g); for (const [x, z] of [[-1.695, -2.25], [1.695, -2.6]]) plan(1.25, 0.27, plaque('Niveau de la mer', 'pleine mer de vive-eau', 1.25, 0.27), x, MER + 0.26, z, 0, -Math.sign(x) * PI / 2, g).castShadow = false; }
-      { const e = Tex.dessin(96, 1024, (c, w, h) => { c.fillStyle = '#e4dfc8'; c.fillRect(0, 0, w, h); const m = h / 6; c.fillStyle = '#16323a'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 40px "Barlow Semi Condensed", sans-serif'; for (let i = 0; i < 60; i++) { const y = h - ((i + 0.5) / 10) * m; if (i % 2 === 0) c.fillRect(0, y - m / 20, i % 10 === 0 ? 40 : 26, m / 10); } for (let i = 0; i <= 5; i++) { const v = i - 2, y = h - (i + 0.2 - 0) * m; if (y < 20) continue; c.fillStyle = v === 0 ? '#1f5f86' : '#16323a'; c.fillText((v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v), 46, y); } for (let i = 0; i < 8; i++) { const x = Math.random() * w, q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(110,56,24,0)'); q.addColorStop(1, 'rgba(110,56,24,.5)'); c.fillStyle = q; c.fillRect(x, 0, 3 + Math.random() * 8, h); } }); plan(0.4, 6, e, 0.78, MER - 2.2 + 3, -4.54, 0, 0, g).castShadow = false; }
+      { const e = Tex.dessin(96, 1024, (c, w, h) => { c.fillStyle = '#e4dfc8'; c.fillRect(0, 0, w, h); const m = h / 6; c.fillStyle = '#16323a'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 40px Barlow, sans-serif'; for (let i = 0; i < 60; i++) { const y = h - ((i + 0.5) / 10) * m; if (i % 2 === 0) c.fillRect(0, y - m / 20, i % 10 === 0 ? 40 : 26, m / 10); } for (let i = 0; i <= 5; i++) { const v = i - 2, y = h - (i + 0.2 - 0) * m; if (y < 20) continue; c.fillStyle = v === 0 ? '#1f5f86' : '#16323a'; c.fillText((v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v), 46, y); } for (let i = 0; i < 8; i++) { const x = Math.random() * w, q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(110,56,24,0)'); q.addColorStop(1, 'rgba(110,56,24,.5)'); c.fillStyle = q; c.fillRect(x, 0, 3 + Math.random() * 8, h); } }); plan(0.4, 6, e, 0.78, MER - 2.2 + 3, -4.54, 0, 0, g).castShadow = false; }
       plan(0.95, 0.3, plaque('Jetée', '34 marches', 0.95, 0.3), 1.69, 1.72, 2.72, 0, -PI / 2, g).castShadow = false; plan(0.95, 0.3, plaque('Hall', 'sol glissant', 0.95, 0.3), -1.69, 8.0, 2.4, 0, PI / 2, g).castShadow = false;
       // hublots : sous la mer en bas, à fleur d'eau au milieu, à l'air libre en haut
       s.mer = { value: MER };
@@ -981,7 +970,7 @@
       const pb = plan(0.72, 0.24, plaque('Bâbord', '', 0.72, 0.24), -L + 0.01, 2.36, ZP, 0, PI / 2, g); pb.castShadow = false;
       const notice = (t, u, x, y, z, ry) => { const q = plan(0.46, 0.17, plaque(t, u, 0.46, 0.17), x, y, z, 0, ry, g); q.castShadow = false; };
       notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Orgue', 'souffler à la main', -2.42, 1.66, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
-      affiches.slice(0, 2).forEach((m, i) => { const a = plan(0.52, 0.74, m, L - 0.015, 1.5, 2.95 - i * 0, 0, -PI / 2, g); a.visible = i === 0; });
+      afficher(g, 'octave', 0.52, 0.74, L - 0.008, 1.5, 2.95, -PI / 2, { penche: -0.02, coin: [1, 1] });
 
       // râtelier où l'on branche les accumulateurs rapportés du dehors
       { const q = new THREE.Group(); q.position.set(2.45, 0, -1.98); g.add(q); boite(0.86, 0.06, 0.4, T('ecaille', 1, 0.4), 0, 0.36, 0, q); boite(0.86, 0.5, 0.05, T('ecaille', 1, 0.6), 0, 0.6, -0.19, q); for (const c of [-1, 1]) boite(0.05, 0.36, 0.36, fonte, c * 0.4, 0.18, 0, q); s.accus = [0, 1].map((i) => { const a = accumulateur(); a.position.set(-0.2 + i * 0.4, 0.39, 0); q.add(a); a.visible = i === 0; return a; }); tube([[0.02, 0.66, -0.12], [0.1, 0.95, -0.1], [-0.05, 1.2, -0.05]], 0.012, noir, q, 16, 5); tube([[-0.1, 0.66, 0.02], [-0.22, 0.9, -0.12], [-0.12, 1.2, -0.05]], 0.012, new THREE.MeshStandardMaterial({ color: 0x8a2218, roughness: 0.6 }), q, 16, 5); }

@@ -671,6 +671,8 @@
     if (!n) return;
     const avant = o.k;
     o.k = o.souffle ? Math.min(1, o.k + dt / (main ? ORGUE.main : ORGUE.plein)) : Math.max(0, o.k - dt / ORGUE.vide(n));
+    // plein : tout le monde lâche. Sinon le compresseur repartirait à chaque tranche, pour rien.
+    if (o.k >= 1) { o.souffle = false; for (const j of s.joueurs) j.souffle = false; }
     if (avant > ORGUE.faible && o.k <= ORGUE.faible) ev.push({ type: 'orgueFaible' });
     if (!(q.reste > 0)) {
       if (o.k > 0) return;

@@ -200,9 +200,9 @@
     // --- orgue de marée ---
     // un tuyau : q = [demi-tons au-dessus de ré, souffle 0..1, volume, premier temps]
     orgue: (q, pan) => {
-      if (!ctx) return; const [n, j, v, un] = q, f = 293.66 * Math.pow(2, n / 12) * (1 - (1 - j) * (0.05 + Math.random() * 0.02)), d = 0.42 + (1 - j) * 0.9, o = { pan, echo: 1.6, att: 0.035 + (1 - j) * 0.09, filtre: 1500 }, w = 2.3 * v * (0.45 + 0.55 * j);
-      note('sine', f, f * (0.996 - (1 - j) * 0.03), d, 0.3 * w, o); note('sine', f * 3, f * 2.98, d * 0.6, 0.05 * w, o); note('triangle', f * 2, f * 1.995, d * 0.7, 0.045 * w, o); souffle('bandpass', f * 2.2, f * 2, 5, d * 0.8, (0.05 + 0.12 * (1 - j)) * v, { pan, echo: 1, att: 0.03 });
-      if (un) { const b = f / 4 < 60 ? f / 2 : f / 4; note('sine', b, b * 0.995, d * 1.5, 0.26 * w, { pan, echo: 1.3, att: 0.08 }); }
+      if (!ctx) return; const [n, j, v, un, dans] = q, f = 293.66 * Math.pow(2, n / 12) * (1 - (1 - j) * (0.05 + Math.random() * 0.02)), d = 0.42 + (1 - j) * 0.9, o = { pan, echo: 1.6, att: 0.035 + (1 - j) * 0.09, filtre: 1500, dans }, w = 2.3 * v * (0.45 + 0.55 * j);
+      note('sine', f, f * (0.996 - (1 - j) * 0.03), d, 0.3 * w, o); note('sine', f * 3, f * 2.98, d * 0.6, 0.05 * w, o); note('triangle', f * 2, f * 1.995, d * 0.7, 0.045 * w, o); souffle('bandpass', f * 2.2, f * 2, 5, d * 0.8, (0.05 + 0.12 * (1 - j)) * v, { pan, echo: 1, att: 0.03, dans });
+      if (un) { const b = f / 4 < 60 ? f / 2 : f / 4; note('sine', b, b * 0.995, d * 1.5, 0.26 * w, { pan, echo: 1.3, att: 0.08, dans }); }
     },
     // --- étoiles de mer : des dizaines de ventouses qui se posent, qui cèdent, qui lâchent
     colle: (k, pan) => { for (let i = 0; i < 9; i++) { const f = 260 + Math.random() * 300; note('sine', f, f * 0.6, 0.05, 0.09 * k, { pan, echo: 0.2, dans: i * 0.05 + Math.random() * 0.04 }); } souffle('bandpass', 900, 380, 1.4, 0.4, 0.3 * k, { pan, att: 0.05 }); },
@@ -238,11 +238,13 @@
     },
   };
   function sons_diff(f, ms) { setTimeout(() => ctx && ctx.state === 'running' && f(), ms); }
+  // l'horloge du son : elle ne dépend pas de la cadence des images (null sans son)
+  const heure = () => (ctx ? ctx.currentTime : null);
   function jouer(nom, a, b) { if (ctx && sons[nom]) sons[nom](a, b); }
   function silence() { if (ctx) for (const k in boucles) boucles[k].gain.setTargetAtTime(0, ctx.currentTime, 0.08); }
 
   window.Son = {
-    demarrer, jouer, niveau, silence,
+    demarrer, jouer, heure, niveau, silence,
     existe: (n) => !!sons[n],
     volume(v) { volume = v; if (sortie) sortie.gain.setTargetAtTime(v, ctx.currentTime, 0.05); },
     doux(v) { doux = v; },

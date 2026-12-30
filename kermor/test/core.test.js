@@ -527,11 +527,20 @@ test('l’orgue se regonfle depuis la caméra du bassin, et seulement de là', (
   s.cam = 'bassin';
   K.tenir(s, 0, { souffle: true });
   assert.ok(j.souffle);
-  avance(s, 2);
-  assert.ok(s.orgue.k > bas + 0.3 && s.orgue.souffle);
+  avance(s, 1.2);
+  assert.ok(s.orgue.k > bas + 0.3 && s.orgue.k < 1 && s.orgue.souffle);
   s.signal = { k: 0.1, panne: true, proch: 0 };
   const k = s.orgue.k; avance(s, 1);
   assert.ok(s.orgue.k < k); // image noire : plus de commande
+});
+
+test('touche gardée une fois l’orgue plein : le compresseur s’arrête net, sans bégayer', () => {
+  for (const cale of [false, true]) {
+    const s = partie({ octave: 10 }), j = s.joueurs[0]; s.signal.proch = 999; s.gene.cale = cale; s.orgue.k = 0.4;
+    if (!cale) { K.asseoir(s, 0, true); s.cam = 'bassin'; } K.tenir(s, 0, { souffle: true });
+    let bascules = 0, avant = false; for (let i = 0; i < 300; i++) { avance(s, 1 / 60, 1 / 60); if (s.orgue.souffle !== avant) { bascules++; avant = s.orgue.souffle; } }
+    assert.strictEqual(bascules, 2); assert.ok(!j.souffle);
+  }
 });
 
 test('regonfler l’orgue à temps fait rentrer Octave', () => {

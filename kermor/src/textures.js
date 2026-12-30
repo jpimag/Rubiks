@@ -181,5 +181,44 @@
     return new THREE.MeshStandardMaterial(Object.assign({ map: t, roughness: 0.6 }, extra));
   }
 
-  window.Tex = { preparer, mat, dessin, champ: (n, x, y) => lire(B[n], x, y) };
+  // --- plaques émaillées ----------------------------------------------------------------
+  // De la tôle émaillée vissée dans un couloir humide : l'émail saute autour des vis, sur les
+  // bords et sous les chocs ; la tôle nue rouille, et la rouille coule de là, pas d'ailleurs.
+  // laiton : la même chose en plaque gravée, pour les étiquettes du musée.
+  const TREILLIS = (() => { let a = 77; const t = new Float32Array(4096); for (let i = 0; i < 4096; i++) { a = (a * 16807) % 2147483647; t[i] = a / 2147483647; } return t; })();
+  const onde = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f *= f * (3 - 2 * f); g *= g * (3 - 2 * g); const q = (u, v) => TREILLIS[(u & 63) + ((v & 63) << 6)], a = q(i, j), b = q(i, j + 1); return a + (q(i + 1, j) - a) * f + (b + (q(i + 1, j + 1) - b) * f - a - (q(i + 1, j) - a) * f) * g; };
+  const pente = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function plaque(l1, l2, w, h, o) {
+    o = o || {}; let gr = 7; for (const c of l1 + l2 + w) gr = (gr * 31 + c.charCodeAt(0)) % 99991; const al = () => { gr = (gr * 16807 + 11) % 2147483647; return gr / 2147483647; }; for (let i = 0; i < 4; i++) al();
+    const W = o.leger ? 384 : w > 0.6 ? 704 : 512, H = Math.max(64, Math.round((W * h) / w)), M = W / w, cv = document.createElement('canvas'), dv = document.createElement('canvas'); cv.width = dv.width = W; cv.height = dv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true }), encre = o.laiton ? '#1b150b' : '#173a3a', b = 0.02 * M, serre = Math.min(1, H / (0.2 * M));
+    g.fillStyle = o.laiton ? '#d9b26a' : '#d9d3b9'; g.fillRect(0, 0, W, H); g.strokeStyle = encre; g.lineWidth = Math.max(2, 0.007 * M * serre); if (h > 0.1) g.strokeRect(b * serre, b * serre, W - 2 * b * serre, H - 2 * b * serre);
+    g.fillStyle = encre; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${H * (l2 ? 0.36 : 0.44)}px Limelight, serif`; g.fillText(l1, W / 2, l2 ? H * 0.4 : H * 0.54, W * 0.82);
+    if (l2) { g.font = `600 ${H * 0.18}px Barlow, sans-serif`; g.fillText(l2, W / 2, H * 0.72, W * 0.82); }
+    // d'où part la rouille : [x, y, rayon]
+    const e = 0.026 * M * Math.min(1, serre + 0.2), src = [[e, e], [W - e, e], [e, H - e], [W - e, H - e]].map(([x, y]) => [x, y, (0.012 + al() * al() * 0.022) * M, 1]), vis = h > 0.1; if (!vis) src.length = 0;
+    if (!o.laiton) { for (let i = 0, n = 1 + Math.floor(w * 3 + al() * 2); i < n; i++) src.push([al() * W, al() < 0.6 ? al() * H * 0.16 : al() * H, (0.004 + al() * al() * 0.016) * M, 0]);
+      g.globalCompositeOperation = 'multiply'; const trait = (x, y, l, e0, f) => { // un filet : foncé à sa source, il pâlit, serpente, et s'arrête sur une goutte
+        const q = al() * 60; for (let k = 0; k < l; k++) { const t = k / l, cx = x + (onde(q, k * 0.018) - 0.5) * 0.011 * M, v = f * Math.pow(1 - t, 0.75) * (0.55 + 0.7 * onde(q + 9, k * 0.05)), ep = e0 * (1 - 0.6 * t) * (0.75 + 0.5 * onde(q + 21, k * 0.03)); g.fillStyle = `rgba(${150 + 50 * t},${92 + 62 * t},${46 + 62 * t},${v * 0.8})`; g.fillRect(cx - ep / 2, y + k, ep, 1.3); g.fillStyle = `rgba(196,150,104,${v * 0.17})`; g.fillRect(cx - ep * 2.1, y + k, ep * 4.2, 1.3); }
+        const cx = x + (onde(q, l * 0.018) - 0.5) * 0.011 * M; g.fillStyle = `rgba(176,122,74,${f * 0.35})`; g.beginPath(); g.ellipse(cx, y + l, e0 * 0.34, e0 * 0.75, 0, 0, 7); g.fill(); };
+      for (const [x, y, r, v] of src) { const c = g.createRadialGradient(x, y, r * 0.3, x, y + r * 0.6, r * 2.7); c.addColorStop(0, 'rgba(160,96,48,.75)'); c.addColorStop(0.45, 'rgba(190,136,86,.3)'); c.addColorStop(1, 'rgba(200,160,110,0)'); g.fillStyle = c; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 7); const n = 1 + Math.floor((r / M) * 95 + al() * 1.6); for (let i = 0; i < n; i++) trait(x + (al() - 0.5) * r * 1.5, y + r * 0.35, Math.min(H * 0.95, (0.018 + Math.pow(al(), 1.8) * 0.17 + r / M) * M), (0.0016 + al() * 0.0034) * M, 0.35 + al() * 0.5); }
+      g.globalCompositeOperation = 'source-over'; }
+    const im = g.getImageData(0, 0, W, H), d = im.data, dg = dv.getContext('2d'), di = dg.createImageData(W, H), q = di.data, G0 = al() * 40, na = o.laiton ? 0 : 1;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+      const mx = x / M, my = y / M, n1 = onde(mx * 11 + G0, my * 11), n2 = onde(mx * 62 + G0, my * 62 + 7), n3 = onde(mx * 230, my * 230 + G0), bd = Math.min(x, y, W - 1 - x, H - 1 - y) / M;
+      let v = 1 - bd / (0.0022 + 0.0055 * n1 * n1); if (na) for (let s = 0; s < src.length; s++) { const u = src[s], dx = x - u[0], dy = y - u[1], r = u[2]; if (Math.abs(dx) < r * 2 && Math.abs(dy) < r * 2) { const t = 1 - Math.sqrt(dx * dx + dy * dy) / (r * 1.25); if (t > v) v = t; } }
+      const t = v + (n2 - 0.5) * 0.95 + (n3 - 0.5) * 0.4, ec = pente(0.3, 0.37, t) * na, li = pente(0.12, 0.3, t) * (1 - ec) * na, sale = 1 - (0.05 + 0.2 * pente(0.45, 0.85, n1) + 0.2 * Math.exp(-bd / 0.018)) * (0.65 + 0.7 * n2), tache = Math.min(1, Math.max(0, d[i] - d[i + 2] - 34) / 90);
+      let R = d[i] * sale, V = d[i + 1] * sale, B = d[i + 2] * sale * (0.97 - 0.05 * n1);
+      if (!na) { const ve = 0.8 * pente(0.6, 1.05, Math.exp(-bd / 0.02) * 0.75 + (n2 - 0.5) * 0.7 + (n1 - 0.4) * 0.6), br = 0.9 + 0.16 * onde(3 + G0, my * 900) + 0.08 * (n3 - 0.5); R = R * br * (1 - ve) + 46 * ve; V = V * br * (1 - ve) + 84 * ve; B = B * br * (1 - ve) + 66 * ve; d[i] = R; d[i + 1] = V; d[i + 2] = B; const gr2 = d[i] < 60 && ve < 0.4 ? 0.25 : 0.6; q[i] = 255 * gr2; q[i + 1] = 255 * Math.min(0.95, 0.3 + 0.12 * n2 + ve * 0.6); q[i + 2] = 255 * (1 - ve) * 0.42; // pas tout métal : sans reflet à renvoyer, il serait noir
+        q[i + 3] = 255; continue; }
+      R += (74 - R) * li * 0.55; V += (66 - V) * li * 0.55; B += (58 - B) * li * 0.55;
+      const c = 0.35 + 0.95 * n3 * (0.5 + n2), rr = 104 * c + 26, rv = 47 * c + 13, rb = 19 * c + 8; R += (rr - R) * ec; V += (rv - V) * ec; B += (rb - B) * ec;
+      d[i] = R; d[i + 1] = V; d[i + 2] = B;
+      q[i] = 255 * (0.62 - 0.42 * ec + 0.22 * ec * n3 - 0.05 * li); q[i + 1] = 255 * Math.min(0.96, 0.2 + 0.16 * n1 * n2 + 0.5 * tache * (1 - ec) + 0.76 * ec); q[i + 2] = 0; q[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0); dg.putImageData(di, 0, 0); const tex = (c) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }, map = tex(cv), jeu = tex(dv); map.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.MeshStandardMaterial({ map, roughnessMap: jeu, metalnessMap: jeu, bumpMap: jeu, bumpScale: 0.9, roughness: 1, metalness: 1 }); m.userData.plaque = [w, h, vis ? e / M : 0, !!o.laiton]; return m;
+  }
+
+  window.Tex = { preparer, mat, dessin, plaque, champ: (n, x, y) => lire(B[n], x, y) };
 })();
