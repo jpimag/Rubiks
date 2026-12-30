@@ -51,14 +51,41 @@
     return m;
   }
 
+  // La surface vue d'en dessous : un disque de ciel au-dessus de soi, plus loin un miroir
+  // qui renvoie le fond, et au bout la brume de l'eau, sans bord visible.
+  // u : { j jour, k clarté } ; fin : distance où elle se fond dans l'eau
+  function dessous(u, fin) {
+    return new THREE.ShaderMaterial({ uniforms: { uT: temps, j: u.j, k: u.k, uF: { value: fin } }, side: THREE.DoubleSide,
+      vertexShader: `uniform float uT; varying vec3 vMonde, vN;\n${GERSTNER}\nvoid main(){ vec3 n, p = (modelMatrix * vec4(position, 1.)).xyz, d = gerstner(p.xz, uT, .07, 1.7, n); vMonde = p + d; vN = n; gl_Position = projectionMatrix * viewMatrix * vec4(vMonde, 1.); }`,
+      fragmentShader: `uniform float uT, j, k, uF; varying vec3 vMonde, vN;\n${RIDES}
+        void main(){ vec3 v = vMonde - cameraPosition; float d = length(v); v /= d; vec2 r = rides(vMonde.xz * .8, uT) * .02 + rides(vMonde.xz * .23, uT * .6) * .03; vec3 n = normalize(vN + vec3(r.x, 0., r.y));
+          float c = abs(dot(v, n)), s = 1.33 * sqrt(max(0., 1. - c * c)), dehors = smoothstep(1.04, .86, s), brille = pow(max(0., 1. - abs(s - .98) * 5.), 3.);
+          vec3 fond = vec3(.012, .066, .060) * (.6 + .5 * n.x + .5 * n.z), ciel = vec3(.10, .27, .26) * (.75 + .6 * dot(n.xz, vec2(.6, -.8)));
+          vec3 col = mix(fond, ciel, dehors) + vec3(.10, .26, .23) * brille; float a = smoothstep(.0, 1., d / uF);
+          col = mix(col, vec3(.047, .205, .182), a * a); col *= k; col = mix(col, vec3(.38, .5, .42) * 1.25, j); gl_FragColor = vec4(col, 1.); }` });
+  }
+  // Algues : tout le massif ondule d'une seule pièce. onde = [phase, hauteur au-dessus du pied, souplesse]
+  function onduler(m) {
+    m.onBeforeCompile = (sh) => { sh.uniforms.uT = temps; sh.vertexShader = 'uniform float uT; attribute vec3 onde;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float p = onde.x, h = onde.y; transformed.x += (sin(uT * .5 + p + h * .55) * .06 + sin(uT * .23 + p * .3) * .05) * h; transformed.z += cos(uT * .41 + p * 1.7 + h * .45) * .05 * h;
+        transformed.y += sin(uT * 1.1 + p * 5. + h * 4.) * onde.z * .12; transformed.x += cos(uT * .9 + p * 3. + h * 5.) * onde.z * .10; }`); };
+    m.customProgramCacheKey = () => 'algue-kermor'; return m;
+  }
+
   // --- murs ruisselants -----------------------------------------------------------
   // Sur les parois, des filets d'eau descendent en serpentant et laissent une
   // traînée brillante ; au sol, l'humidité stagne par plaques.
-  function mouiller(m, force) {
+  // Elles ont aussi vécu : grandes taches, coulures, dépôts laissés par les marées,
+  // algues au pied des murs et arêtes écaillées (attribut « usure », voir pieces.js).
+  const grain = { value: null }, relief = { value: null }, photoRouille = { value: null }, fin = { value: 1 }; // fin : 0 quand la qualité est basse
+  // v : coulures 0-1, laisse de mer 0-1, dehors 0-1, arêtes 0-1, co couleur des coulures, ar des arêtes nues, r relief fin
+  function mouiller(m, force, v) {
+    v = Object.assign({ coulures: 0, laisse: 1, dehors: 0, aretes: 0, co: 0x5a2a12, ar: 0x6d6f6a, r: 0.5 }, v);
+    const u = { uT: temps, uNiv: niveau, uMouille: { value: force }, uG: grain, uRe: relief, uFin: fin, uVx: { value: new THREE.Vector4(v.coulures, v.laisse, v.dehors, v.aretes) }, uCo: { value: new THREE.Color(v.co) }, uAr: { value: new THREE.Color(v.ar) }, uRel: { value: v.r } };
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uT = temps; sh.uniforms.uNiv = niveau; sh.uniforms.uMouille = { value: force };
-      sh.vertexShader = 'varying vec3 vPm; varying vec3 vNm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPm = (modelMatrix * vec4(transformed, 1.)).xyz; vNm = mat3(modelMatrix) * objectNormal;');
-      sh.fragmentShader = `uniform float uT, uMouille, uNiv; varying vec3 vPm; varying vec3 vNm;
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = 'attribute float usure; varying float vUs; varying vec3 vPm; varying vec3 vNm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPm = (modelMatrix * vec4(transformed, 1.)).xyz; vNm = mat3(modelMatrix) * objectNormal; vUs = usure - 4. * floor((usure + 1.5) / 4.);');
+      sh.fragmentShader = `uniform float uT, uMouille, uNiv, uFin, uRel; uniform sampler2D uG, uRe; uniform vec4 uVx; uniform vec3 uCo, uAr; varying float vUs; varying vec3 vPm; varying vec3 vNm;
         float hm(float n){ return fract(sin(n * 91.345) * 47453.545); }
         float hm2(vec2 p){ p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
         float nm(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hm2(i), hm2(i + vec2(1., 0.)), f.x), mix(hm2(i + vec2(0., 1.)), hm2(i + vec2(1., 1.)), f.x), f.y); }
@@ -72,18 +99,73 @@
           float e = tr * (.28 + go); return vec3(e, -d / w * e, tr * (.5 + .5 * go)); }\n` + sh.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           vec3 Nm = normalize(vNm); float paroi = smoothstep(.75, .35, abs(Nm.y)), solM = smoothstep(.75, .95, Nm.y);
-          vec2 qm = vec2(abs(Nm.x) > abs(Nm.z) ? vPm.z : vPm.x, vPm.y);
+          vec2 qm = vec2(abs(Nm.x) > abs(Nm.z) ? vPm.z : vPm.x, vPm.y), qv = abs(Nm.y) > .7 ? vPm.xz : qm;
+          { vec4 G1 = texture2D(uG, qv * .19 + .13), G2 = texture2D(uG, qv * 1.55);
+            diffuseColor.rgb *= (.58 + .84 * G1.r) * (.76 + .48 * G2.g); roughnessFactor = clamp(roughnessFactor * (.78 + .44 * G2.g), .05, 1.);
+            if (uVx.x > .01) { // ce qui a coulé des rivets, des joints et du plafond
+              float cb = texture2D(uG, vec2(qm.x * .9 + .37, qm.y * .035)).r * .55 + texture2D(uG, vec2(qm.x * 3.1, qm.y * .055 + .5)).r * .45, co = smoothstep(.52, .78, cb) * paroi * (.35 + .65 * G2.r) * uVx.x;
+              diffuseColor.rgb = mix(diffuseColor.rgb, uCo * (.35 + 1.1 * G2.g), co * .7); roughnessFactor = mix(roughnessFactor, .82, co * .6); }
+            if (uVx.y > .01) { // chaque grande marée a laissé sa ligne de sel, et de la vase au-dessous
+              float lim = 1.05 + .03 * sin(qm.x * .83) + .02 * sin(qm.x * 2.1 + 1.3) + .02 * (G2.r - .5), hy = vPm.y, vase = paroi * smoothstep(lim, lim - .03, hy) * (.35 + .5 * smoothstep(lim, .1, hy)) * uVx.y;
+              diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.46, .56, .42) + vec3(.003, .006, .0035), vase);
+              float l = 0.; for (int i = 0; i < 4; i++) { float d = hy - lim + float(i * i) * .055 + float(i) * .06; l += exp(-d * d * 9000.) * (1. - .2 * float(i)) + .35 * smoothstep(-.05, 0., d) * step(d, 0.) * (1. - .2 * float(i)); }
+              diffuseColor.rgb += vec3(.085, .086, .07) * l * smoothstep(.3, .75, G2.g) * paroi * uVx.y;
+              float al = paroi * smoothstep(.55, .0, hy + (G1.r - .5) * .9) * smoothstep(.4, .62, G2.r) * uVx.y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.016, .034, .012) * (.4 + 1.2 * G2.g), al * .85); }
+            if (uVx.z > .01) { // sous la mer depuis des années : un gazon d'algues et de coquillages
+              float al = smoothstep(.36, .62, G1.r * .55 + G2.r * .45 + .2 * Nm.y); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.02, .04, .018), vec3(.09, .085, .06), smoothstep(.6, .9, G2.a)) * (.4 + 1.3 * G2.g), al * .82 * uVx.z); roughnessFactor = mix(roughnessFactor, .95, al * uVx.z); }
+            float ar = smoothstep(.4, 1., vUs + (G2.g - .5) * 1.2) * uVx.w, cr = clamp(-vUs, 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, uAr * (.7 + .6 * G2.g), ar * .75) * (1. - .5 * cr); roughnessFactor = mix(roughnessFactor, .42, ar * .6); }
           float zone = smoothstep(.38, .62, nm(qm * vec2(.8, .22) + 3.7)), presM = smoothstep(9., 3., length(vViewPosition));
           vec3 fm = (filet(qm, .21, .22, 1.) + filet(qm + 3.3, .13, .34, 40.) * .7) * paroi * zone * uMouille;
           float flaque = solM * smoothstep(.46, .68, nm(vPm.xz * 1.15) * .7 + nm(vPm.xz * 3.1) * .3) * uMouille;
           float li = vPm.y - uNiv, bande = smoothstep(.10 + .22 * nm(qm * vec2(2.6, .7)), 0., li) * step(-.05, li); // l'eau remonte un peu dans les murs
-          float hum = clamp(fm.z + paroi * zone * .30 + flaque + bande * paroi, 0., 1.);
+          float hum = clamp(fm.z + paroi * zone * .30 + flaque + bande * paroi, 0., 1.) * min(1., uMouille * 4.);
           diffuseColor.rgb *= 1. - .45 * hum; roughnessFactor = mix(roughnessFactor, .07, clamp(fm.x * 1.3 + fm.z * .45 + flaque * .92, 0., .96));`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { vec3 tm = abs(Nm.x) > abs(Nm.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.);
+          { vec3 tm = abs(Nm.x) > abs(Nm.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.), t1 = abs(Nm.y) > .7 ? vec3(1., 0., 0.) : tm, t2 = abs(Nm.y) > .7 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
+            if (uFin > .5) { vec2 d = (texture2D(uRe, qv * 1.55).xy * 2. - 1.) * .55 + (texture2D(uRe, qv * 6.3 + .37).xy * 2. - 1.) * .6 * smoothstep(5., .8, length(vViewPosition)); normal = normalize(normal + (viewMatrix * vec4(t1 * d.x + t2 * d.y, 0.)).xyz * uRel); }
             normal = normalize(mix(normal, normalize((viewMatrix * vec4(Nm, 0.)).xyz) * faceDirection, clamp(fm.x * .8 + flaque * .85, 0., .9)) - (viewMatrix * vec4(tm, 0.)).xyz * fm.y * .55 * presM); }`);
     };
     m.customProgramCacheKey = () => 'mouille-kermor';
+    return m;
+  }
+
+  // --- métaux qui ont vécu ----------------------------------------------------------
+  // Une matière sans dessin à plaquer : tout se lit dans le volume de la pièce, donc rien
+  // ne s'étire ni ne se répète. Fonderie grenue, oxyde par plaques et dans les creux,
+  // arêtes polies par les mains.
+  // o : seuil (0-1, plus bas = plus rongé), ox couleur de l'oxyde, vif métal nu, r relief, e échelle, photo : rouille photographiée
+  function patine(m, o) {
+    o = Object.assign({ seuil: 0.62, ox: 0x3f6a58, vif: 0xd9b26a, r: 0.5, e: 1, photo: false, poli: 1, dehors: 0 }, o);
+    const u = { uG: grain, uRe: relief, uRo: photoRouille, uFin: fin, uPa: { value: new THREE.Vector4(o.seuil, o.r, o.poli, o.e) }, uOx: { value: new THREE.Color(o.ox) }, uVif: { value: new THREE.Color(o.vif) }, uDe: { value: o.dehors } };
+    m.userData.patine = u;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = 'attribute float usure; varying float vUs; varying vec3 vPo, vNo;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float k = floor((usure + 1.5) / 4.); vUs = usure - 4. * k; vPo = position; vNo = normal;
+          #ifdef USE_INSTANCING
+            vPo = (instanceMatrix * vec4(position, 1.)).xyz; vNo = mat3(instanceMatrix) * normal;
+          #endif
+          vPo += vec3(k * .371, k * .713, k * .537); }`);
+      sh.fragmentShader = `uniform sampler2D uG, uRe, uRo; uniform float uFin, uDe; uniform vec4 uPa; uniform vec3 uOx, uVif; uniform mat3 normalMatrix; varying float vUs; varying vec3 vPo, vNo;
+        vec2 cotes(vec3 p, float i){ return i < .5 ? p.zy : i < 1.5 ? p.xz : p.xy; }
+        vec3 axP; // grand axe, second axe, part du second
+        void axes(vec3 b){ float a = b.x > b.y ? (b.x > b.z ? 0. : 2.) : (b.y > b.z ? 1. : 2.), c = a < .5 ? (b.y > b.z ? 1. : 2.) : a < 1.5 ? (b.x > b.z ? 0. : 2.) : (b.x > b.y ? 0. : 1.), u = a < .5 ? b.x : a < 1.5 ? b.y : b.z, v = c < .5 ? b.x : c < 1.5 ? b.y : b.z; axP = vec3(a, c, uFin > .5 ? v / (u + v) : 0.); } // qualité basse : une seule projection
+        vec4 trois(sampler2D s, vec3 p){ vec3 X = dFdx(p), Y = dFdy(p); vec4 a = textureGrad(s, cotes(p, axP.x), cotes(X, axP.x), cotes(Y, axP.x)); return axP.z < .03 ? a : mix(a, textureGrad(s, cotes(p, axP.y), cotes(X, axP.y), cotes(Y, axP.y)), axP.z); }\n` + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 bP = normalize(vNo); bP *= bP; bP *= bP; axes(bP); vec3 pP = vPo * uPa.w;
+          vec4 g1P = trois(uG, pP * .8), g2P = trois(uG, pP * 4.1 + .3); float crP = clamp(-vUs, 0., 1.), saP = clamp(vUs, 0., 1.);
+          float oxP = smoothstep(uPa.x, uPa.x + .16, g1P.r * .58 + g2P.r * .42 + crP * .3 - saP * .1 + uDe * .22), viP = smoothstep(.45, 1.05, saP + (g2P.g - .5) * .9) * (1. - oxP * .75) * uPa.z;
+          diffuseColor.rgb *= (.72 + .56 * g2P.g) * (.8 + .4 * g1P.r) * (1. - .55 * crP);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${o.photo ? 'trois(uRo, pP * .9).rgb * (.45 + .7 * g2P.g)' : 'uOx * (.45 + 1.1 * g2P.g)'}, oxP); diffuseColor.rgb = mix(diffuseColor.rgb, uVif * (.75 + .5 * g2P.g), viP * .8);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = clamp(mix(mix(roughnessFactor * (.72 + .62 * g2P.g) + .16 * g2P.b, .93, oxP), .26, viP * .7), .05, 1.);`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+          metalnessFactor = mix(metalnessFactor, .08, oxP);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          if (uFin > .5) { vec3 q = pP * 4.1 + .3, X = dFdx(q), Y = dFdy(q), v = vec3(0.); for (int i = 0; i < 2; i++) { float k = i == 0 ? axP.x : axP.y, w = i == 0 ? 1. - axP.z : axP.z; vec2 a = (textureGrad(uRe, cotes(q, k), cotes(X, k), cotes(Y, k)).xy * 2. - 1.) * w; v += k < .5 ? vec3(0., a.y, a.x) : k < 1.5 ? vec3(a.x, 0., a.y) : vec3(a.x, a.y, 0.); }
+            normal = normalize(normal + (normalMatrix * v) * uPa.y * (.55 + .9 * oxP) * (1. - viP * .7)); }`);
+    };
+    m.customProgramCacheKey = () => 'patine-' + (o.photo ? 'p' : 'c');
     return m;
   }
 
@@ -270,5 +352,5 @@
       void main(){ vec3 s = l(0., 0.) * .25 + (l(1., 0.) + l(-1., 0.) + l(0., 1.) + l(0., -1.)) * .125 + (l(1., 1.) + l(-1., 1.) + l(1., -1.) + l(-1., -1.)) * .0625; gl_FragColor = vec4(mix(texture2D(a, u).rgb, s, k), 1.); }`,
   });
 
-  window.Nuances = { temps, niveau, eau, mouiller, occlusion, lisser, OBJECTIF, ciel, preparerCiel, domeMat, oceanMat, volumetrie, lisserBrume, reduire, remonter };
+  window.Nuances = { temps, niveau, eau, dessous, onduler, mouiller, patine, grain, relief, photoRouille, fin, occlusion, lisser, OBJECTIF, ciel, preparerCiel, domeMat, oceanMat, volumetrie, lisserBrume, reduire, remonter };
 })();

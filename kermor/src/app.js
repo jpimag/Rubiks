@@ -127,7 +127,7 @@
     const dv = q === 'haute' ? 2 : q === 'basse' ? 4 : 3, wv = Math.max(1, Math.round(W / dv)), hv = Math.max(1, Math.round(H / dv));
     rt.v = new THREE.WebGLRenderTarget(wv, hv, Object.assign({ depthBuffer: false }, o)); rt.w = new THREE.WebGLRenderTarget(wv, hv, Object.assign({ depthBuffer: false }, o));
     if (q !== 'basse') for (const k of ['o', 'p']) rt[k] = new THREE.WebGLRenderTarget(W >> 1 || 1, H >> 1 || 1, Object.assign({ depthBuffer: false }, o));
-    vol.uniforms.nb.value = q === 'haute' ? 26 : q === 'basse' ? 9 : 15;
+    vol.uniforms.nb.value = q === 'haute' ? 26 : q === 'basse' ? 9 : 15; Nuances.fin.value = q === 'basse' || echelle < 0.6 ? 0 : 1;
     const om = q === 'haute' ? 2048 : q === 'basse' ? 512 : 1024;
     for (const l of [rig.cle, rig.proj]) if (l.shadow.mapSize.x !== om) { l.shadow.mapSize.set(om, om); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } }
     camera.aspect = w / h; mats.fin.uniforms.res.value.set(W, H);
@@ -1542,6 +1542,8 @@
     await Modeles.preparer((k) => { $('ch-barre').style.transform = `scaleX(${0.05 + k * 0.4})`; });
     await Tex.preparer((k) => { $('ch-barre').style.transform = `scaleX(${0.45 + k * 0.2})`; });
     await pas(0.68, 'On réveille les pensionnaires…');
+    // moins de triangles sur un téléphone ou en qualité basse : les formes restent, les détails s'allègent
+    Pieces.reglage.leger = memo.qualite === 'basse' || (memo.qualite !== 'haute' && matchMedia('(pointer: coarse)').matches);
     D = Decors.creer(scene);
     await pas(0.76);
     for (const q of EQUIPE) bet[q] = Creatures.scaphandre({ qui: q }); bet.vive = Creatures.vive(); bet.lison = Creatures.baudroie(); bet.coquette = Creatures.crabe(); bet.gelee = Creatures.meduse(); bet.octave = Creatures.pieuvre(); collees = [0, 1, 2, 3].map(() => { const o = Creatures.etoile(); o.objet.visible = false; o.objet.traverse((q) => { q.castShadow = q.receiveShadow = false; }); camera.add(o.objet); return Object.assign(o, { id: null }); });

@@ -76,19 +76,6 @@
   }
 
   const recettes = {
-    bois: () => peindre((x, y) => {
-      const pl = (y / 85) | 0, jo = 1 - pas(0.5, 2.5, Math.min(y % 85, 85 - (y % 85)));
-      const v = lire(B.b, x * 0.35 + pl * 140, y * 3 + pl * 60), n = 0.5 + 0.5 * Math.sin(v * 34);
-      let k = mix3([52, 32, 20], [104, 68, 42], n * 0.6 + v * 0.4);
-      k = mix3(k, [14, 10, 8], jo);
-      return [k[0], k[1], k[2], (1 - jo) * 0.6 + n * 0.3, 0.62 + n * 0.25];
-    }, 1),
-    // cuivre martelé et vert-de-gris
-    cuivre: () => peindre((x, y) => {
-      const g = lire(B.a, x, y), f = lire(B.b, x * 2, y * 2), v = pas(0.46, 0.68, g * 0.6 + f * 0.4);
-      const k = mix3(mix3([142, 74, 38], [196, 118, 66], f), [62, 124, 104], v * 0.85);
-      return [k[0], k[1], k[2], f * 0.5 + v * 0.35, mix(0.28, 0.85, v)];
-    }, 1.2),
     // grosse toile caoutchoutée, tachée par la mer
     toile: () => peindre((x, y) => {
       const tr = (Math.sin(x * 0.785) * 0.5 + 0.5) * (Math.sin(y * 0.785) * 0.5 + 0.5);
@@ -120,10 +107,36 @@
     }, 0.8),
   };
 
-  const cache = {}, MOUILLE = { tole: 0.9, carreaux: 1, beton: 0.8, damier: 0.7, plancher: 0.4, ecaille: 0.7, peinture: 0.8 };
+  // Le grain commun à toutes les matières : taches, grain fin, rayures et piqûres (g),
+  // et le relief qui va avec (r). Raccordable, lu à plusieurs échelles par les shaders.
+  function preparerGrain() {
+    const g = new Uint8Array(N * N * 4), r = new Uint8Array(N * N * 4), h = new Float32Array(N * N), ray = new Float32Array(N * N), piq = new Float32Array(N * N);
+    let a = 77; const al = () => (a = (a * 48271) % 2147483647) / 2147483647, en = (c, x, y, v) => { const i = ((y | 0) & (N - 1)) * N + ((x | 0) & (N - 1)); if (v > c[i]) c[i] = v; };
+    for (let i = 0; i < 260; i++) { const x = al() * N, y = al() * N, an = al() * 6.283 * (al() < 0.6 ? 0.12 : 1), l = 12 + al() * 120, f = 0.25 + al() * 0.75; for (let k = 0; k < l; k += 0.7) en(ray, x + Math.cos(an + k * 0.0016) * k, y + Math.sin(an + k * 0.0016) * k, f * Math.sin((k / l) * Math.PI)); }
+    for (let i = 0; i < 900; i++) { const x = al() * N, y = al() * N, R = 0.8 + Math.pow(al(), 4) * 6, f = 0.4 + al() * 0.6; for (let v = -Math.ceil(R); v <= R; v++) for (let u = -Math.ceil(R); u <= R; u++) { const d = Math.hypot(u, v) / R; if (d < 1) en(piq, x + u, y + v, f * (1 - d * d)); } }
+    for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
+      const t = lire(B.a, x, y) * 0.62 + lire(B.b, x, y) * 0.38, f = lire(B.c, x, y) * 0.5 + lire(B.b, x * 3 + 90, y * 3 + 40) * 0.5, j = i * 4;
+      g[j] = pas(0.3, 0.7, t) * 255; g[j + 1] = pas(0.28, 0.72, f) * 255; g[j + 2] = ray[i] * 255; g[j + 3] = piq[i] * 255; h[i] = f * 0.5 + lire(B.a, x * 2, y * 2) * 0.35 - piq[i] * 0.34 - ray[i] * 0.12;
+    }
+    for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const j = i * 4, dx = (lire(h, x - 1, y) - lire(h, x + 1, y)) * 5, dy = (lire(h, x, y - 1) - lire(h, x, y + 1)) * 5, l = 1 / Math.hypot(dx, dy, 1); r[j] = (dx * l * 0.5 + 0.5) * 255; r[j + 1] = (dy * l * 0.5 + 0.5) * 255; r[j + 2] = (l * 0.5 + 0.5) * 255; r[j + 3] = 255; }
+    const tex = (d) => { const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
+    Nuances.grain.value = tex(g); Nuances.relief.value = tex(r); Nuances.photoRouille.value = Modeles.image('m_rouilletc');
+  }
+
+  // Densité : combien de fois la photo tient dans un mètre. VIEUX : comment chaque matière vieillit.
+  const DENS = { tole: 0.5, plancher: 2, rouille: 0.455, ecaille: 0.5, beton: 0.286, carreaux: 0.5, damier: 0.333, roche: 0.37, sable: 0.5, peinture: 0.5, bois: 0.5, porcelaine: 1.5, toile: 2, peau: 1.5, carapace: 1.5 };
+  const cache = {}, MOUILLE = { tole: 0.9, carreaux: 1, beton: 0.8, damier: 0.7, plancher: 0.4, ecaille: 0.7, peinture: 0.8, bois: 0.12, rouille: 0.12 };
+  const VIEUX = {
+    tole: { coulures: 0.85, aretes: 1, co: 0x5e2c12, ar: 0x6b6d69, r: 0.42 }, ecaille: { coulures: 0.5, aretes: 1, co: 0x54260f, ar: 0x72604f, r: 0.45 }, plancher: { aretes: 0.8, laisse: 0, r: 0.3 }, rouille: { aretes: 0.7, laisse: 0.4, ar: 0x7d5a40, r: 0.5 },
+    carreaux: { coulures: 0.55, co: 0x3a2a18, aretes: 0.4, ar: 0x8c8d84, r: 0.14 }, beton: { coulures: 0.6, co: 0x2c241a, aretes: 0.7, ar: 0x8a8780, r: 0.5 }, damier: { r: 0.12 }, peinture: { coulures: 0.35, aretes: 1, ar: 0x8d8b83, r: 0.35 }, bois: { laisse: 0, aretes: 0.8, ar: 0x7a5438, r: 0.22 },
+  };
+  // o : réglages du matériau, plus dehors (0-1) pour ce qui vit sous la mer
   function mat(nom, rx, ry, extra) {
     const cle = nom + rx + '/' + ry + JSON.stringify(extra || {});
     if (cache[cle]) return cache[cle];
+    const { dehors, ...reste } = extra || {};
+    // le cuivre n'est pas une photo : c'est un métal, avec son vert-de-gris
+    if (nom === 'cuivre') return (cache[cle] = Nuances.patine(new THREE.MeshStandardMaterial(Object.assign({ color: 0x9a5a34, metalness: 0.75, roughness: 0.42 }, reste)), { seuil: 0.52, ox: 0x3d6b58, vif: 0xd98f5e, r: 0.35, dehors: dehors || 0 }));
     const t = jeux[nom], dup = (x) => {
       const c = x.clone();
       c.repeat.set(rx || 1, ry || rx || 1);
@@ -132,13 +145,15 @@
     };
     const m = new THREE.MeshStandardMaterial(Object.assign({
       map: dup(t.map), roughnessMap: dup(t.roughnessMap), normalMap: dup(t.normalMap), metalness: 0, roughness: 1,
-    }, t.photo ? { normalScale: new THREE.Vector2(1, -1), color: TEINTES[nom] || 0xffffff } : {}, extra));
+    }, t.photo ? { normalScale: new THREE.Vector2(1, -1), color: TEINTES[nom] || 0xffffff } : {}, reste));
     if (t.photo) m.aoMap = m.roughnessMap;
-    if (MOUILLE[nom]) Nuances.mouiller(m, MOUILLE[nom]);
+    if (nom === 'tole' && !dehors) { m.metalnessMap = m.roughnessMap; m.metalness = 0.55; m.color.setRGB(1.5, 1.52, 1.5); } // de l'acier, pas de la pierre
+    m.userData.metre = [DENS[nom] / (rx || 1), DENS[nom] / (ry || rx || 1)]; m.userData.fil = nom === 'bois'; m.userData.nom = nom;
+    if (MOUILLE[nom]) Nuances.mouiller(m, dehors ? 0 : MOUILLE[nom], Object.assign({}, VIEUX[nom], dehors ? { dehors, laisse: 0, coulures: 0.3 } : {}));
     return (cache[cle] = m);
   }
 
-  const jeux = {}, TEINTES = { ecaille: 0xb4b8a8 }; // la peinture écaillée est trop blanche telle quelle
+  const jeux = {}, TEINTES = { ecaille: 0xb4b8a8, bois: 0xb89c86, roche: 0x9a9f9f }; // la peinture écaillée est trop blanche telle quelle, le bois trop rouge
   // Matière photographiée : couleur, relief, et rugosité / métal / creux réunis.
   const photo = (n) => { const im = (c) => Modeles.image('m_' + n + c); return { map: im('tc'), normalMap: im('tn'), roughnessMap: im('to'), photo: true }; };
   // Prépare les textures une à une pour garder la page vivante.
@@ -146,7 +161,8 @@
     B.a = fbm(11, 4, 6);
     B.b = fbm(29, 8, 6);
     B.c = fbm(53, 32, 4);
-    const noms = [...Object.keys(recettes), 'tole', 'rouille', 'carreaux', 'damier', 'beton', 'roche', 'plancher', 'ecaille', 'peinture', 'sable'];
+    preparerGrain();
+    const noms = [...Object.keys(recettes), 'tole', 'rouille', 'carreaux', 'damier', 'beton', 'roche', 'plancher', 'ecaille', 'peinture', 'sable', 'bois'];
     for (let i = 0; i < noms.length; i++) {
       jeux[noms[i]] = Modeles.a('m_' + noms[i]) ? photo(noms[i]) : recettes[noms[i]]();
       progres((i + 1) / noms.length);

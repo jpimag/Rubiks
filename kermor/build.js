@@ -42,7 +42,7 @@ ${lire('src', 'style.css')}
 ${lire('src', 'page.html')}
 ${donnees}
 ${script(three)}
-${['core.js', 'carte.js', 'textes.js', 'modeles.js', 'textures.js', 'shaders.js', 'creatures.js', 'gardiens.js', 'rooms.js', 'acteurs.js', 'audio.js', 'reseau.js', 'enligne.js', 'app.js'].map((f) => script(lire('src', f))).join('\n')}
+${['core.js', 'carte.js', 'textes.js', 'modeles.js', 'textures.js', 'shaders.js', 'creatures.js', 'gardiens.js', 'pieces.js', 'rooms.js', 'acteurs.js', 'audio.js', 'reseau.js', 'enligne.js', 'app.js'].map((f) => script(lire('src', f))).join('\n')}
 </body>
 </html>
 `;

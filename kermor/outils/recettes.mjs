@@ -116,5 +116,6 @@ export const MODELES = [
 
 // Matières photographiées des décors : [nom dans le jeu, source, taille, réglages]
 export const MATIERES = [
-  ['tole', 'metal_plate_02', 1024], ['plancher', 'metal_plate', 1024], ['rouille', 'rust_coarse_01', 512], ['ecaille', 'rusty_metal_04', 1024], ['beton', 'damaged_concrete_floor_02', 1024], ['carreaux', 'square_tiles_03', 1024], ['damier', 'floor_tiles_06', 1024], ['roche', 'rock_wall_08', 1024], ['sable', 'damp_beach_sand', 1024], ['peinture', 'painted_concrete', 1024],
+  // nom dans le jeu, source, taille, relief ajouté depuis la carte de hauteur
+  ['tole', 'metal_plate_02', 1024, 3], ['plancher', 'metal_plate', 1024, 0], ['rouille', 'rust_coarse_01', 1024, 0], ['ecaille', 'rusty_metal_04', 1024, 2], ['beton', 'damaged_concrete_floor_02', 1024, 2], ['carreaux', 'square_tiles_03', 1024, 0], ['damier', 'floor_tiles_06', 1024, 3], ['roche', 'rock_face_03', 1024, 0], ['sable', 'damp_beach_sand', 1024, 0], ['peinture', 'painted_concrete', 1024, 2], ['bois', 'dark_wood', 1024, 4],
 ];
