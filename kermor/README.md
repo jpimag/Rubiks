@@ -28,7 +28,15 @@ Il est dans l'angle du hall et s'essouffle tout seul (de une à deux minutes et 
 
 ## L'orgue de marée
 
-Un vieil orgue à air comprimé joue une berceuse au fond du Grand Bassin, et Octave dort dessus. L'orgue fuit. Depuis la caméra du bassin, maintenir **Espace** (ou le bouton) le regonfle. Presque vide, il ralentit et chante faux : on l'entend depuis la cabine. S'il se tait, Octave traverse le bassin, passe devant le hublot, puis glisse ses bras par la bonde. Regonfler l'orgue le renvoie dormir.
+Un vieil orgue à air comprimé joue une berceuse au fond du Grand Bassin, et Octave dort dessus. L'orgue fuit : il se vide en moins d'une minute. Depuis la caméra du bassin, maintenir **Espace** (ou le bouton) le remplit en deux secondes. Presque vide, il ralentit et chante faux : on l'entend depuis la cabine. S'il se tait, Octave traverse le bassin, passe devant le hublot, puis glisse ses bras par la bonde. Regonfler l'orgue le renvoie dormir.
+
+## Les étoiles de mer
+
+Elles rampent sur l'objectif des caméras et bouchent la vue, parfois à plusieurs. Une petite étoile les signale sur le plan. Tant qu'une caméra est bouchée, filmer un pensionnaire ne le ralentit plus. Elles repartent seules au bout d'une demi-minute environ ; au moniteur, trois clics (ou trois touchers, ou la touche **X**) en décollent une.
+
+## Batterie et eau
+
+La batterie affiche son autonomie dans la même horloge que la marée : si « vide : 3 h 20 » est plus court que « basse mer dans 4 h 10 », il faut couper quelque chose. L'eau monte sur un personnage ; le trait rouge marque 60 %, où elle atteint les câbles.
 
 ## Sortir de la cabine
 
@@ -45,7 +53,7 @@ Dehors, on est vu, surtout torche allumée, et entendu, surtout en courant. Un p
 
 Tout se fait sur les objets : volant de l'écoutille, tableau de la lampe, levier de la pompe, vanne de vapeur, projecteurs, moniteur, ordinateur, cloche.
 
-ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · Maj : courir · F : torche (hors de la cabine, ou partout quand le générateur a calé) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, Espace maintenue pour souffler dans l'orgue, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
+ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · Maj : courir · F : torche (hors de la cabine, ou partout quand le générateur a calé) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, Espace maintenue pour souffler dans l'orgue, X pour décoller une étoile de mer, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
 
 ## À plusieurs
 

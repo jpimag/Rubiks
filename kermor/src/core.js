@@ -24,14 +24,15 @@
   const MAXI = 4; // gardiens au plus dans la cabine
 
   // Niveau de chaque pensionnaire (0 = endormi, 20 = sans répit) et vitesse de l'eau.
-  // « galerie » vaut pour les trois scaphandriers ; « gene » règle les caprices du générateur.
+  // « galerie » vaut pour les trois scaphandriers ; « gene » règle les caprices du générateur,
+  // « etoile » l'appétit des étoiles de mer pour les objectifs des caméras.
   const NUITS = [
-    { galerie: 5, vive: 3, lison: 0, coquette: 0, gelee: 0, octave: 0, gene: 6, eau: 0.94 },
-    { galerie: 6, vive: 5, lison: 6, coquette: 0, gelee: 0, octave: 5, gene: 9, eau: 1.06 },
-    { galerie: 7, vive: 6, lison: 7, coquette: 8, gelee: 0, octave: 6, gene: 10, eau: 1.15 },
-    { galerie: 8, vive: 7, lison: 8, coquette: 9, gelee: 8, octave: 7, gene: 11, eau: 1.25 },
-    { galerie: 12, vive: 10, lison: 11, coquette: 13, gelee: 12, octave: 8, gene: 12, eau: 1.36 },
-    { galerie: 16, vive: 14, lison: 15, coquette: 17, gelee: 17, octave: 9, gene: 12, eau: 1.42 },
+    { galerie: 5, vive: 3, lison: 0, coquette: 0, gelee: 0, octave: 0, gene: 6, etoile: 5, eau: 0.94 },
+    { galerie: 6, vive: 5, lison: 6, coquette: 0, gelee: 0, octave: 4, gene: 9, etoile: 6, eau: 1.06 },
+    { galerie: 7, vive: 6, lison: 7, coquette: 7, gelee: 0, octave: 5, gene: 10, etoile: 8, eau: 1.15 },
+    { galerie: 8, vive: 7, lison: 8, coquette: 8, gelee: 8, octave: 6, gene: 10, etoile: 10, eau: 1.25 },
+    { galerie: 12, vive: 10, lison: 11, coquette: 12, gelee: 12, octave: 7, gene: 11, etoile: 12, eau: 1.36 },
+    { galerie: 16, vive: 14, lison: 15, coquette: 16, gelee: 17, octave: 7, gene: 10, etoile: 14, eau: 1.42 },
   ];
 
   // Consommation, en % de batterie par seconde.
@@ -98,8 +99,17 @@
   // Orgue de marée, au fond du Grand Bassin. Son souffle s'épuise ; on le regonfle depuis
   // le moniteur, sur la caméra du bassin. S'il se tait, Octave se réveille et vient. Il
   // n'entre par aucune porte : seul l'orgue peut le rappeler, tant qu'il est en chemin.
-  const ORGUE = { vide: (n) => borne(100 - n * 3, 40, 100), plein: 5, faible: 0.28, rappel: 0.3 };
-  const OCTAVE = { trajet: (n) => borne(26 - n * 0.55, 15, 26), etapes: [['bassin', 0.32], ['vitre', 0.64], ['bonde', 1.01]] };
+  // Tout y va vite : il se vide en moins d'une minute, et se remplit en deux secondes.
+  const ORGUE = { vide: (n) => borne(56 - n * 1.6, 24, 56), plein: 2, faible: 0.34, rappel: 0.3 };
+  const OCTAVE = { trajet: (n) => borne(25 - n * 0.5, 15, 25), etapes: [['bassin', 0.32], ['vitre', 0.64], ['bonde', 1.01]] };
+
+  // Étoiles de mer : elles rampent sur l'objectif d'une caméra et bouchent la vue. Tant
+  // qu'il y en a une, filmer ne retient plus personne. Elles repartent seules, ou on les
+  // décolle depuis le moniteur, en quelques coups. x, y et r se comptent sur l'écran.
+  const ETOILES = {
+    attente: (n) => borne(27 - n * 0.95, 7, 27), reste: [24, 40], maxi: 6, par: 3, coups: 3, arrive: 2.6, part: 3.2,
+    lieux: { galerie: 4, hall: 3, bassin: 3, atelier: 2, babord: 2, tribord: 2, tunnel: 2, grotte: 2, jetee: 1 },
+  };
 
   // --- hors de la cabine ------------------------------------------------------
   // On peut sortir, chercher des accumulateurs et agir sur les salles, mais ce qui
@@ -174,6 +184,7 @@
       gene: { k: 1, cale: false, tenue: 1 },
       orgue: { k: 1, souffle: false },
       octave: { reste: 0, duree: 1 },
+      etoiles: { proch: 0, l: [] },
       // dans les salles
       accus: [],
       retours: [], // délais avant qu'un accumulateur reparaisse ailleurs
@@ -184,6 +195,8 @@
     const g = alea((o.graine === undefined ? 1 : o.graine) ^ 0x5bd1e995); // un autre tirage : les trajets restent les mêmes
     for (let i = 0; i < ACCU.nombre; i++) poser(s, g);
     s.gene.tenue = tenue(s, g);
+    s.mer = g; // le sort des étoiles : lui non plus ne change pas les trajets des autres
+    s.etoiles.proch = ETOILES.attente(niveau(s, 'etoile')) * (0.5 + g() * 0.5);
     return s;
   }
   const tenue = (s, rnd) => GENE.tenue(s.niveaux.gene || 0) * (0.92 + rnd() * 0.16);
@@ -546,6 +559,7 @@
     travaux(s, dt, ev);
     generateur(s, dt, ev);
     signal(s, dt, ev);
+    etoiles(s, dt, ev);
     galerie(s, dt, ev);
     if (!s.fin) vive(s, dt, ev);
     for (const a of s.equipe) if (!s.fin && a.eveil) ronde(s, a, dt, ev);
@@ -558,6 +572,39 @@
 
   // Une caméra ne gêne personne si son image est noire.
   const regarde = (s, salle) => s.moniteur && s.cam === salle && s.signal.k > 0.2;
+
+  const bouchee = (s, salle) => s.etoiles.l.some((q) => q.cam === salle && q.t > ETOILES.arrive && q.reste > 0);
+  const surveille = (s, salle) => regarde(s, salle) && !bouchee(s, salle);
+
+  function etoiles(s, dt, ev) {
+    const m = s.etoiles, n = niveau(s, 'etoile');
+    for (const q of m.l) { q.t += dt; q.reste -= dt; }
+    if (m.l.some((q) => q.reste <= -ETOILES.part)) m.l = m.l.filter((q) => q.reste > -ETOILES.part);
+    if (!n || s.gene.cale || (m.proch -= dt) > 0) return;
+    const r = s.mer;
+    m.proch = ETOILES.attente(n) * (0.7 + r() * 0.6);
+    // une caméra au hasard, plus volontiers celles qui servent, et surtout celle qu'on regarde
+    const l = Object.keys(ETOILES.lieux).filter((k) => m.l.filter((q) => q.cam === k).length < ETOILES.par).map((k) => [k, ETOILES.lieux[k] * (s.moniteur && s.cam === k ? 2.2 : 1)]);
+    if (!l.length) return;
+    let x = r() * l.reduce((t, q) => t + q[1], 0), cam = l[0][0];
+    for (const [k, p] of l) if ((x -= p) < 0) { cam = k; break; }
+    const troupe = r() < n / 26 ? (r() < n / 40 ? 3 : 2) : 1;
+    let vues = m.l.filter((q) => q.cam === cam).length;
+    for (let i = 0; i < troupe && m.l.length < ETOILES.maxi && vues < ETOILES.par; i++, vues++) {
+      // on cherche une place à l'écart des autres
+      let u = 0, v = 0, d = -1;
+      for (let e = 0; e < 7; e++) { const a = -0.62 + r() * 1.06, b = -0.42 + r() * 0.92, q = Math.min(9, ...m.l.filter((o) => o.cam === cam).map((o) => Math.hypot(o.x - a, o.y - b))); if (q > d) { d = q; u = a; v = b; } }
+      m.l.push({ id: suite++, cam, x: u, y: v, r: 0.46 + r() * 0.2, a: r() * 6.283, sorte: Math.floor(r() * 3), t: -i * 0.7, reste: ETOILES.reste[0] + r() * (ETOILES.reste[1] - ETOILES.reste[0]), coups: 0 });
+    }
+    ev.push({ type: 'etoileColle', cam });
+  }
+  // Un coup sur une étoile de la caméra regardée ; au dernier, elle lâche l'objectif.
+  function decoller(s, id, qui) {
+    const j = joueur(s, id), q = s.etoiles.l.find((o) => o.id === qui);
+    if (!q || !j || !j.debout || !j.moniteur || !regarde(s, q.cam) || s.fin || q.t < 0) return false;
+    if (++q.coups >= ETOILES.coups) s.etoiles.l = s.etoiles.l.filter((o) => o !== q);
+    return true;
+  }
 
   function generateur(s, dt, ev) {
     const g = s.gene;
@@ -640,7 +687,7 @@
     }
     if (!n) return;
     // la regarder la fige presque ; la pompe l'énerve
-    if (!tic(s, 'vive', dt, (regarde(s, 'galerie') ? 3 + n * 0.6 : 0) - (s.pompe ? 2 : 0))) return;
+    if (!tic(s, 'vive', dt, (surveille(s, 'galerie') ? 3 + n * 0.6 : 0) - (s.pompe ? 2 : 0))) return;
     v.i++;
     if (v.i < VIVE.crans) {
       ev.push({ type: 'viveBouge', i: v.i });
@@ -657,7 +704,7 @@
   function galerie(s, dt, ev) {
     const n = niveau(s, 'galerie'), k = dehors(s).length;
     if (!n || k >= 2) return;
-    if (!tic(s, 'galerie', dt, (k ? n * 0.35 : -5) + (regarde(s, 'galerie') ? 3 : 0))) return;
+    if (!tic(s, 'galerie', dt, (k ? n * 0.35 : -5) + (surveille(s, 'galerie') ? 3 : 0))) return;
     const l = s.equipe.filter((a) => !a.eveil && a.nom !== s.galerie.dernier);
     if (!l.length) return;
     const a = l[Math.floor(s.rnd() * l.length)];
@@ -718,7 +765,7 @@
       return;
     }
     // Une caméra braquée le gêne, le bruit de la pompe l'attire.
-    const malus = (regarde(s, a.lieu) ? n * 0.5 : 0) - (s.pompe ? 4 : 0);
+    const malus = (surveille(s, a.lieu) ? n * 0.5 : 0) - (s.pompe ? 4 : 0);
     if (!tic(s, 'galerie', dt, malus, a)) return;
     const de = a.lieu;
     a.lieu = choisir(s, VOISINS[de], PISTES.galerie, flair(n) + (s.pompe ? 0.15 : 0));
@@ -874,14 +921,15 @@
   function photo(s) {
     const o = Object.assign({}, s);
     delete o.rnd;
+    delete o.mer;
     return o;
   }
 
   root.Kermor = {
-    DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, SIGNAL, RELEVE, DEHORS, CACHETTES, ACCUS, ACCU, OEUVRES, PISTES, GENE, ORGUE, OCTAVE, ENTREES,
+    DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, SIGNAL, RELEVE, DEHORS, CACHETTES, ACCUS, ACCU, OEUVRES, PISTES, GENE, ORGUE, OCTAVE, ETOILES, ENTREES,
     create, step, bascule, tenir, asseoir, sonner, retablir, ajouter, retirer, joueur, debout, dedans, photo,
     traquer, mener, attraper, placer, prendre, brancher, cacher,
-    maree, niveau, ou, avance, approche, courant, eclairee, utile, dehors, appareils, consommation,
+    maree, niveau, ou, avance, approche, courant, eclairee, utile, bouchee, decoller, dehors, appareils, consommation,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Kermor;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

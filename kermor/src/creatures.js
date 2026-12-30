@@ -451,5 +451,80 @@
     return api;
   }
 
-  window.Creatures = { scaphandre, TENUES, POSES, articuler, vive, baudroie, crabe, meduse, pieuvre, visage, maille, tube, segment, deforme, hasard, V };
+  // --- étoiles de mer ---------------------------------------------------------
+  // On les voit de dessous, collées à l'objectif : la bouche, cinq gouttières et des
+  // centaines de petits pieds à ventouse. Rayon 1, à plat dans le plan xy, face à +z.
+  const etoiles = { u: { value: 0 }, geo: null, os: null, mats: [] };
+  function geoEtoile() {
+    const NB = 6, Y0 = 0.24, PASY = 0.14, P = [], N = [], U = [], J = [], W = [], X = [], F = [], rnd = hasard(4177), T36 = Math.tan(Math.PI / 5);
+    const large = (y) => 0.175 * Math.pow(Math.max(0, 1 - y), 0.62) + 0.028 + 0.11 * Math.exp(-y / 0.17), haut = (y) => 0.115 * Math.pow(Math.max(0, 1 - y), 0.7) + 0.022;
+    const som = (a, x, y, z, nx, ny, nz, u, v, h, ph) => {
+      const t = a * 1.2566, c = Math.cos(t), s = Math.sin(t), f = (y - Y0) / PASY, b = Math.max(0, Math.min(NB - 1, Math.floor(f))), k = Math.max(0, Math.min(1, f - b));
+      P.push(x * c - y * s, x * s + y * c, z); N.push(nx * c - ny * s, nx * s + ny * c, nz); U.push(u, v); F.push(h || 0, ph || 0);
+      if (f < 0) { J.push(0, 0, 0, 0); W.push(1, 0, 0, 0); } else { J.push(1 + a * NB + b, 1 + a * NB + Math.min(NB - 1, b + 1), 0, 0); W.push(1 - k, k, 0, 0); }
+      return P.length / 3 - 1;
+    };
+    // la peau du dessous : bombée au bord, creusée au milieu
+    const dessous = (y, q) => { const h = haut(y), g = Math.exp(-Math.pow(q / 0.2, 2)); return h * (0.34 * Math.sqrt(Math.max(0, 1 - q * q)) - 0.42 * g * Math.min(1, y / 0.1)); };
+    const L = 30, C = 22;
+    for (let a = 0; a < 5; a++) {
+      const o = P.length / 3;
+      for (let i = 0; i <= L; i++) {
+        const y = Math.pow(i / L, 0.9), w = Math.min(large(y), y * T36 + 0.0005) * (i === L ? 0.25 : 1), h = haut(y), cop = y * T36 < large(y);
+        for (let j = 0; j <= C; j++) { // j : 0..C/2 dessous, puis le dos
+          const f = j / C, bas = f <= 0.5, q = bas ? -1 + 4 * f : 1 - 4 * (f - 0.5), z = bas ? dessous(y, q) + (cop ? h * 0.12 : 0) : -h * Math.sqrt(Math.max(0, 1 - q * q)) * 1.1, e = 0.02, dz = bas ? (dessous(y, Math.min(1, q + e)) - dessous(y, Math.max(-1, q - e))) / (2 * e * w + 1e-4) : 0;
+          const nx = bas ? -dz * 0.8 : q, nz = bas ? 1 : -Math.sqrt(Math.max(0.05, 1 - q * q)), l = Math.hypot(nx, nz); som(a, q * w, y, z, nx / l, 0, nz / l, y, bas ? 0.02 + 0.46 * (q + 1) / 2 : 0.52 + 0.46 * (1 - q) / 2);
+        }
+      }
+      for (let i = 0; i < L; i++) for (let j = 0; j < C; j++) { const q = o + i * (C + 1) + j; X.push(q, q + 1, q + C + 1, q + 1, q + C + 2, q + C + 1); }
+    }
+    const nPeau = X.length;
+    // piquants du bord et du bras
+    const cone = (a, x, y, z, dx, dy, dz, r, h) => { const l = Math.hypot(dx, dy, dz), d = [dx / l, dy / l, dz / l], u = Math.abs(d[2]) < 0.9 ? [d[1], -d[0], 0] : [1, 0, 0], ul = Math.hypot(...u), e = u.map((q) => q / ul), g = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]], b = P.length / 3, n = 5; for (const [k, s] of [[0, 1], [0.72, 0.8]]) for (let i = 0; i < n; i++) { const t = (i / n) * 6.2832, c = Math.cos(t), si = Math.sin(t), v = [0, 1, 2].map((m) => e[m] * c + g[m] * si); som(a, x + d[0] * h * k + v[0] * r * s, y + d[1] * h * k + v[1] * r * s, z + d[2] * h * k + v[2] * r * s, v[0], v[1], v[2], y, 0.485 + k * 0.02); } const p = som(a, x + d[0] * h, y + d[1] * h, z + d[2] * h, d[0], d[1], d[2], y, 0.505); for (let i = 0; i < n; i++) { const m = (i + 1) % n; X.push(b + i, b + m, b + n + i, b + m, b + n + m, b + n + i, b + n + i, b + n + m, p); } };
+    for (let a = 0; a < 5; a++) for (const c of [-1, 1]) { for (let i = 0; i < 26; i++) { const y = 0.23 + 0.76 * (i / 25), w = large(y), r = 0.011 + 0.006 * (1 - y); cone(a, c * w * 0.94, y, 0.004, c, 0.18 + (rnd() - 0.5) * 0.5, 0.35 + (rnd() - 0.5) * 0.4, r, 0.055 * (1 - 0.45 * y) * (0.8 + rnd() * 0.4)); if (i % 2) cone(a, c * w * 0.74, y, haut(y) * 0.2, c * 0.5, 0.1, 1, r * 0.8, 0.036 * (1 - 0.4 * y)); } for (let i = 0; i < 40; i++) { const y = 0.1 + 0.87 * (i / 39), w = Math.min(large(y), y * T36); cone(a, c * w * 0.33, y, haut(y) * 0.2, -c * 0.45, 0, 1, 0.0065, 0.034 * (1 - 0.4 * y)); } }
+    // les pieds : quatre rangs par bras, une ventouse au bout, à plat contre le verre
+    const nPics = X.length, VERRE = 0.125;
+    for (let a = 0; a < 5; a++) for (let i = 0; i < 17; i++) for (const [k, c] of [[0.1, -1], [0.1, 1], [0.24, -1], [0.24, 1]]) {
+      const y = 0.09 + 0.87 * ((i + (k > 0.2 ? 0.5 : 0)) / 17.5), w = Math.min(large(y), y * T36), x0 = c * w * k, z0 = -0.012, x1 = c * (w * k * 1.7 + 0.012 + rnd() * 0.03), y1 = y + (rnd() - 0.5) * 0.06, r = 0.0125 * (1 - 0.35 * y), n = 7, ph = rnd() * 6.28, b = P.length / 3, col = [[0, 1.25, 0], [0.8, 0.8, 0.75], [0.95, 1.9, 0.95], [1, 1.75, 1]];
+      for (const [q, e, h] of col) for (let j = 0; j < n; j++) { const t = (j / n) * 6.2832, cs = Math.cos(t), sn = Math.sin(t); som(a, x0 + (x1 - x0) * q + cs * r * e, y + (y1 - y) * q + sn * r * e, z0 + (VERRE - z0) * q, q > 0.98 ? 0 : cs, q > 0.98 ? 0 : sn, q > 0.98 ? 1 : 0.15, 0.1 + 0.8 * q, 0.9, h, ph); }
+      const m = som(a, x1, y1, VERRE - 0.006, 0, 0, 1, 0.98, 0.9, 1, ph); for (let l = 0; l < col.length - 1; l++) for (let j = 0; j < n; j++) { const e = (j + 1) % n, q = b + l * n; X.push(q + j, q + e, q + n + j, q + e, q + n + e, q + n + j); } for (let j = 0; j < n; j++) X.push(b + 3 * n + j, b + 3 * n + ((j + 1) % n), m);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('pied', new THREE.Float32BufferAttribute(F, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(J, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4)); g.setIndex(X); g.addGroup(0, nPics, 0); g.addGroup(nPics, X.length - nPics, 1);
+    etoiles.geo = g; etoiles.os = { NB, Y0, PASY };
+    // les trois robes : l'orangée, la violette, l'épineuse verte
+    const vagues = (m) => { m.onBeforeCompile = (s) => { s.uniforms.uE = etoiles.u; s.vertexShader = 'attribute vec2 pied; uniform float uE;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nif (pied.y > 0.) { float q = pied.x * pied.x; transformed.xy += vec2(sin(uE * 1.9 + pied.y), cos(uE * 1.5 + pied.y * 1.7)) * .02 * q; transformed.z -= .035 * q * smoothstep(.72, 1., sin(uE * 1.1 + pied.y * 3.)); }'); }; return m; };
+    const lu = (d) => { d.emissive = new THREE.Color(0xffffff); d.emissiveMap = d.map; d.emissiveIntensity = 0.2; return d; };
+    for (const [dos, ventre, creux] of [[[176, 74, 30], [236, 178, 116], [150, 72, 58]], [[104, 44, 84], [214, 158, 170], [112, 48, 78]], [[84, 92, 62], [206, 194, 150], [120, 86, 74]]]) {
+      const m = Tex.dessin(512, 512, (c, w, h) => {
+        const im = c.createImageData(w, h), d = im.data;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const v = 1 - y / h, u = x / w, i = (y * w + x) * 4, t = Tex.champ('a', x * 1.6, y * 1.6), g = Tex.champ('a', x * 6 + 70, y * 6 + 20); let r;
+          if (v < 0.5) { const q = Math.abs((v - 0.02) / 0.46 * 2 - 1), k = Math.exp(-Math.pow(q / 0.24, 2)), pl = 0.86 + 0.14 * Math.cos(u * 170) * (1 - k), b = Math.pow(Math.max(0, q - 0.72) / 0.28, 1.5) * 0.55; r = ventre.map((s, j) => ((s + (creux[j] - s) * k) * (1 - b) + dos[j] * b) * pl * (0.72 + t * 0.5)); }
+          else if (v > 0.86) r = [232 + 20 * u, 196 + 44 * u, 158 + 70 * u].map((s) => s * (u > 0.95 ? 0.78 : 0.94));
+          else { const cl = g > 0.6 ? 0.55 : 0; r = dos.map((s, j) => (s + (ventre[j] - s) * cl) * (0.62 + t * 0.7)); }
+          d[i] = r[0]; d[i + 1] = r[1]; d[i + 2] = r[2]; d[i + 3] = 255;
+        }
+        c.putImageData(im, 0, 0);
+      }, { roughness: 0.46, metalness: 0, side: THREE.DoubleSide });
+      const nm = Tex.mat('peau', 5, 5).normalMap; if (nm) { m.normalMap = nm; m.normalScale = new THREE.Vector2(0.7, 0.7); }
+      const pd = new THREE.MeshStandardMaterial({ map: m.map, roughness: 0.2 }); etoiles.mats.push([lu(m), vagues(lu(pd))]);
+    }
+  }
+  function etoile() {
+    if (!etoiles.geo) geoEtoile(); const { NB, Y0, PASY } = etoiles.os, G = new THREE.Group(), tronc = new THREE.Bone(), os = [tronc], bras = [];
+    for (let a = 0; a < 5; a++) { const l = []; let p = tronc; for (let j = 0; j < NB; j++) { const b = new THREE.Bone(); if (j) b.position.y = PASY; else { const t = a * 1.2566; b.position.set(-Math.sin(t) * Y0, Math.cos(t) * Y0, 0); b.rotation.z = t; } p.add(b); p = b; os.push(b); l.push(b); } bras.push(l); }
+    const m = new THREE.SkinnedMesh(etoiles.geo, etoiles.mats[0]); m.add(tronc); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(os), new THREE.Matrix4()); m.frustumCulled = false; G.add(m); const lev = [0, 0, 0, 0, 0];
+    return {
+      objet: G, robe(i) { m.material = etoiles.mats[((i % 3) + 3) % 3]; },
+      // marche : elle rampe ; leves : combien de bras ont lâché ; chute : elle tombe, tous bras recroquevillés
+      anime(t, dt, o) {
+        etoiles.u.value = t; for (let a = 0; a < 5; a++) {
+          const but = o.chute ? 1 : a * 2 % 5 < o.leves ? 0.62 + 0.12 * Math.sin(t * 2.3 + a) : 0; lev[a] += (but - lev[a]) * Math.min(1, dt * (o.chute ? 14 : 8)); const ph = a * 1.9 + o.graine;
+          for (let j = 0; j < NB; j++) { const k = (j + 1) / NB, z = (Math.sin(t * (o.marche ? 2.1 : 0.5) - j * 0.75 + ph) * (o.marche ? 0.11 : 0.075) + Math.sin(t * 0.23 + ph * 2) * 0.06) * k, b = bras[a][j]; b.rotation.z = (j ? 0 : a * 1.2566) + z; b.rotation.x = -lev[a] * (0.22 + 0.42 * k) - (j === NB - 1 ? 0.22 + 0.2 * Math.sin(t * 0.8 + ph) : 0) - (o.coup || 0) * 0.16 * Math.sin(t * 38 + a); }
+        }
+      },
+    };
+  }
+
+  window.Creatures = { scaphandre, TENUES, POSES, articuler, vive, baudroie, crabe, meduse, pieuvre, etoile, visage, maille, tube, segment, deforme, hasard, V };
 })();

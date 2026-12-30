@@ -8,7 +8,7 @@ const avance = (s, sec, dt = 0.05) => {
   for (let t = 0; t < sec && !s.fin; t += dt) ev.push(...K.step(s, dt));
   return ev;
 };
-const calme = { galerie: 0, vive: 0, lison: 0, coquette: 0, gelee: 0, octave: 0, gene: 0, eau: 0 };
+const calme = { galerie: 0, vive: 0, lison: 0, coquette: 0, gelee: 0, octave: 0, gene: 0, etoile: 0, eau: 0 };
 const partie = (niveaux, graine = 3) => K.create({ nuit: 5, graine, niveaux: { ...calme, ...niveaux } });
 
 let n = 0;
@@ -423,6 +423,55 @@ test('l’écoutille n’arrête pas Octave', () => {
   assert.strictEqual(s.fin.par, 'octave');
 });
 
+// --- étoiles de mer ---
+const etoile = (s, cam, o) => { const q = Object.assign({ id: 900 + s.etoiles.l.length, cam, x: 0, y: 0, r: 0.5, a: 0, sorte: 0, t: 5, reste: 30, coups: 0 }, o); s.etoiles.l.push(q); return q; };
+
+test('des étoiles se collent aux caméras, puis repartent seules', () => {
+  const s = partie({ etoile: 10 }), ev = avance(s, 60);
+  const l = ev.filter((e) => e.type === 'etoileColle');
+  assert.ok(l.length >= 2 && l.length <= 7, l.length);
+  for (const e of l) assert.ok(K.ETOILES.lieux[e.cam]);
+  s.niveaux.etoile = 0; s.signal.proch = 999;
+  assert.ok(s.etoiles.l.length > 0);
+  avance(s, K.ETOILES.reste[1] + K.ETOILES.part + 1);
+  assert.strictEqual(s.etoiles.l.length, 0);
+});
+
+test('jamais plus de trois par caméra ni de six en tout', () => {
+  const s = partie({ etoile: 20 }); s.niveaux.etoile = 20;
+  for (let i = 0; i < 200; i++) {
+    avance(s, 1); if (s.fin) break; const n = {};
+    for (const q of s.etoiles.l) { n[q.cam] = (n[q.cam] || 0) + 1; assert.ok(Math.abs(q.x) < 0.7 && Math.abs(q.y) < 0.6); }
+    assert.ok(s.etoiles.l.length <= K.ETOILES.maxi && Math.max(0, ...Object.values(n)) <= K.ETOILES.par);
+  }
+});
+
+test('une étoile se décolle en trois coups, assis devant la bonne caméra', () => {
+  const s = partie({}), q = etoile(s, 'hall'); s.signal.proch = 999;
+  s.cam = 'hall';
+  assert.ok(!K.decoller(s, 0, q.id)); // debout
+  K.asseoir(s, 0, true); s.cam = 'galerie';
+  assert.ok(!K.decoller(s, 0, q.id)); // autre caméra
+  s.cam = 'hall';
+  assert.ok(K.decoller(s, 0, q.id) && K.decoller(s, 0, q.id));
+  assert.strictEqual(s.etoiles.l.length, 1);
+  assert.ok(K.decoller(s, 0, q.id));
+  assert.strictEqual(s.etoiles.l.length, 0);
+  assert.ok(!K.decoller(s, 0, q.id));
+});
+
+test('objectif bouché, filmer La Vive ne la retient plus', () => {
+  const sorties = (bouche) => { let n = 0; for (let g = 1; g <= 40; g++) { const s = K.create({ nuit: 1, graine: g, niveaux: Object.assign({}, calme, { vive: 6 }) }); s.signal.proch = 9999; K.asseoir(s, 0, true); s.cam = 'galerie'; if (bouche) etoile(s, 'galerie', { reste: 9999 }); avance(s, 60); n += s.vive.i + (s.vive.course > 0 || s.fin ? 5 : 0); } return n; };
+  assert.ok(sorties(true) > sorties(false) * 1.8);
+});
+
+test('l’orgue va vite : vidé en moins d’une minute, rempli en deux secondes', () => {
+  for (let n = 1; n <= 20; n++) assert.ok(K.ORGUE.vide(n) <= 56 && K.ORGUE.vide(n) >= 24);
+  const s = partie({ octave: 10 }); s.signal.proch = 999; s.orgue.k = 0.05; K.asseoir(s, 0, true); s.cam = 'bassin'; K.tenir(s, 0, { souffle: true });
+  avance(s, 2);
+  assert.ok(s.orgue.k > 0.97);
+});
+
 test('l’orgue se regonfle depuis la caméra du bassin, et seulement de là', () => {
   const s = partie({ octave: 10 }), j = s.joueurs[0];
   s.signal.proch = 999;
@@ -508,9 +557,10 @@ function joueur(nuit, graine, reflexe, oubli) {
     }
     // un attentif anticipe : à deux pas de la porte, il bouge déjà
     const porte = s.equipe.some((a) => a.lieu === 'porte') || s.vive.course > 0;
-    const a = reagit('a', porte), l = reagit('l', K.ou(s, 'lison') === 'seuil'), c = reagit('c', K.ou(s, 'coquette') === 'grille'), vitre = K.ou(s, 'gelee') === 'vitre', g = reagit('g', vitre), n = reagit('n', !s.gene.cale && s.signal.panne && s.signal.k < 0.6), m = reagit('m', s.gene.cale || s.gene.k * s.gene.tenue < 14), o = reagit('p', s.octave.reste > 0 || s.orgue.k < (s.gene.k * s.gene.tenue < 34 ? 0.72 : 0.5) || (s.orgue.souffle && s.orgue.k < 0.97));
+    const a = reagit('a', porte), l = reagit('l', K.ou(s, 'lison') === 'seuil'), c = reagit('c', K.ou(s, 'coquette') === 'grille'), vitre = K.ou(s, 'gelee') === 'vitre', g = reagit('g', vitre), n = reagit('n', !s.gene.cale && s.signal.panne && s.signal.k < 0.6), m = reagit('m', s.gene.cale || s.gene.k * s.gene.tenue < 14), x = reagit('x', j.moniteur && s.signal.k > 0.2 && s.etoiles.l.some((q) => q.cam === s.cam && q.t > 0.4 && q.reste > 0)), o = reagit('p', s.octave.reste > 0 || s.orgue.k < (s.gene.k * s.gene.tenue < 34 ? 0.72 : 0.5) || (s.orgue.souffle && s.orgue.k < 0.97));
     const presse = s.octave.reste > 0, courant = K.courant(s);
     j.face = vitre && !g && !j.moniteur;
+    if (x && !(s.t % 0.25 > dt)) K.decoller(s, 0, (s.etoiles.l.find((q) => q.cam === s.cam && q.t > 0.4 && q.reste > 0) || {}).id); // quatre coups par seconde, sans lâcher le reste
     K.tenir(s, 0, { vapeur: false });
     if (s.panne) { K.step(s, dt); continue; }
     if (j.accu && s.batterie < 82 && !a && !c) { if (aller('tableau')) K.brancher(s, 0); }

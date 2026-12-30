@@ -194,10 +194,14 @@
     // --- orgue de marée ---
     // un tuyau : q = [demi-tons au-dessus de ré, souffle 0..1, volume, premier temps]
     orgue: (q, pan) => {
-      if (!ctx) return; const [n, j, v, un] = q, f = 293.66 * Math.pow(2, n / 12) * (1 - (1 - j) * (0.05 + Math.random() * 0.02)), d = 0.85 + (1 - j) * 0.7, o = { pan, echo: 1.6, att: 0.035 + (1 - j) * 0.09, filtre: 1500 }, w = 2.3 * v * (0.45 + 0.55 * j);
+      if (!ctx) return; const [n, j, v, un] = q, f = 293.66 * Math.pow(2, n / 12) * (1 - (1 - j) * (0.05 + Math.random() * 0.02)), d = 0.42 + (1 - j) * 0.9, o = { pan, echo: 1.6, att: 0.035 + (1 - j) * 0.09, filtre: 1500 }, w = 2.3 * v * (0.45 + 0.55 * j);
       note('sine', f, f * (0.996 - (1 - j) * 0.03), d, 0.3 * w, o); note('sine', f * 3, f * 2.98, d * 0.6, 0.05 * w, o); note('triangle', f * 2, f * 1.995, d * 0.7, 0.045 * w, o); souffle('bandpass', f * 2.2, f * 2, 5, d * 0.8, (0.05 + 0.12 * (1 - j)) * v, { pan, echo: 1, att: 0.03 });
       if (un) { const b = f / 4 < 60 ? f / 2 : f / 4; note('sine', b, b * 0.995, d * 1.5, 0.26 * w, { pan, echo: 1.3, att: 0.08 }); }
     },
+    // --- étoiles de mer : des dizaines de ventouses qui se posent, qui cèdent, qui lâchent
+    colle: (k, pan) => { for (let i = 0; i < 9; i++) { const f = 260 + Math.random() * 300; note('sine', f, f * 0.6, 0.05, 0.09 * k, { pan, echo: 0.2, dans: i * 0.05 + Math.random() * 0.04 }); } souffle('bandpass', 900, 380, 1.4, 0.4, 0.3 * k, { pan, att: 0.05 }); },
+    decolle: (k, pan) => { for (let i = 0; i < 6; i++) { const f = 420 + Math.random() * 520; note('sine', f, f * 2.3, 0.035, 0.2 * k, { pan, echo: 0.15, dans: i * 0.022 + Math.random() * 0.02 }); } souffle('bandpass', 1500, 2600, 1.6, 0.09, 0.5 * k, { pan }); note('sine', 150, 70, 0.1, 0.3 * k, { pan }); },
+    lache: (k, pan) => { sons.decolle(k, pan); souffle('bandpass', 1300, 260, 1.1, 0.5, 0.6 * k, { pan, dans: 0.06, att: 0.03 }); for (let i = 0; i < 8; i++) { const f = 300 + Math.random() * 500; note('sine', f, f * 2, 0.04, 0.12 * k, { pan, echo: 0.3, dans: 0.05 + i * 0.03 }); } },
     // le compresseur pousse l'air vers le bassin
     soufflerie: (k, pan) => { souffle('bandpass', 260, 900, 1.2, 0.8, 0.95 * k, { pan, echo: 0.4, att: 0.2 }); souffle('highpass', 1800, 3600, 0.6, 0.5, 0.12 * k, { pan, att: 0.1 }); for (let i = 0; i < 7; i++) { const f = 210 + Math.random() * 420; note('sine', f, f * 1.7, 0.08, 0.09 * k, { pan, echo: 0.8, dans: 0.15 + Math.random() * 0.6 }); } },
     // l'orgue se tait sur un soupir ; quelque chose de lourd se détache
