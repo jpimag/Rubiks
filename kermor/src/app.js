@@ -4,16 +4,18 @@
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 10; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 11; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
-  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], points: 0, classement: [] }; // « palmares », dans une vieille sauvegarde : l'ancien barème, gardé tel quel
+  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [] };
   try { Object.assign(memo, JSON.parse(localStorage.getItem('kermor') || '{}')); } catch (e) { /* stockage indisponible */ }
   if (!Array.isArray(memo.faites)) memo.faites = [];
   if (!Array.isArray(memo.pages)) memo.pages = [];
   if (!Object.prototype.hasOwnProperty.call(GA.EQUIPAGE, memo.qui)) memo.qui = 'yann';
-  if (!(memo.points >= 0 && isFinite(memo.points))) memo.points = 0;
-  memo.classement = (Array.isArray(memo.classement) ? memo.classement : []).filter((q) => q && [q.p, q.c, q.m, q.d].every((x) => typeof x === 'number' && isFinite(x)) && Array.isArray(q.n));
+  // anciennes sauvegardes : l'expérience s'appelait « points », et une veille partait de 1000 points
+  // (c : centièmes de pour cent). « palmares », le tout premier barème, est gardé tel quel, sans être lu.
+  if (!(typeof memo.xp === 'number' && memo.xp >= 0 && isFinite(memo.xp))) memo.xp = memo.points >= 0 && isFinite(memo.points) ? Math.round(memo.points) : 0;
+  memo.classement = (Array.isArray(memo.classement) ? memo.classement : []).map((q) => (q && q.u === undefined && q.c >= 0 ? Object.assign(K.compte(q.c / 2, true), { n: q.n, m: q.m, d: q.d }) : q)).map((q) => (q && q.pas >= 0 ? { p: q.total, u: q.pas, n: q.n, m: q.m, d: q.d } : q)).filter((q) => q && [q.p, q.u, q.m, q.d].every((x) => typeof x === 'number' && isFinite(x)) && Array.isArray(q.n));
   if (!EQUIPE.includes(memo.dernier)) memo.dernier = null;
   // sauvegardes d'avant le choix libre des marées
   if (!memo.faites.length) { for (let i = 1; i < memo.nuit; i++) memo.faites.push(i); if (memo.finie) memo.faites.push(5); if (memo.grande) memo.faites.push(6); }
@@ -751,7 +753,7 @@
     majHud(e, j);
   }
 
-  const emettre = (l, e) => { if (!l.length) return; if (e.fin) for (const ev of l) if (ev.type === 'basseMer' || (ev.type === 'attaque' && !ev.survie)) ev.bilan = K.points(e); diffuser({ t: 'ev', num: partie.num, l }); for (const ev of l) evenement(ev, e); };
+  const emettre = (l, e) => { if (!l.length) return; if (e.fin) for (const ev of l) if (ev.type === 'basseMer' || (ev.type === 'attaque' && !ev.survie)) ev.bilan = bilan(e); diffuser({ t: 'ev', num: partie.num, l }); for (const ev of l) evenement(ev, e); };
   // Chez l'hôte (ou seul) : où va chacun, et qui voit qui.
   const allures = new Map();
   function mettreEnScene(e, dt) {
@@ -858,37 +860,48 @@
     if (ecran !== 'jeu') { vis.attaque = null; if (ev.survie) vis.sol = 1; else perdu(ev.par, ev.lieu); }
   }
 
-  // --- points et palmarès -----------------------------------------------------------
+  // --- points, expérience et palmarès --------------------------------------------------
   // L'hôte compte et envoie son décompte avec la dernière nouvelle ; un invité le vérifie.
-  // Un classement par marée. La marée libre n'y entre pas : chacun y règle sa difficulté.
-  const nombre = (x) => Math.round(x).toLocaleString('fr-FR'), precis = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), note = (x) => (x ? precis(x) : '0'), rangDe = (p) => { let i = 0; while (X.grades[i + 1] && p >= X.grades[i + 1][0]) i++; return i; };
-  const lireBilan = (b) => (b && typeof b === 'object' && fini(b.cent) ? K.compte(b.cent, b.gagne === true) : null);
+  // Les points font le classement, un par marée. La marée libre n'y entre pas : chacun y règle
+  // sa difficulté. L'expérience s'additionne d'une veille à l'autre et donne les grades.
+  const nombre = (x) => Math.round(x).toLocaleString('fr-FR'), part = (pas) => (pas / K.PAS).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %', rangDe = (p) => { let i = 0; while (X.grades[i + 1] && p >= X.grades[i + 1][0]) i++; return i; };
+  const bilan = (e) => Object.assign(K.points(e), { xp: K.experience(e, !!partie.niveaux) });
+  function lireBilan(b) {
+    const x = b && typeof b === 'object' && b.xp; if (!x || typeof x !== 'object' || !Array.isArray(x.lignes) || ![b.pas, x.coef, x.total, x.part].every(fini)) return null;
+    const l = x.lignes.slice(0, 12).filter((q) => Array.isArray(q) && Object.prototype.hasOwnProperty.call(X.gestes, q[0]) && fini(q[1]) && fini(q[2])).map((q) => [q[0], borne(q[1], 0, 9999), borne(Math.round(q[2]), 0, 99999)]);
+    return Object.assign(K.compte(b.pas, b.gagne === true), { xp: { lignes: l, coef: borne(x.coef, 0, 9), total: borne(Math.round(x.total), 0, 9999), part: borne(x.part, 0, 1) } });
+  }
   function noter(ev, e) {
-    if (partie.bilan) return; const b = partie.bilan = lireBilan(ev.bilan) || K.points(e); b.place = 0; b.monte = false; if (partie.niveaux || !b.gagne) return;
-    const noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom], q = { p: b.total, c: b.cent, n: noms, m: partie.nuit, d: Date.now() };
-    const avant = rangDe(memo.points), l = memo.classement.filter((o) => o.m === q.m).concat(q).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 20);
-    memo.points = Math.round((memo.points + b.total) * 100) / 100; memo.classement = memo.classement.filter((o) => o.m !== q.m).concat(l); garder();
-    b.place = l.indexOf(q) + 1; b.monte = rangDe(memo.points) > avant;
+    if (partie.bilan) return; const b = partie.bilan = lireBilan(ev.bilan) || bilan(e), avant = rangDe(memo.xp); memo.xp += b.xp.total; b.monte = rangDe(memo.xp) > avant; b.place = 0;
+    if (b.gagne && !partie.niveaux) {
+      const noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom], q = { p: b.total, u: b.pas, n: noms, m: partie.nuit, d: Date.now() };
+      const l = memo.classement.filter((o) => o.m === q.m).concat(q).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 20);
+      memo.classement = memo.classement.filter((o) => o.m !== q.m).concat(l); b.place = l.indexOf(q) + 1;
+    }
+    garder();
   }
   const poser = (balise, classe, texte, parent) => { const x = document.createElement(balise); if (classe) x.className = classe; if (texte !== undefined) x.textContent = texte; if (parent) parent.append(x); return x; };
   function decompte(ou) {
-    const c = $(ou), b = partie && partie.bilan; c.hidden = !b; c.textContent = ''; if (!b) return;
-    const tot = poser('p', 'total', undefined, c), v = poser('b', '', note(b.total), tot); tot.append(b.total > 1 ? ' points' : ' point');
-    const l = poser('dl', '', undefined, c), ligne = (t, x) => { const d = poser('div', '', undefined, l); poser('dt', '', t, d); poser('dd', '', x, d); };
-    ligne('Au départ', nombre(K.DEPART)); ligne('Batterie utilisée : ' + precis(b.cent / 100) + ' %', '− ' + precis(K.DEPART - b.reste)); if (!b.gagne) ligne('Marée perdue', '− ' + precis(b.reste));
-    const i = rangDe(memo.points), s = X.grades[i + 1], p = partie; if (b.monte) poser('p', 'monte', 'Nouveau grade : ' + X.grades[i][1], c);
-    poser('p', 'cumul', (p.niveaux ? 'La marée libre ne compte pas pour le palmarès. ' : !b.gagne ? 'Il faut tenir jusqu’au bout pour garder ses points. ' : b.place ? (b.place === 1 ? 'Meilleur score' : b.place + 'e score') + ' de la marée ' + p.nuit + '. ' : '') + 'En tout, ' + nombre(memo.points) + ' points' + (b.monte ? '' : ' (' + X.grades[i][1] + ')') + (s ? ', encore ' + nombre(Math.max(1, s[0] - memo.points)) + ' pour devenir ' + s[1] + '.' : '.'), c);
+    const c = $(ou), p = partie, b = p && p.bilan; c.hidden = !b; c.textContent = ''; if (!b) return; const x = b.xp;
+    const tot = poser('p', 'total', undefined, c), v = poser('b', '', nombre(b.total), tot); tot.append(b.total > 1 ? ' points' : ' point');
+    poser('p', 'calcul', nombre(K.DEPART) + ' au départ, ' + nombre(b.pas) + ' en moins pour ' + part(b.pas) + ' de batterie utilisée. ' + (!b.gagne ? 'Marée perdue : le reste ne compte pas.' : p.niveaux ? 'La marée libre n’entre pas au palmarès.' : b.place ? (b.place === 1 ? 'Meilleur score' : b.place + 'e score') + ' de la marée ' + p.nuit + '.' : ''), c);
+    poser('p', 'xp', '+ ' + nombre(x.total) + ' d’expérience', c);
+    const l = poser('dl', '', undefined, c); for (const [k, n, q] of x.lignes) { const d = poser('div', '', undefined, l); poser('dt', '', X.gestes[k] + (k === 'temps' ? ' : ' + heures(x.part * 240, 240) : k === 'tenue' ? '' : k === 'batterie' ? ' : ' + n + ' %' : ' × ' + n), d); poser('dd', '', '+' + nombre(q), d); }
+    if (x.coef !== 1) { const d = poser('div', 'coef', undefined, l); poser('dt', '', p.niveaux ? 'Difficulté de vos réglages' : 'Difficulté de la marée', d); poser('dd', '', '× ' + String(x.coef).replace('.', ','), d); }
+    const i = rangDe(memo.xp), s = X.grades[i + 1]; if (b.monte) poser('p', 'monte', 'Nouveau grade : ' + X.grades[i][1], c);
+    poser('p', 'cumul', nombre(memo.xp) + ' d’expérience en tout' + (b.monte ? '' : ' (' + X.grades[i][1] + ')') + (s ? ', encore ' + nombre(s[0] - memo.xp) + ' pour devenir ' + s[1] + '.' : '.'), c);
     if (b.monte) Son.jouer('releve', 0.8, 0);
-    // le total descend de 1000, comme pendant la veille
-    if (memo.doux || !b.gagne) return; const t0 = performance.now(), pas = () => { const k = borne((performance.now() - t0) / 1100, 0, 1); v.textContent = note(K.DEPART + (b.total - K.DEPART) * (1 - Math.pow(1 - k, 3))); if (k < 1 && v.isConnected) requestAnimationFrame(pas); else v.textContent = note(b.total); }; pas();
+    // le total descend de 10 000, comme pendant la veille
+    if (memo.doux || !b.gagne) return; const t0 = performance.now(), pas = () => { const k = borne((performance.now() - t0) / 1100, 0, 1); v.textContent = nombre(K.DEPART + (b.total - K.DEPART) * (1 - Math.pow(1 - k, 3))); if (k < 1 && v.isConnected) requestAnimationFrame(pas); }; pas();
   }
   function palmares(tri) {
-    const i = rangDe(memo.points), s = X.grades[i + 1], g = $('pa-grade'), t = $('pa-tri');
-    g.firstElementChild.textContent = X.grades[i][1] + ' : ' + nombre(memo.points) + (memo.points > 1 ? ' points' : ' point'); g.querySelector('i').style.transform = `scaleX(${s ? (memo.points - X.grades[i][0]) / (s[0] - X.grades[i][0]) : 1})`; g.lastElementChild.textContent = s ? 'Encore ' + nombre(Math.max(1, s[0] - memo.points)) + ' pour devenir ' + s[1] : 'Le plus haut grade de Kermor';
+    const i = rangDe(memo.xp), s = X.grades[i + 1], g = $('pa-grade'), t = $('pa-tri'), e = $('pa-grades');
+    g.firstElementChild.textContent = X.grades[i][1] + ' : ' + nombre(memo.xp) + ' d’expérience'; g.querySelector('i').style.transform = `scaleX(${s ? (memo.xp - X.grades[i][0]) / (s[0] - X.grades[i][0]) : 1})`; g.lastElementChild.textContent = s ? 'Encore ' + nombre(s[0] - memo.xp) + ' pour devenir ' + s[1] : 'Le plus haut grade de Kermor';
+    e.textContent = ''; X.grades.forEach(([n, nom], k) => { const li = poser('li', k < i ? 'fait' : k === i ? 'ici' : '', undefined, e); if (k === i) li.setAttribute('aria-current', 'step'); poser('b', '', nom, li); poser('span', '', nombre(n), li); });
     if (!t.firstChild) X.marees.forEach((m, k) => { poser('option', '', k + 1 + '. ' + m[0], t).value = k + 1; });
     if (tri) t.value = tri;
     const f = $('pa-lignes'), l = memo.classement.filter((q) => q.m === +t.value).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 10); f.textContent = '';
-    l.forEach((q, k) => { const r = poser('tr', '', undefined, f); poser('td', 'rang', k + 1, r); poser('td', '', q.n.slice(0, 4).map((x) => String(x).slice(0, 12)).join(', '), r); poser('td', '', precis(q.c / 100) + ' %', r); poser('td', 'pts', precis(q.p), r); });
+    l.forEach((q, k) => { const r = poser('tr', '', undefined, f); poser('td', 'rang', k + 1, r); poser('td', '', q.n.slice(0, 4).map((x) => String(x).slice(0, 12)).join(', '), r); poser('td', '', part(q.u), r); poser('td', 'pts', nombre(q.p), r); });
     $('pa-vide').hidden = !!l.length; f.parentNode.hidden = !l.length; if (ecran !== 'palmares') montrer('palmares');
   }
 

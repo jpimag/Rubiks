@@ -28,11 +28,27 @@ L'écoutille fermée use beaucoup la batterie, la lampe presque pas.
 
 ## Points et palmarès
 
-Une veille commence avec 1000 points. Chaque centième de pour cent de batterie utilisé en retire 0,05, soit 5 points pour 1 %. Tout ce qui sort de la batterie compte, y compris ce qu'emporte un intrus dans une cabine vide ; un accumulateur la recharge, mais ne rend pas les points. Les points restants s'affichent sous la batterie. Si la marée est perdue, ils le sont aussi. En équipe, la batterie est commune et tout le monde touche le même total.
+Une veille commence avec 10 000 points. Chaque cinquantième de pour cent de batterie utilisé en retire un, soit 50 points pour 1 %. Tout ce qui sort de la batterie compte, y compris ce qu'emporte un intrus dans une cabine vide ; un accumulateur la recharge, mais ne rend pas les points. Les points restants s'affichent sous la batterie. Si la marée est perdue, ils le sont aussi. En équipe, la batterie est commune et tout le monde touche le même total.
 
-À titre de repère, les joueurs simulés qui gagnent finissent autour de 770 points à la première marée et de 400 à la sixième, qui demande plus d'une batterie entière.
+À titre de repère, les joueurs simulés qui gagnent finissent autour de 7 700 points à la première marée et de 4 000 à la sixième, qui demande plus d'une batterie entière.
 
-Le **Palmarès** a un classement par marée, avec les vingt meilleurs scores. La marée libre n'y entre pas, puisque chacun y règle sa difficulté. Les points gagnés s'additionnent aussi et donnent un grade, de Mousse à Gardien de Kermor. Tout reste dans le navigateur, sur l'appareil : aucun score n'est envoyé ailleurs. Dans Firefox, la sauvegarde est liée à l'emplacement du fichier : garder le même nom et le même dossier d'une version à l'autre pour ne rien perdre.
+Le **Palmarès** a un classement par marée, avec les vingt meilleurs scores. La marée libre n'y entre pas, puisque chacun y règle sa difficulté.
+
+## Expérience et grades
+
+L'expérience est un autre compte, qui grandit à chaque veille, tenue ou perdue : le temps passé (600 pour une nuit entière), les scaphandriers éblouis (40), les pensionnaires repoussés (30), le générateur relancé (60), les caméras rétablies (30), les étoiles décollées (15), les accumulateurs rapportés (40), les gardiens relevés (50). Une marée tenue ajoute 500, et 3 par pour cent de batterie restante. Le tout est multiplié par la difficulté : de 1 (première marée) à 2,5 (sixième), et de 0,1 à 3 en marée libre selon les réglages.
+
+| Grade | Expérience |
+| --- | --- |
+| Mousse | 0 |
+| Matelot | 1 500 |
+| Gabier | 4 000 |
+| Bosco | 8 000 |
+| Second | 14 000 |
+| Capitaine | 24 000 |
+| Gardien de Kermor | 40 000 |
+
+Tout reste dans le navigateur, sur l'appareil : aucun score n'est envoyé ailleurs. Dans Firefox, la sauvegarde est liée à l'emplacement du fichier : garder le même nom et le même dossier d'une version à l'autre pour ne rien perdre.
 
 ## Vestiaire
 
