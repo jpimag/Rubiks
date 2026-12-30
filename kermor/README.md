@@ -28,9 +28,11 @@ L'écoutille fermée use beaucoup la batterie, la lampe presque pas.
 
 ## Points et palmarès
 
-Chaque veille rapporte des points, tenue ou perdue : le temps passé (600 pour une nuit entière), les scaphandriers éblouis (40), les pensionnaires repoussés (30), le générateur relancé (60), les caméras rétablies (30), les étoiles décollées (15), les accumulateurs rapportés (40), les gardiens relevés (50). Une marée tenue ajoute 500 points et 3 par pour cent de batterie restante. Le tout est multiplié par la difficulté : de 1 (première marée) à 2,5 (sixième), et de 0,1 à 3 en marée libre selon les réglages. En équipe, l'hôte compte et tout le monde touche le même total.
+Une veille commence avec 1000 points. Chaque centième de pour cent de batterie utilisé en retire 0,05, soit 5 points pour 1 %. Tout ce qui sort de la batterie compte, y compris ce qu'emporte un intrus dans une cabine vide ; un accumulateur la recharge, mais ne rend pas les points. Les points restants s'affichent sous la batterie. Si la marée est perdue, ils le sont aussi. En équipe, la batterie est commune et tout le monde touche le même total.
 
-Les points s'ajoutent et donnent un grade, de Mousse à Gardien de Kermor. Le **Palmarès** garde les cinquante meilleures veilles, à trier par marée. Tout reste dans le navigateur, sur l'appareil : aucun score n'est envoyé ailleurs. Dans Firefox, la sauvegarde est liée à l'emplacement du fichier : garder le même nom et le même dossier d'une version à l'autre pour ne rien perdre.
+À titre de repère, les joueurs simulés qui gagnent finissent autour de 770 points à la première marée et de 400 à la sixième, qui demande plus d'une batterie entière.
+
+Le **Palmarès** a un classement par marée, avec les vingt meilleurs scores. La marée libre n'y entre pas, puisque chacun y règle sa difficulté. Les points gagnés s'additionnent aussi et donnent un grade, de Mousse à Gardien de Kermor. Tout reste dans le navigateur, sur l'appareil : aucun score n'est envoyé ailleurs. Dans Firefox, la sauvegarde est liée à l'emplacement du fichier : garder le même nom et le même dossier d'une version à l'autre pour ne rien perdre.
 
 ## Vestiaire
 

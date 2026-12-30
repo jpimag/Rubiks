@@ -4,16 +4,16 @@
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 9; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 10; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
-  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], points: 0, palmares: [] };
+  const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], points: 0, classement: [] }; // « palmares », dans une vieille sauvegarde : l'ancien barème, gardé tel quel
   try { Object.assign(memo, JSON.parse(localStorage.getItem('kermor') || '{}')); } catch (e) { /* stockage indisponible */ }
   if (!Array.isArray(memo.faites)) memo.faites = [];
   if (!Array.isArray(memo.pages)) memo.pages = [];
   if (!Object.prototype.hasOwnProperty.call(GA.EQUIPAGE, memo.qui)) memo.qui = 'yann';
   if (!(memo.points >= 0 && isFinite(memo.points))) memo.points = 0;
-  memo.palmares = (Array.isArray(memo.palmares) ? memo.palmares : []).filter((q) => q && q.p >= 0 && isFinite(q.p) && Array.isArray(q.n));
+  memo.classement = (Array.isArray(memo.classement) ? memo.classement : []).filter((q) => q && [q.p, q.c, q.m, q.d].every((x) => typeof x === 'number' && isFinite(x)) && Array.isArray(q.n));
   if (!EQUIPE.includes(memo.dernier)) memo.dernier = null;
   // sauvegardes d'avant le choix libre des marées
   if (!memo.faites.length) { for (let i = 1; i < memo.nuit; i++) memo.faites.push(i); if (memo.finie) memo.faites.push(5); if (memo.grande) memo.faites.push(6); }
@@ -751,7 +751,7 @@
     majHud(e, j);
   }
 
-  const emettre = (l, e) => { if (!l.length) return; if (e.fin) for (const ev of l) if (ev.type === 'basseMer' || (ev.type === 'attaque' && !ev.survie)) ev.bilan = K.points(e, !!partie.niveaux); diffuser({ t: 'ev', num: partie.num, l }); for (const ev of l) evenement(ev, e); };
+  const emettre = (l, e) => { if (!l.length) return; if (e.fin) for (const ev of l) if (ev.type === 'basseMer' || (ev.type === 'attaque' && !ev.survie)) ev.bilan = K.points(e); diffuser({ t: 'ev', num: partie.num, l }); for (const ev of l) evenement(ev, e); };
   // Chez l'hôte (ou seul) : où va chacun, et qui voit qui.
   const allures = new Map();
   function mettreEnScene(e, dt) {
@@ -860,34 +860,35 @@
 
   // --- points et palmarès -----------------------------------------------------------
   // L'hôte compte et envoie son décompte avec la dernière nouvelle ; un invité le vérifie.
-  const nombre = (x) => Math.round(x).toLocaleString('fr-FR'), rangDe = (p) => { let i = 0; while (X.grades[i + 1] && p >= X.grades[i + 1][0]) i++; return i; };
-  function lireBilan(b) {
-    if (!b || typeof b !== 'object' || !Array.isArray(b.lignes) || ![b.coef, b.total, b.part].every(fini)) return null;
-    return { lignes: b.lignes.slice(0, 12).filter((q) => Array.isArray(q) && Object.prototype.hasOwnProperty.call(X.points, q[0]) && fini(q[1]) && fini(q[2])).map((q) => [q[0], borne(q[1], 0, 9999), borne(Math.round(q[2]), 0, 99999)]), coef: borne(b.coef, 0, 9), total: borne(Math.round(b.total), 0, 99999), gagne: !!b.gagne, part: borne(b.part, 0, 1) };
-  }
+  // Un classement par marée. La marée libre n'y entre pas : chacun y règle sa difficulté.
+  const nombre = (x) => Math.round(x).toLocaleString('fr-FR'), precis = (x) => x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), note = (x) => (x ? precis(x) : '0'), rangDe = (p) => { let i = 0; while (X.grades[i + 1] && p >= X.grades[i + 1][0]) i++; return i; };
+  const lireBilan = (b) => (b && typeof b === 'object' && fini(b.cent) ? K.compte(b.cent, b.gagne === true) : null);
   function noter(ev, e) {
-    if (partie.bilan) return; const b = lireBilan(ev.bilan) || K.points(e, !!partie.niveaux), noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom];
-    const avant = rangDe(memo.points); memo.points += b.total; const q = { p: b.total, n: noms, m: partie.niveaux ? 0 : partie.nuit, g: b.gagne, t: Math.round(b.part * 1000) / 1000, d: Date.now() };
-    if (b.total > 0) { memo.palmares.push(q); memo.palmares.sort((a, c) => c.p - a.p || a.d - c.d); memo.palmares.length = Math.min(50, memo.palmares.length); } garder();
-    partie.bilan = Object.assign(b, { place: memo.palmares.indexOf(q) + 1, monte: rangDe(memo.points) > avant });
+    if (partie.bilan) return; const b = partie.bilan = lireBilan(ev.bilan) || K.points(e); b.place = 0; b.monte = false; if (partie.niveaux || !b.gagne) return;
+    const noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom], q = { p: b.total, c: b.cent, n: noms, m: partie.nuit, d: Date.now() };
+    const avant = rangDe(memo.points), l = memo.classement.filter((o) => o.m === q.m).concat(q).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 20);
+    memo.points = Math.round((memo.points + b.total) * 100) / 100; memo.classement = memo.classement.filter((o) => o.m !== q.m).concat(l); garder();
+    b.place = l.indexOf(q) + 1; b.monte = rangDe(memo.points) > avant;
   }
   const poser = (balise, classe, texte, parent) => { const x = document.createElement(balise); if (classe) x.className = classe; if (texte !== undefined) x.textContent = texte; if (parent) parent.append(x); return x; };
   function decompte(ou) {
     const c = $(ou), b = partie && partie.bilan; c.hidden = !b; c.textContent = ''; if (!b) return;
-    const tot = poser('p', 'total', undefined, c), v = poser('b', '', nombre(b.total), tot); tot.append(b.total > 1 ? ' points' : ' point');
-    const l = poser('dl', '', undefined, c); for (const [k, n, p] of b.lignes) { const d = poser('div', '', undefined, l); poser('dt', '', X.points[k] + (k === 'temps' ? ' : ' + heures(b.part * 240, 240) : k === 'tenue' ? '' : k === 'batterie' ? ' : ' + n + ' %' : ' × ' + n), d); poser('dd', '', '+' + nombre(p), d); }
-    if (b.coef !== 1) { const d = poser('div', 'coef', undefined, l); poser('dt', '', partie.niveaux ? 'Difficulté de vos réglages' : 'Difficulté de la marée', d); poser('dd', '', '× ' + String(b.coef).replace('.', ','), d); }
-    const i = rangDe(memo.points), s = X.grades[i + 1]; if (b.monte) poser('p', 'monte', 'Nouveau grade : ' + X.grades[i][1], c);
-    poser('p', 'cumul', (b.place ? (b.place === 1 ? 'Meilleure veille du palmarès. ' : b.place + 'e au palmarès. ') : '') + 'En tout, ' + nombre(memo.points) + ' points' + (b.monte ? '' : ' (' + X.grades[i][1] + ')') + (s ? ', encore ' + nombre(s[0] - memo.points) + ' pour devenir ' + s[1] + '.' : '.'), c);
+    const tot = poser('p', 'total', undefined, c), v = poser('b', '', note(b.total), tot); tot.append(b.total > 1 ? ' points' : ' point');
+    const l = poser('dl', '', undefined, c), ligne = (t, x) => { const d = poser('div', '', undefined, l); poser('dt', '', t, d); poser('dd', '', x, d); };
+    ligne('Au départ', nombre(K.DEPART)); ligne('Batterie utilisée : ' + precis(b.cent / 100) + ' %', '− ' + precis(K.DEPART - b.reste)); if (!b.gagne) ligne('Marée perdue', '− ' + precis(b.reste));
+    const i = rangDe(memo.points), s = X.grades[i + 1], p = partie; if (b.monte) poser('p', 'monte', 'Nouveau grade : ' + X.grades[i][1], c);
+    poser('p', 'cumul', (p.niveaux ? 'La marée libre ne compte pas pour le palmarès. ' : !b.gagne ? 'Il faut tenir jusqu’au bout pour garder ses points. ' : b.place ? (b.place === 1 ? 'Meilleur score' : b.place + 'e score') + ' de la marée ' + p.nuit + '. ' : '') + 'En tout, ' + nombre(memo.points) + ' points' + (b.monte ? '' : ' (' + X.grades[i][1] + ')') + (s ? ', encore ' + nombre(Math.max(1, s[0] - memo.points)) + ' pour devenir ' + s[1] + '.' : '.'), c);
     if (b.monte) Son.jouer('releve', 0.8, 0);
-    if (memo.doux || b.total < 20) return; const t0 = performance.now(), pas = () => { const k = borne((performance.now() - t0) / 900, 0, 1); v.textContent = nombre(b.total * (1 - Math.pow(1 - k, 3))); if (k < 1 && v.isConnected) requestAnimationFrame(pas); }; pas();
+    // le total descend de 1000, comme pendant la veille
+    if (memo.doux || !b.gagne) return; const t0 = performance.now(), pas = () => { const k = borne((performance.now() - t0) / 1100, 0, 1); v.textContent = note(K.DEPART + (b.total - K.DEPART) * (1 - Math.pow(1 - k, 3))); if (k < 1 && v.isConnected) requestAnimationFrame(pas); else v.textContent = note(b.total); }; pas();
   }
-  function palmares() {
+  function palmares(tri) {
     const i = rangDe(memo.points), s = X.grades[i + 1], g = $('pa-grade'), t = $('pa-tri');
-    g.firstElementChild.textContent = X.grades[i][1] + ' : ' + nombre(memo.points) + (memo.points > 1 ? ' points' : ' point'); g.querySelector('i').style.transform = `scaleX(${s ? (memo.points - X.grades[i][0]) / (s[0] - X.grades[i][0]) : 1})`; g.lastElementChild.textContent = s ? 'Encore ' + nombre(s[0] - memo.points) + ' pour devenir ' + s[1] : 'Le plus haut grade de Kermor';
-    if (!t.firstChild) for (const [v, n] of [['', 'Toutes'], ...X.marees.map((m, k) => [k + 1, k + 1 + '. ' + m[0]]), [0, 'Marée libre']]) { const o = poser('option', '', n, t); o.value = v; }
-    const f = $('pa-lignes'), l = memo.palmares.filter((q) => t.value === '' || q.m === +t.value).slice(0, 10); f.textContent = '';
-    l.forEach((q, k) => { const r = poser('tr', '', undefined, f); poser('td', 'rang', k + 1, r); poser('td', '', q.n.slice(0, 4).map((x) => String(x).slice(0, 12)).join(', '), r); poser('td', '', q.m ? q.m : 'Libre', r); poser('td', q.g ? 'tenue' : '', q.g ? 'Jusqu’au bout' : heures(borne(+q.t || 0, 0, 1) * 240, 240), r); poser('td', 'pts', nombre(q.p), r); });
+    g.firstElementChild.textContent = X.grades[i][1] + ' : ' + nombre(memo.points) + (memo.points > 1 ? ' points' : ' point'); g.querySelector('i').style.transform = `scaleX(${s ? (memo.points - X.grades[i][0]) / (s[0] - X.grades[i][0]) : 1})`; g.lastElementChild.textContent = s ? 'Encore ' + nombre(Math.max(1, s[0] - memo.points)) + ' pour devenir ' + s[1] : 'Le plus haut grade de Kermor';
+    if (!t.firstChild) X.marees.forEach((m, k) => { poser('option', '', k + 1 + '. ' + m[0], t).value = k + 1; });
+    if (tri) t.value = tri;
+    const f = $('pa-lignes'), l = memo.classement.filter((q) => q.m === +t.value).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 10); f.textContent = '';
+    l.forEach((q, k) => { const r = poser('tr', '', undefined, f); poser('td', 'rang', k + 1, r); poser('td', '', q.n.slice(0, 4).map((x) => String(x).slice(0, 12)).join(', '), r); poser('td', '', precis(q.c / 100) + ' %', r); poser('td', 'pts', precis(q.p), r); });
     $('pa-vide').hidden = !!l.length; f.parentNode.hidden = !l.length; if (ecran !== 'palmares') montrer('palmares');
   }
 
@@ -918,7 +919,7 @@
   function cacherRadio() { $('radio').hidden = true; radioFin = 0; clearInterval(tFrappe); }
   function alerte(t) { const a = $('alerte'); clearTimeout(tAlerte); if (!t) { a.className = ''; return; } a.textContent = t; a.className = 'vu'; tAlerte = setTimeout(() => (a.className = ''), 3400); }
   const chemin = (() => { let d = 'M0 6'; for (let x = 4; x <= 200; x += 4) d += ` L${x} ${(6 + (1 - (1 + Math.cos((PI * x) / 200)) / 2) * 42).toFixed(1)}`; return d; })();
-  const el = {}; ['h-reste', 'h-bat', 'h-eau', 'b-bat', 'b-eau', 'm-etat', 'h-gene', 'h-orgue', 'b-orgue', 'h-tient', 'h-mouv', 'c-bat', 'c-eau', 'l-gene', 'l-orgue', 'h-air'].forEach((i) => (el[i] = $(i)));
+  const el = {}; ['h-reste', 'h-bat', 'h-eau', 'b-bat', 'b-eau', 'm-etat', 'h-gene', 'h-orgue', 'b-orgue', 'h-points', 'h-tient', 'h-mouv', 'c-bat', 'c-eau', 'l-gene', 'l-orgue', 'h-air'].forEach((i) => (el[i] = $(i)));
   const pips = [...$('h-pips').children], [courbe, fait] = document.querySelectorAll('#j-mer path'), point = document.querySelector('#j-mer circle');
   courbe.setAttribute('d', chemin); fait.setAttribute('d', chemin); fait.setAttribute('pathLength', '1');
   const ecrire = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -931,7 +932,7 @@
     const dt = temps - jau.t; if (dt > 0.5 || dt < 0) { const d = e.eau - jau.eau; if (dt > 0 && dt < 1.5) jau.sens = d > 0.12 ? 1 : d < -0.12 ? -1 : 0; jau.eau = e.eau; jau.t = temps; const c = K.consommation(e); jau.conso = Math.abs(c - jau.conso) > 0.25 ? c : jau.conso + (c - jau.conso) * 0.6; }
     const vide = e.batterie / Math.max(0.01, jau.conso), reste = e.duree - e.t; jau.tient = vide > reste * (jau.tient ? 1 : 1.08);
     ecrire(el['h-bat'], Math.ceil(e.batterie) + ' %'); el['b-bat'].style.transform = `scaleY(${borne(e.batterie / 100, 0, 1)})`;
-    ecrire(el['h-tient'], e.panne ? 'à plat' : e.attente && e.batterie > 99 ? 'pleine' : jau.tient ? 'tient la nuit' : 'vide : ' + heures(vide, e.duree));
+    ecrire(el['h-points'], nombre(K.points(e).reste)); ecrire(el['h-tient'], e.panne ? 'à plat' : e.attente && e.batterie > 99 ? 'pleine' : jau.tient ? 'tient la nuit' : 'vide : ' + heures(vide, e.duree));
     el['c-bat'].classList.toggle('bas', e.batterie < 20 || e.panne); el['c-bat'].classList.toggle('juste', !e.attente && !jau.tient);
     ecrire(el['h-eau'], Math.round(e.eau) + ' %'); el['b-eau'].style.transform = `translateY(${(60 - 0.56 * borne(e.eau, 0, 100)).toFixed(2)}px)`;
     ecrire(el['h-mouv'], e.eau > 60 && jau.sens >= 0 ? 'câbles noyés' : jau.sens > 0 ? 'monte' : jau.sens < 0 ? 'baisse' : 'stable'); el['c-eau'].classList.toggle('bas', e.eau > 60); el['c-eau'].dataset.sens = jau.sens;
@@ -1444,7 +1445,7 @@
   clic('m-continuer', () => commencer(memo.nuit)); clic('m-marees', marees); clic('s-menu', () => (S.role ? ouvrirSalon() : menu())); clic('m-libre', libreMenu); clic('co-libre', libreMenu); clic('s-libre', libreMenu);
   clic('m-coop', () => { dire(''); ouvrirSalon(); }); clic('co-ouvrir', ouvrirPartie); clic('co-entrer', rejoindre); clic('co-marees', marees); clic('co-menu', quitterSalon); clic('co-m-valider', validerManuel);
   $('co-code').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') rejoindre(); }); for (const i of ['co-nom', 've-nom']) $(i).addEventListener('input', (ev) => { memo.surnom = net(ev.target.value); garder(); });
-  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => { palmares(); }); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', palmares); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
+  clic('m-vestiaire', () => vestiaire('menu')); clic('co-changer', () => vestiaire('coop')); clic('ve-ok', quitterVestiaire); clic('m-palmares', () => palmares(memo.classement.reduce((a, q) => (q.d > a.d ? q : a), { m: 1, d: 0 }).m)); clic('pa-menu', () => montrer('menu')); $('pa-tri').addEventListener('change', () => palmares()); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
   clic('co-m-copier', () => { const t = $('co-m-sort'); t.select(); const ok = () => dire('Code copié. Collez-le dans un message.'); try { navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); }); } catch (e) { document.execCommand('copy'); ok(); } });
   clic('m-carnet', () => carnet('menu')); clic('m-options', () => options('menu')); clic('p-reprendre', () => reprendre()); clic('p-carnet', () => carnet('pause')); clic('p-options', () => options('pause')); clic('p-menu', retourMenu);
   clic('d-encore', () => commencer(partie.nuit, partie.niveaux, true)); clic('d-menu', retourMenu); clic('g-suite', () => commencer(partie.nuit + 1)); clic('g-menu', retourMenu); clic('b-pause', pause); clic('l-menu', () => (S.role ? ouvrirSalon() : menu())); clic('r-couper', () => { if (partie) partie.radio = []; cacherRadio(); });

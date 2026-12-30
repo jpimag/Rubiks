@@ -677,7 +677,7 @@ test('le projecteur de bâbord fait partir le scaphandrier à la porte, ouverte 
     const [s, a] = visiteur(); s.ecoutille = ferme; K.tenir(s, 0, { projo: 'g' });
     const ev = avance(s, 1); assert.strictEqual(a.lieu, 'porte'); assert.ok(a.ebloui > 0.5);
     ev.push(...avance(s, 1)); const e = ev.find((q) => q.type === 'plongeurEbloui');
-    assert.ok(e && e.nom === a.nom && e.de === 'porte' && ['atelier', 'hall', 'galerie'].includes(e.lieu)); assert.strictEqual(s.faits.eblouis, 1); assert.ok(!s.fin);
+    assert.ok(e && e.nom === a.nom && e.de === 'porte' && ['atelier', 'hall', 'galerie'].includes(e.lieu)); assert.ok(!s.fin);
   }
   // sans lumière, au bout du même temps, il est toujours là
   const [s, a] = visiteur(); avance(s, 2.4); assert.strictEqual(a.lieu, 'porte');
@@ -703,20 +703,24 @@ test('le projecteur n’arrête pas La Vive et s’éteint avec le générateur'
   { const [s, a] = visiteur(); s.gene.cale = true; K.tenir(s, 0, { projo: 'g' }); avance(s, 2.4); assert.ok(!s.projG && a.ebloui === 0); }
 });
 
-test('les points récompensent le temps, les gestes, la victoire et la difficulté', () => {
-  const s = K.create({ nuit: 1 }); assert.strictEqual(K.points(s).total, 0);
-  s.t = s.duree / 2; assert.strictEqual(K.points(s).total, 300);
-  s.faits.eblouis = 2; const p = K.points(s); assert.deepStrictEqual(p.lignes[1], ['eblouis', 2, 80]); assert.strictEqual(p.total, 380); assert.ok(!p.gagne);
-  s.fin = { gagne: true }; s.t = s.duree; s.batterie = 50; assert.strictEqual(K.points(s).total, 600 + 80 + 150 + 500);
-  const d = K.create({ nuit: 6 }); d.t = d.duree / 2; assert.strictEqual(K.points(d).total, 750);
-  const zero = K.create({ nuit: 5, niveaux: calme }), dur = K.create({ nuit: 5, niveaux: Object.fromEntries(Object.keys(calme).map((k) => [k, 20])) });
-  for (const q of [zero, dur]) { q.t = q.duree; q.fin = { gagne: true }; }
-  assert.ok(K.points(zero, true).total < 200 && K.points(dur, true).total > 3500);
+test('une veille part de 1000 points, et chaque centième de pour cent utilisé en retire 0,05', () => {
+  const s = K.create({ nuit: 1 }); assert.strictEqual(K.points(s).reste, 1000); s.fin = { gagne: true };
+  s.use = 0.01; assert.strictEqual(K.points(s).total, 999.95); s.use = 0.019; assert.strictEqual(K.points(s).total, 999.95);
+  s.use = 1; assert.strictEqual(K.points(s).total, 995); s.use = 46.38; assert.deepStrictEqual(K.points(s), { cent: 4638, reste: 768.1, gagne: true, total: 768.1 });
+  s.use = 240; assert.strictEqual(K.points(s).total, 0);
+  s.use = 20; s.fin = { gagne: false, par: 'mer' }; assert.strictEqual(K.points(s).total, 0); assert.strictEqual(K.points(s).reste, 900);
+  assert.strictEqual(K.compte(-5, true).total, 1000); assert.strictEqual(K.compte(1e12, true).total, 0);
 });
 
-test('les gestes utiles sont comptés dans les faits de la veille', () => {
-  const tot = {}; for (let i = 1; i <= 40; i++) { const s = joueur(1 + (i % 6), i, 1.1, 0, i % 2); for (const k in s.faits) tot[k] = (tot[k] || 0) + s.faits[k]; }
-  for (const k of ['eblouis', 'repousses', 'relances', 'reparees', 'etoiles', 'accus']) assert.ok(tot[k] > 0, k);
+test('les points suivent la batterie : recharger ne les rend pas, la visite est gratuite', () => {
+  const s = partie({}); s.batterie = 100; s.use = 0; avance(s, 20); const u = s.use; assert.ok(u > 1 && Math.abs(u - (100 - s.batterie)) < 1e-6);
+  K.placer(s, 0, 'cabine'); s.joueurs[0].accu = true; assert.ok(K.brancher(s, 0)); assert.strictEqual(s.use, u);
+  const v = K.create({ nuit: 1, attente: true }); avance(v, 30); K.sonner(v); assert.strictEqual(K.points(v).reste, 1000);
+  s.batterie = 0.001; const w = s.use; avance(s, 5); assert.ok(s.panne && s.use - w <= 0.0011);
+});
+
+test('dans chaque marée, qui gagne garde des points', () => {
+  for (let n = 1; n <= 6; n++) for (let g = 1; g <= 12; g++) { const s = joueur(n, g, 1.1, 0, g % 2), p = K.points(s); assert.ok(s.fin.gagne ? p.total > 150 && p.total < 900 : p.total === 0, n + ' ' + p.total); }
 });
 
 test('chaque nuit est gagnable par un joueur attentif', () => {
