@@ -19,7 +19,7 @@
     cabine: {
       portes: [{ de: 'babord', vers: 'atelier', x: -X1, z: ZP, n: [1, 0] }, { de: 'tribord', vers: 'tunnel', x: X1, z: ZP, n: [-1, 0] }],
       murs: [
-        [-1.9, -2.2, 1.9, -1.4], [-3.05, 2.75, -1.6, 3.6], [-0.4, 2.8, 1.5, 3.6], [1.5, 2.9, 2.72, 3.6], [2.8, 3.2, 3.4, 3.6], [1.98, -2.2, 2.92, -1.72], // le dernier : râtelier des accumulateurs
+        [-1.9, -2.2, 1.9, -1.4], [-3.05, 2.75, -1.6, 3.6], [-0.4, 2.8, 1.5, 3.6], [1.5, 2.9, 2.72, 3.6], [2.8, 3.2, 3.4, 3.6], [1.98, -2.2, 2.92, -1.72], [-2.7, -2.2, -2.14, -1.68], // râtelier des accumulateurs, puis soufflet de l'orgue
         [-9, -6, 9, ZA], [-9, ZB, 9, 7], // murs avant et arrière
         ...[-1, 1].flatMap((c) => [ // cloisons percées des écoutilles, puis parois et fond des coursives
           [c < 0 ? -3.7 : 3.34, -6, c < 0 ? -3.34 : 3.7, ZP - 0.62], [c < 0 ? -3.7 : 3.34, ZP + 0.62, c < 0 ? -3.34 : 3.7, 7],

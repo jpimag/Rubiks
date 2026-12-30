@@ -30,6 +30,7 @@
       m.rotation.x = -PI / 2; m.position.y = y; m.receiveShadow = true; m.frustumCulled = false; p.add(m); flaques.push(m);
       return m;
     };
+    const jourGerbe = { value: 1 }; // gouttes, bulles et vapeur ne se voient que s'il y a de la lumière
     // --- vie et accidents : bancs de poissons, bulles, fuites, vapeur, étincelles ---
     // Les nageurs ondulent dans le shader ; ils ont la tête vers +z.
     const nageur = (nom, sorte, extra) => {
@@ -50,10 +51,10 @@
     const gerbe = (g, n, x, y, z, o) => {
       const a = new Float32Array(n * 3), r = hasard(n + Math.round(x * 31 + z * 17 + 900)), geo = new THREE.BufferGeometry(); for (let i = 0; i < n * 3; i++) a[i] = r();
       geo.setAttribute('position', new THREE.BufferAttribute(a, 3));
-      const u = { t: eauU.t, k: { value: o.k === undefined ? 1 : o.k }, c: { value: new THREE.Color(o.c) }, t0: { value: -99 } };
+      const u = { t: eauU.t, k: { value: o.k === undefined ? 1 : o.k }, c: { value: new THREE.Color(o.c) }, t0: { value: -99 }, lu: jourGerbe };
       const m = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: o.fumee ? THREE.NormalBlending : THREE.AdditiveBlending,
         vertexShader: `uniform float t, k, t0; varying float o; vec3 lieu(vec3 h, float a){ ${o.pos} } void main(){ float a = ${o.unique ? `clamp((t - t0) / ${o.duree.toFixed(2)} - position.z * .3, 0., 1.)` : `fract(t / ${o.duree.toFixed(2)} + position.x * 7.31 + position.y)`}; vec4 m = modelViewMatrix * vec4(lieu(position, a), 1.); o = k * (${o.voile}); gl_PointSize = min((${o.taille}) / max(.4, -m.z), ${o.fumee ? '260.' : '9.'}); gl_Position = projectionMatrix * m; if (o < .004) gl_Position = vec4(2., 2., 2., 1.); }`,
-        fragmentShader: `uniform vec3 c; varying float o; void main(){ float d = length(gl_PointCoord - .5); ${o.bulle ? 'float v = smoothstep(.5, .42, d) * (smoothstep(.2, .46, d) + .9 * smoothstep(.13, .03, length(gl_PointCoord - vec2(.36, .34))));' : 'float v = smoothstep(.5, .04, d);'} gl_FragColor = vec4(c${o.fumee ? '' : ' * o * v'}, ${o.fumee ? 'o * v' : '1.'}); }` }));
+        fragmentShader: `uniform vec3 c; uniform float lu; varying float o; void main(){ float d = length(gl_PointCoord - .5); ${o.bulle ? 'float v = smoothstep(.5, .42, d) * (smoothstep(.2, .46, d) + .9 * smoothstep(.13, .03, length(gl_PointCoord - vec2(.36, .34))));' : 'float v = smoothstep(.5, .04, d);'} gl_FragColor = vec4(c${o.fumee ? ' * lu' : ' * o * v * lu'}, ${o.fumee ? 'o * v' : '1.'}); }` }));
       m.frustumCulled = false; m.position.set(x, y, z); g.add(m); m.userData.u = u; return m;
     };
     const bulles = (g, x, y, z, h, n) => gerbe(g, n || 40, x, y, z, { c: 0x9fe0d4, duree: 5.5, bulle: true, taille: '(9. + 16. * h.z) * (.6 + .7 * a)'.replace(/h\./g, 'position.'), voile: '.55 * smoothstep(0., .04, a) * smoothstep(1., .9, a)', pos: `return vec3((h.x - .5) * .2 + sin(a * 21. + h.x * 40.) * .07 * a, a * ${h.toFixed(1)}, (h.y - .5) * .2 + cos(a * 17. + h.y * 50.) * .07 * a);` });
@@ -365,7 +366,7 @@
       { const [x, y, z] = Carte.SALLES.atelier.oeuvre.p; s.clapet = new THREE.Group(); s.clapet.position.set(-3.7, 1.0, -1.75); g.add(s.clapet); const d = cyl(0.47, 0.47, 0.04, T('rouille', 1, 1, { metalness: 0.4 }), 0, -0.5, 0, s.clapet, 32); d.rotation.z = PI / 2; for (const a of [0, PI / 2]) { const b = boite(0.05, 0.07, 0.86, fonte, 0.03, -0.5, 0, s.clapet); b.rotation.x = a; } boite(0.16, 0.3, 0.16, fonte, x + 0.02, y, z - 0.6, g); s.manivelle = new THREE.Group(); s.manivelle.position.set(x + 0.08, y + 0.02, z - 0.6); g.add(s.manivelle); segment(V(0, 0, 0), V(0.05, 0.3, 0), 0.014, 0.012, laiton, s.manivelle, 8); maille(new THREE.SphereGeometry(0.034, 14, 10), new THREE.MeshStandardMaterial({ color: 0xb3261a, roughness: 0.35 }), 0.055, 0.32, 0, s.manivelle); plan(0.56, 0.18, plaque('Clapet des conduits', '', 0.56, 0.18), -3.78, 1.72, -2.2, 0, PI / 2, g); s.volet = (k) => { s.clapet.rotation.z = (1 - k) * 1.9; }; s.volet(0); }
       for (const [x, z, l] of [[0.6, 1.3, 1.4], [-0.9, 2.2, 1.0]]) tube([[x, 0.02, z], [x + l * 0.3, 0.02, z + 0.35], [x + l * 0.7, 0.02, z - 0.25], [x + l, 0.03, z + 0.2]], 0.014, noir, g, 24, 6);
       { const rr = hasard(31), im = new THREE.InstancedMesh(new THREE.TorusGeometry(0.07, 0.006, 4, 9, 4), T('bois', 1, 1), 40); for (let i = 0; i < 40; i++) { EU.set(rr() * 6, rr() * 6, rr() * 6); im.setMatrixAt(i, M4.compose(P1.set(-2.8 + rr() * 3.4, 0.03, -2.0 + rr() * 0.9), QT.setFromEuler(EU), UN)); } g.add(im); }
-      { const e = etincelles(g, 3.4, 2.75, 2.2), va = vapeur(g, -3.4, 2.75, -0.4, 0.5, 0.1); let suite = 4; s.maj = (t) => { if (t > suite) { suite = t + 5 + Math.random() * 9; e.userData.u.t0.value = t; s.eclat = t; } va.userData.u.k.value = Math.max(0, Math.sin(t * 0.31)) > 0.7 ? 1 : 0; }; }
+      { const e = etincelles(g, 3.4, 2.75, 2.2), va = vapeur(g, -3.4, 2.75, -0.4, 0.5, 0.1); let suite = 4; s.maj = (t) => { if (t > suite) { suite = t + 5 + Math.random() * 9; if (s.mort) return; e.userData.u.t0.value = t; s.eclat = t; } va.userData.u.k.value = Math.max(0, Math.sin(t * 0.31)) > 0.7 ? 1 : 0; }; }
       fuite(g, 0.9, 3.0, 0.7, 0.06);
       s.lum = lampe(g, -0.7, 2.55, 0.1, 0xffc27a, 0.55);
       tuyau(g, [[3.6, 0.3, -3], [3.6, 2.8, -3], [3.6, 2.8, 3]], 0.09); tuyau(g, [[-3.6, 2.85, 3], [-3.6, 2.85, -3.1], [3.4, 2.85, -3.1]], 0.05, T('cuivre', 1, 4, { metalness: 0.7 }));
@@ -420,7 +421,7 @@
       const bout = cyl(0.035, 0.035, 0.2, new THREE.MeshStandardMaterial({ color: 0x1c4a3c, roughness: 0.1 }), 0, 0, 0, null, 12); bout.rotation.z = PI / 2; const gb = new THREE.Group(); gb.add(bout); const li = planche(0.2, 0.28, 0.004, new THREE.MeshStandardMaterial({ color: 0xcfc6a8, roughness: 0.9 })), li2 = planche(0.16, 0.22, 0.004, new THREE.MeshStandardMaterial({ color: 0xb9b08f, roughness: 0.9 }));
       const de = epaves(g, Math.min(X(0.4), X(9.7)), Math.max(X(0.4), X(9.7)), ZP, 1.7, [planche(0.8, 0.12), gb, li, planche(0.45, 0.16, 0.05), li2]);
       let suite = 3 + r() * 5; s.eclat = -9;
-      s.maj = (t) => { de(t, eauC.position.y); al.forEach((m, i) => { m.rotation.z = Math.sin(t * 0.9 + i) * 0.08; }); if (t > suite) { suite = t + 3 + Math.random() * 10; s.eclat = t; s.creve = true; et.userData.u.t0.value = t; } va.userData.u.k.value = Math.max(0, Math.min(1, Math.sin(t * 0.37 + cote) * 5 - 3)); };
+      s.maj = (t) => { de(t, eauC.position.y); al.forEach((m, i) => { m.rotation.z = Math.sin(t * 0.9 + i) * 0.08; }); if (t > suite) { suite = t + 3 + Math.random() * 10; if (s.mort) return; s.eclat = t; s.creve = true; et.userData.u.t0.value = t; } va.userData.u.k.value = Math.max(0, Math.min(1, Math.sin(t * 0.37 + cote) * 5 - 3)); };
       // scintillement des plafonniers : l'un tient, l'autre hésite, le dernier meurt
       s.neon = (i, t) => i === 0 ? (Math.sin(t * 3.1 + cote) * Math.sin(t * 17.3) > 0.9 ? 0.45 : 1) : i === 1 ? (Math.sin(t * 1.3 + cote * 2) > 0.2 && Math.sin(t * 41) > 0.1 ? 0.25 : 0.9) : Math.max(0, Math.sin(t * 0.7 + cote)) * (Math.sin(t * 53) > -0.3 ? 0.5 : 0.05);
       s.lampes = [2.6, 6.1, 8.9].map((d) => X(d)); s.xe = xe + 0.1; s.place = V(X(5), 0, ZP);
@@ -796,6 +797,18 @@
       s.cadrans.pression = (() => { const q = new THREE.Group(), avant = g.children.length, f = cadran('VAPEUR', VX - 0.34, 1.62, 3.52, 0.1, '#c2452c'), o = g.children[avant]; o.rotation.set(0, PI, 0); g.add(q); return f; })();
       // tableau électrique : la lampe
       met('tableau', 2.3, 1.5, -1.97, 0.0); s.manette = new THREE.Group(); s.manette.position.set(2.57, 1.42, -1.9); g.add(s.manette); boite(0.07, 0.24, 0.07, fonte, 0, 0, 0, s.manette); const mn = new THREE.Group(); mn.position.z = 0.04; s.manette.add(mn); s.manette.bras = mn; segment(V(0, 0, 0), V(0, 0.15, 0.02), 0.013, 0.012, laiton, mn, 8); maille(new THREE.SphereGeometry(0.026, 14, 10), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.4 }), 0, 0.16, 0.02, mn);
+      // le soufflet à main de l'orgue : deux sacs de cuir sous un balancier, pour les nuits sans courant
+      {
+        const q = new THREE.Group(), bois = T('bois', 0.6, 0.3), cuir = T('peinture', 0.5, 0.5, { color: 0x6e3f26, roughness: 0.82, metalness: 0.02 }); q.position.set(-2.42, 0, -1.9); g.add(q);
+        boite(0.54, 0.06, 0.36, fonte, 0, 0.03, 0, q); boite(0.5, 0.05, 0.32, bois, 0, 0.085, 0, q); cyl(0.028, 0.036, 0.78, laiton, 0, 0.5, 0, q, 16); boite(0.07, 0.09, 0.12, fonte, 0, 0.88, 0, q);
+        const pli = []; for (let i = 0; i <= 12; i++) pli.push(new THREE.Vector2(i % 2 ? 0.112 : 0.082, i * 0.034)); const geo = new THREE.LatheGeometry(pli, 28);
+        const sacs = [-1, 1].map((c) => { const o = new THREE.Group(); o.position.set(c * 0.155, 0.11, 0); q.add(o); maille(geo, cuir, 0, 0, 0, o); cyl(0.106, 0.106, 0.024, bois, 0, 0.42, 0, o, 28); return o; });
+        const tiges = [-1, 1].map((c) => { const o = new THREE.Group(); q.add(o); cyl(0.009, 0.009, 0.5, laiton, c * 0.155, 0.66, 0, o, 8); return o; });
+        const bras = new THREE.Group(); bras.position.y = 0.9; q.add(bras); boite(0.66, 0.035, 0.05, fonte, 0, 0, 0, bras); for (const c of [-1, 1]) { const p = cyl(0.02, 0.02, 0.3, bois, c * 0.32, 0.01, 0, bras, 14); p.rotation.x = PI / 2; for (const z of [-0.155, 0.155]) maille(new THREE.SphereGeometry(0.024, 12, 8), laiton, c * 0.32, 0.01, z, bras); }
+        s.soufflet = { bras, sacs, tiges };
+        tuyau(g, [[-2.42, 0.1, -2.02], [-2.42, 0.1, -2.13], [-2.42, 1.2, -2.13]], 0.03, T('cuivre', 1, 2, { metalness: 0.7 })); tuyau(g, [[-2.42, 1.46, -2.13], [-2.42, 2.36, -2.13], [-1.5, 2.36, -2.13], [-1.5, 2.36, -2.3]], 0.03, T('cuivre', 1, 3, { metalness: 0.7 }));
+        s.cadrans.air = (() => { const avant = g.children.length, f = cadran('AIR', -2.42, 1.33, -2.08, 0.115, '#c2452c'); g.children[avant].rotation.set(0, 0, 0); return f; })();
+      }
       // projecteurs de coursive
       s.projos = {}; for (const c of [-1, 1]) { const q = met('projecteur', c * (L - 0.24), 1.62, -1.6, c * 1.95, g, { color: 0xcfd6c0 }); q.scale.setScalar(1.15); q.rotation.z = 0; segment(V(c * L, 1.45, -1.6), V(c * (L - 0.24), 1.47, -1.6), 0.025, 0.02, fonte, g, 8); s.projos[c < 0 ? 'g' : 'd'] = q; }
       // conduites et rivets
@@ -840,7 +853,7 @@
       const pr = plan(0.72, 0.24, plaque('H.S.', 'ne ferme plus', 0.72, 0.24), L - 0.01, 2.36, ZP, 0, -PI / 2, g); pr.castShadow = false;
       const pb = plan(0.72, 0.24, plaque('Bâbord', '', 0.72, 0.24), -L + 0.01, 2.36, ZP, 0, PI / 2, g); pb.castShadow = false;
       const notice = (t, u, x, y, z, ry) => { const q = plan(0.46, 0.17, plaque(t, u, 0.46, 0.17), x, y, z, 0, ry, g); q.castShadow = false; };
-      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
+      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Orgue', 'souffler à la main', -2.42, 1.66, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
       affiches.slice(0, 2).forEach((m, i) => { const a = plan(0.52, 0.74, m, L - 0.015, 1.5, 2.95 - i * 0, 0, -PI / 2, g); a.visible = i === 0; });
 
       // râtelier où l'on branche les accumulateurs rapportés du dehors
@@ -861,6 +874,7 @@
       objet('ecoutille', [-L + 0.14, 1.12, ZP], 0, { porte: true, large: 0.85, portee: 1.7 });
       objet('projG', [-L + 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [-L + 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
       objet('projD', [L - 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [L - 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
+      objet('soufflet', [-2.42, 0.92, -1.86], 0, { tenir: true, large: 0.42 });
       objet('rateau', [2.45, 0.62, -1.9], 0, { large: 0.45 });
       objet('ecoutille', [-3.62, 1.36, 0.62], 0, { large: 0.4 });
       objet('lampe', [2.5, 1.48, -1.92], 0.09, { anneau: [2.57, 1.48, -1.8], large: 0.36 });
@@ -921,7 +935,7 @@
       s.maj(0); const avant = new Map(); s.g.traverse((o) => { o.updateMatrix(); avant.set(o, o.matrix.clone()); }); s.maj(7.3); s.g.traverse((o) => { o.updateMatrix(); if (!avant.get(o).equals(o.matrix)) mobiles.add(o); });
       for (const b of boites) souder(b, mobiles, boites.filter((q) => q !== b));
     }
-    return { salles, flaques, eauU, fissures, portes, accumulateur, jourCoursive };
+    return { salles, flaques, eauU, fissures, portes, accumulateur, jourCoursive, jourGerbe };
   }
 
   window.Decors = { creer };

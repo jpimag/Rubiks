@@ -240,6 +240,7 @@ kbd{font:600 15px/1 Barlow,sans-serif;display:inline-block;background:var(--ecum
     </div>
     <div class="pied"><span>Consommation</span><span class="pips" id="h-pips"><i></i><i></i><i></i><i></i><i></i></span></div>
     <div class="gene" id="l-gene" hidden><span>Générateur</span><b id="h-gene">tourne</b></div>
+    <div class="gene" id="l-orgue" hidden><span>Orgue</span><b id="h-air">100 %</b></div>
   </section>
 
   <div id="moniteur" hidden>
@@ -501,7 +502,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   // le moniteur, sur la caméra du bassin. S'il se tait, Octave se réveille et vient. Il
   // n'entre par aucune porte : seul l'orgue peut le rappeler, tant qu'il est en chemin.
   // Tout y va vite : il se vide en moins d'une minute, et se remplit en deux secondes.
-  const ORGUE = { vide: (n) => borne(56 - n * 1.6, 24, 56), plein: 2, faible: 0.34, rappel: 0.3 };
+  const ORGUE = { vide: (n) => borne(56 - n * 1.6, 24, 56), plein: 2, main: 3.2, faible: 0.34, rappel: 0.3 };
   const OCTAVE = { trajet: (n) => borne(25 - n * 0.5, 15, 25), etapes: [['bassin', 0.32], ['vitre', 0.64], ['bonde', 1.01]] };
 
   // Étoiles de mer : elles rampent sur l'objectif d'une caméra et bouchent la vue. Tant
@@ -721,7 +722,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
   function appareils(s) {
     if (s.panne) return 0;
-    return (eclairee(s) ? 1 : 0) + (s.orgue.souffle ? 1 : 0) + (s.moniteur ? 1 : 0) + (s.ecoutille ? 1 : 0) +
+    return (eclairee(s) ? 1 : 0) + (s.orgue.souffle && !s.gene.cale ? 1 : 0) + (s.moniteur ? 1 : 0) + (s.ecoutille ? 1 : 0) +
       (s.projG ? 1 : 0) + (s.projD ? 1 : 0) + (s.pompe ? 1 : 0) + (s.vapeur ? 1 : 0);
   }
 
@@ -729,7 +730,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     let c = CONSO.base;
     if (eclairee(s)) c += CONSO.lampe;
     if (s.gene.cale) c += CONSO.secours;
-    if (s.orgue.souffle) c += CONSO.souffle;
+    if (s.orgue.souffle && !s.gene.cale) c += CONSO.souffle; // le soufflet à main ne coûte que des bras
     if (s.moniteur) c += CONSO.moniteur;
     if (s.ecoutille) c += CONSO.ecoutille;
     if (s.projG) c += CONSO.projecteur;
@@ -866,7 +867,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       s.oeuvres[nom] = 0;
       for (const j of s.joueurs) if (j.oeuvre === nom) j.oeuvre = null;
       if (nom === 'tube') { if (!s.vive.course) Object.assign(s.vive, { i: 0, tic: TICS.vive * 2.5 }); }
-      else if (nom === 'gene') { ev.push({ type: 'oeuvre', nom, cale: s.gene.cale }); if (s.gene.cale) s.batterie = Math.min(100, s.batterie + GENE.regain); s.gene = { k: 1, cale: false, tenue: tenue(s, s.rnd) }; continue; }
+      else if (nom === 'gene') { ev.push({ type: 'oeuvre', nom, cale: s.gene.cale }); if (s.gene.cale) s.batterie = Math.min(100, s.batterie + GENE.regain); s.gene = { k: 1, cale: false, tenue: tenue(s, s.rnd) }; for (const j of s.joueurs) j.souffle = false; if (s.lison.lieu === 'seuil') s.lison.colere = 0; continue; }
       else s[nom] = o.effet;
       ev.push({ type: 'oeuvre', nom });
     }
@@ -1049,10 +1050,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   // Tant que l'orgue joue, Octave dort, enroulé autour des tuyaux.
   function orgue(s, dt, ev) {
     const o = s.orgue, q = s.octave, n = niveau(s, 'octave');
-    o.souffle = o.k < 1 && regarde(s, 'bassin') && s.joueurs.some((j) => j.moniteur && j.souffle);
+    // sans courant, plus de compresseur : on souffle à la main, debout dans la cabine
+    const main = s.gene.cale;
+    o.souffle = o.k < 1 && (main ? dedans(s).some((j) => j.souffle && !j.moniteur && !j.cache) : regarde(s, 'bassin') && s.joueurs.some((j) => j.moniteur && j.souffle));
     if (!n) return;
     const avant = o.k;
-    o.k = o.souffle ? Math.min(1, o.k + dt / ORGUE.plein) : Math.max(0, o.k - dt / ORGUE.vide(n));
+    o.k = o.souffle ? Math.min(1, o.k + dt / (main ? ORGUE.main : ORGUE.plein)) : Math.max(0, o.k - dt / ORGUE.vide(n));
     if (avant > ORGUE.faible && o.k <= ORGUE.faible) ev.push({ type: 'orgueFaible' });
     if (!(q.reste > 0)) {
       if (o.k > 0) return;
@@ -1224,8 +1227,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       return;
     }
     if (l.lieu === 'seuil') {
-      // générateur calé, une torche allumée dans la cabine l'attire autant que la lampe
-      const lum = (eclairee(s) ? 1 : 0) + (s.moniteur ? 0.8 : 0) + (s.projD ? 1.6 : 0) + (s.gene.cale && dedans(s).some((j) => j.torche) ? 0.9 : 0);
+      // générateur calé, plus rien ne l'attire : une torche ne lui suffit pas, elle repart
+      const lum = (eclairee(s) ? 1 : 0) + (s.moniteur ? 0.8 : 0) + (s.projD ? 1.6 : 0);
       if (lum > 0) {
         l.colere += dt * lum;
         l.calme = 0;
@@ -1325,7 +1328,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function bascule(s, nom) {
     if (s.fin || s.panne || !['ecoutille', 'lampe', 'pompe'].includes(nom)) return false;
     if (nom === 'pompe' && !s.pompe && s.eau <= 1) return false;
-    if (nom === 'lampe' && s.gene.cale) return false;
     s[nom] = !s[nom];
     return true;
   }
@@ -1341,7 +1343,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if ('vapeur' in o) j.vapeur = !!(ici && !s.panne && o.vapeur && !s.bloquee);
     if ('aide' in o) { const v = joueur(s, o.aide); j.aide = libre && v && !v.debout && v !== j && v.lieu === j.lieu ? v.id : null; }
     if ('oeuvre' in o) j.oeuvre = libre && o.oeuvre !== 'gene' && !s.panne && Object.prototype.hasOwnProperty.call(OEUVRES, o.oeuvre) && OEUVRES[o.oeuvre].lieu === j.lieu && utile(s, o.oeuvre) ? o.oeuvre : null;
-    if ('souffle' in o) j.souffle = !!(o.souffle && j.debout && j.moniteur && !s.fin && courant(s) && s.cam === 'bassin');
+    if ('souffle' in o) j.souffle = !!(o.souffle && j.debout && !s.fin && !s.panne && (s.gene.cale ? ici : j.moniteur && s.cam === 'bassin'));
     suivre(s);
     return true;
   }
@@ -1386,7 +1388,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     cabine: {
       portes: [{ de: 'babord', vers: 'atelier', x: -X1, z: ZP, n: [1, 0] }, { de: 'tribord', vers: 'tunnel', x: X1, z: ZP, n: [-1, 0] }],
       murs: [
-        [-1.9, -2.2, 1.9, -1.4], [-3.05, 2.75, -1.6, 3.6], [-0.4, 2.8, 1.5, 3.6], [1.5, 2.9, 2.72, 3.6], [2.8, 3.2, 3.4, 3.6], [1.98, -2.2, 2.92, -1.72], // le dernier : râtelier des accumulateurs
+        [-1.9, -2.2, 1.9, -1.4], [-3.05, 2.75, -1.6, 3.6], [-0.4, 2.8, 1.5, 3.6], [1.5, 2.9, 2.72, 3.6], [2.8, 3.2, 3.4, 3.6], [1.98, -2.2, 2.92, -1.72], [-2.7, -2.2, -2.14, -1.68], // râtelier des accumulateurs, puis soufflet de l'orgue
         [-9, -6, 9, ZA], [-9, ZB, 9, 7], // murs avant et arrière
         ...[-1, 1].flatMap((c) => [ // cloisons percées des écoutilles, puis parois et fond des coursives
           [c < 0 ? -3.7 : 3.34, -6, c < 0 ? -3.34 : 3.7, ZP - 0.62], [c < 0 ? -3.7 : 3.34, ZP + 0.62, c < 0 ? -3.34 : 3.7, 7],
@@ -1650,7 +1652,7 @@ window.Textes = {
     lison: ['Lison a trouvé la lumière', 'Son ampoule s’est éteinte. La vôtre aussi.', 'Dès qu’elle chante à tribord : lampe coupée, personne au moniteur, et patience.'],
     coquette: ['Coquette a choisi un visage', 'Il lui en manquait un. Il lui va très bien.', 'Ça gratte au plafond ? Tenez la vanne de vapeur ouverte jusqu’à ce qu’elle lâche la grille.'],
     gelee: ['Dame Gelée vous garde', 'C’était si beau que vous avez oublié de respirer.', 'Quand elle est au hublot, tournez-lui le dos ou asseyez-vous au moniteur.'],
-    octave: ['Octave ne dort plus', 'Huit bras, trois cœurs, et pas un os. La bonde lui suffisait.', 'Écoutez l’orgue : s’il ralentit et chante faux, regonflez-le depuis la caméra du bassin. Tant qu’Octave n’est pas dans la bonde, un orgue bien plein le renvoie dormir.'],
+    octave: ['Octave ne dort plus', 'Huit bras, trois cœurs, et pas un os. La bonde lui suffisait.', 'Écoutez l’orgue : s’il ralentit et chante faux, regonflez-le depuis la caméra du bassin. Sans générateur, prenez le soufflet à main. Tant qu’Octave n’est pas dans la bonde, un orgue bien plein le renvoie dormir.'],
     mer: ['La mer est entrée', 'À Kermor, elle finit toujours par reprendre sa place.', 'Pompez avant 60 % d’eau et gardez de la batterie : sans courant, la vitre cède.'],
   },
   // Pris hors de la cabine : [titre, phrase]
@@ -1677,10 +1679,10 @@ window.Textes = {
     [1, 'Les scaphandriers', 'Anselme, Odile et Firmin. Jamais deux fois de suite le même, parfois deux à la fois. Ils errent au hasard, puis viennent à bâbord. À la porte, ils attendent, puis se penchent : c’est votre dernier délai. La pompe les attire, une caméra braquée les ralentit.', 'Fermer l’écoutille jusqu’à ce que tous les pas s’éloignent.'],
     [1, 'La Vive', 'Un poisson-lézard dans la combinaison de Barnabé. Elle attend dans le tube du bout de la galerie. Son eau baisse cran par cran ; à sec, le tube s’ouvre, elle crie et court d’une traite jusqu’à bâbord. La regarder la fige presque. Si elle s’écrase sur la porte, elle fait entrer de l’eau.', 'Au cri, fermer l’écoutille sans attendre.'],
     [1, 'Le signal', 'De temps en temps, l’image des caméras noircit. L’ordinateur du fond bipe. Tant qu’il fait noir, regarder une caméra ne retient plus personne.', 'Marteler R devant l’ordinateur. S’arrêter, c’est reculer.'],
-    [1, 'Le générateur', 'Il gronde dans l’angle du hall et alimente tout l’océanarium. Il s’essouffle peu à peu ; la lumière tremble quand il va caler. Une fois calé : plus de lampe, plus de projecteurs, plus de caméras ni d’ordinateur. La batterie de secours ne tient que l’écoutille, la pompe et la vapeur. Dans le noir, votre torche attire Lison.', 'Aller au hall et marteler la manivelle jusqu’à ce qu’il reparte : plus on va vite, plus chaque coup compte. Refaire le plein avant qu’il ne cale va aussi vite.'],
+    [1, 'Le générateur', 'Il gronde dans l’angle du hall et alimente tout l’océanarium. Il s’essouffle peu à peu ; la lumière tremble quand il va caler. Une fois calé : plus de lampe, plus de projecteurs, plus de caméras ni d’ordinateur. La batterie de secours ne tient que l’écoutille, la pompe et la vapeur. L’orgue de marée, lui, se gonfle encore au soufflet à main, dans la cabine. Et sans lumière, Lison finit toujours par repartir.', 'Aller au hall et marteler la manivelle jusqu’à ce qu’il reparte : plus on va vite, plus chaque coup compte. Refaire le plein avant qu’il ne cale va aussi vite.'],
     [1, 'Les étoiles de mer', 'Elles rampent sur l’objectif des caméras et s’y collent, une demi-minute environ. Le plan montre une petite étoile sur les caméras bouchées. Tant que la vue est bouchée, filmer un pensionnaire ne le ralentit plus.', 'Au moniteur, marteler X ou cliquer vite sur l’étoile : ses bras lâchent un à un, et se recollent si l’on s’arrête. Ou attendre qu’elle parte.'],
     [2, 'Lison', 'Baudroie du manège. Vient de la grotte, se perd parfois dans le hall, puis s’arrête à tribord, où la porte ne ferme plus. Elle suit toute lumière, moniteur compris, et chaque lueur remet sa patience à zéro.', 'Lampe coupée, personne au moniteur.'],
-    [2, 'Octave', 'Le poulpe du Grand Bassin. L’orgue de marée le berce ; l’orgue fuit. Quand il se tait, Octave se déroule, traverse le bassin, passe devant le hublot et cherche la bonde du plancher. On entend l’orgue de partout ou presque : lent et faux, il est presque vide.', 'Souffler dans l’orgue depuis la caméra du bassin : deux secondes le remplissent, moins d’une minute le vide. Regonfler l’orgue le rendort même en route.'],
+    [2, 'Octave', 'Le poulpe du Grand Bassin. L’orgue de marée le berce ; l’orgue fuit. Quand il se tait, Octave se déroule, traverse le bassin, passe devant le hublot et cherche la bonde du plancher. On entend l’orgue de partout ou presque : lent et faux, il est presque vide.', 'Souffler dans l’orgue depuis la caméra du bassin : deux secondes le remplissent, moins d’une minute le vide. Sans générateur : tenir le soufflet à main, à gauche du pupitre. Regonfler l’orgue le rendort même en route.'],
     [3, 'Coquette', 'Crabe décorateur, collectionne les visages. Part de l’atelier, puis rampe au hasard des conduits ; seul le sonar l’y voit. Elle s’accroche à la grille, au-dessus du pupitre.', 'Tenir la vanne de vapeur jusqu’à ce qu’elle lâche.'],
     [4, 'Dame Gelée', 'Méduse du Grand Bassin. Monte et redescend, se colle au hublot, hypnotise. Chaque regard la retient.', 'Ne pas la regarder.'],
     [1, 'Sortir', 'Toutes les salles se visitent, par bâbord ou par tribord. On y trouve des accumulateurs à rapporter au râtelier (18 % de batterie), des pages perdues, et trois commandes : la vanne qui remplit le tube de La Vive (galerie), le clapet qui ferme les conduits à Coquette (atelier), le manège qui rappelle Lison (grotte). Mais ce qui rôde vous voit de loin si votre torche est allumée, vous entend courir, et vous suit par les portes. Une cabine vide se fait saccager.', 'Regarder les caméras avant de sortir. Torche éteinte près d’eux, casier en dernier recours.'],
@@ -2877,6 +2879,7 @@ window.Textes = {
       m.rotation.x = -PI / 2; m.position.y = y; m.receiveShadow = true; m.frustumCulled = false; p.add(m); flaques.push(m);
       return m;
     };
+    const jourGerbe = { value: 1 }; // gouttes, bulles et vapeur ne se voient que s'il y a de la lumière
     // --- vie et accidents : bancs de poissons, bulles, fuites, vapeur, étincelles ---
     // Les nageurs ondulent dans le shader ; ils ont la tête vers +z.
     const nageur = (nom, sorte, extra) => {
@@ -2897,10 +2900,10 @@ window.Textes = {
     const gerbe = (g, n, x, y, z, o) => {
       const a = new Float32Array(n * 3), r = hasard(n + Math.round(x * 31 + z * 17 + 900)), geo = new THREE.BufferGeometry(); for (let i = 0; i < n * 3; i++) a[i] = r();
       geo.setAttribute('position', new THREE.BufferAttribute(a, 3));
-      const u = { t: eauU.t, k: { value: o.k === undefined ? 1 : o.k }, c: { value: new THREE.Color(o.c) }, t0: { value: -99 } };
+      const u = { t: eauU.t, k: { value: o.k === undefined ? 1 : o.k }, c: { value: new THREE.Color(o.c) }, t0: { value: -99 }, lu: jourGerbe };
       const m = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: o.fumee ? THREE.NormalBlending : THREE.AdditiveBlending,
         vertexShader: `uniform float t, k, t0; varying float o; vec3 lieu(vec3 h, float a){ ${o.pos} } void main(){ float a = ${o.unique ? `clamp((t - t0) / ${o.duree.toFixed(2)} - position.z * .3, 0., 1.)` : `fract(t / ${o.duree.toFixed(2)} + position.x * 7.31 + position.y)`}; vec4 m = modelViewMatrix * vec4(lieu(position, a), 1.); o = k * (${o.voile}); gl_PointSize = min((${o.taille}) / max(.4, -m.z), ${o.fumee ? '260.' : '9.'}); gl_Position = projectionMatrix * m; if (o < .004) gl_Position = vec4(2., 2., 2., 1.); }`,
-        fragmentShader: `uniform vec3 c; varying float o; void main(){ float d = length(gl_PointCoord - .5); ${o.bulle ? 'float v = smoothstep(.5, .42, d) * (smoothstep(.2, .46, d) + .9 * smoothstep(.13, .03, length(gl_PointCoord - vec2(.36, .34))));' : 'float v = smoothstep(.5, .04, d);'} gl_FragColor = vec4(c${o.fumee ? '' : ' * o * v'}, ${o.fumee ? 'o * v' : '1.'}); }` }));
+        fragmentShader: `uniform vec3 c; uniform float lu; varying float o; void main(){ float d = length(gl_PointCoord - .5); ${o.bulle ? 'float v = smoothstep(.5, .42, d) * (smoothstep(.2, .46, d) + .9 * smoothstep(.13, .03, length(gl_PointCoord - vec2(.36, .34))));' : 'float v = smoothstep(.5, .04, d);'} gl_FragColor = vec4(c${o.fumee ? ' * lu' : ' * o * v * lu'}, ${o.fumee ? 'o * v' : '1.'}); }` }));
       m.frustumCulled = false; m.position.set(x, y, z); g.add(m); m.userData.u = u; return m;
     };
     const bulles = (g, x, y, z, h, n) => gerbe(g, n || 40, x, y, z, { c: 0x9fe0d4, duree: 5.5, bulle: true, taille: '(9. + 16. * h.z) * (.6 + .7 * a)'.replace(/h\./g, 'position.'), voile: '.55 * smoothstep(0., .04, a) * smoothstep(1., .9, a)', pos: `return vec3((h.x - .5) * .2 + sin(a * 21. + h.x * 40.) * .07 * a, a * ${h.toFixed(1)}, (h.y - .5) * .2 + cos(a * 17. + h.y * 50.) * .07 * a);` });
@@ -3212,7 +3215,7 @@ window.Textes = {
       { const [x, y, z] = Carte.SALLES.atelier.oeuvre.p; s.clapet = new THREE.Group(); s.clapet.position.set(-3.7, 1.0, -1.75); g.add(s.clapet); const d = cyl(0.47, 0.47, 0.04, T('rouille', 1, 1, { metalness: 0.4 }), 0, -0.5, 0, s.clapet, 32); d.rotation.z = PI / 2; for (const a of [0, PI / 2]) { const b = boite(0.05, 0.07, 0.86, fonte, 0.03, -0.5, 0, s.clapet); b.rotation.x = a; } boite(0.16, 0.3, 0.16, fonte, x + 0.02, y, z - 0.6, g); s.manivelle = new THREE.Group(); s.manivelle.position.set(x + 0.08, y + 0.02, z - 0.6); g.add(s.manivelle); segment(V(0, 0, 0), V(0.05, 0.3, 0), 0.014, 0.012, laiton, s.manivelle, 8); maille(new THREE.SphereGeometry(0.034, 14, 10), new THREE.MeshStandardMaterial({ color: 0xb3261a, roughness: 0.35 }), 0.055, 0.32, 0, s.manivelle); plan(0.56, 0.18, plaque('Clapet des conduits', '', 0.56, 0.18), -3.78, 1.72, -2.2, 0, PI / 2, g); s.volet = (k) => { s.clapet.rotation.z = (1 - k) * 1.9; }; s.volet(0); }
       for (const [x, z, l] of [[0.6, 1.3, 1.4], [-0.9, 2.2, 1.0]]) tube([[x, 0.02, z], [x + l * 0.3, 0.02, z + 0.35], [x + l * 0.7, 0.02, z - 0.25], [x + l, 0.03, z + 0.2]], 0.014, noir, g, 24, 6);
       { const rr = hasard(31), im = new THREE.InstancedMesh(new THREE.TorusGeometry(0.07, 0.006, 4, 9, 4), T('bois', 1, 1), 40); for (let i = 0; i < 40; i++) { EU.set(rr() * 6, rr() * 6, rr() * 6); im.setMatrixAt(i, M4.compose(P1.set(-2.8 + rr() * 3.4, 0.03, -2.0 + rr() * 0.9), QT.setFromEuler(EU), UN)); } g.add(im); }
-      { const e = etincelles(g, 3.4, 2.75, 2.2), va = vapeur(g, -3.4, 2.75, -0.4, 0.5, 0.1); let suite = 4; s.maj = (t) => { if (t > suite) { suite = t + 5 + Math.random() * 9; e.userData.u.t0.value = t; s.eclat = t; } va.userData.u.k.value = Math.max(0, Math.sin(t * 0.31)) > 0.7 ? 1 : 0; }; }
+      { const e = etincelles(g, 3.4, 2.75, 2.2), va = vapeur(g, -3.4, 2.75, -0.4, 0.5, 0.1); let suite = 4; s.maj = (t) => { if (t > suite) { suite = t + 5 + Math.random() * 9; if (s.mort) return; e.userData.u.t0.value = t; s.eclat = t; } va.userData.u.k.value = Math.max(0, Math.sin(t * 0.31)) > 0.7 ? 1 : 0; }; }
       fuite(g, 0.9, 3.0, 0.7, 0.06);
       s.lum = lampe(g, -0.7, 2.55, 0.1, 0xffc27a, 0.55);
       tuyau(g, [[3.6, 0.3, -3], [3.6, 2.8, -3], [3.6, 2.8, 3]], 0.09); tuyau(g, [[-3.6, 2.85, 3], [-3.6, 2.85, -3.1], [3.4, 2.85, -3.1]], 0.05, T('cuivre', 1, 4, { metalness: 0.7 }));
@@ -3267,7 +3270,7 @@ window.Textes = {
       const bout = cyl(0.035, 0.035, 0.2, new THREE.MeshStandardMaterial({ color: 0x1c4a3c, roughness: 0.1 }), 0, 0, 0, null, 12); bout.rotation.z = PI / 2; const gb = new THREE.Group(); gb.add(bout); const li = planche(0.2, 0.28, 0.004, new THREE.MeshStandardMaterial({ color: 0xcfc6a8, roughness: 0.9 })), li2 = planche(0.16, 0.22, 0.004, new THREE.MeshStandardMaterial({ color: 0xb9b08f, roughness: 0.9 }));
       const de = epaves(g, Math.min(X(0.4), X(9.7)), Math.max(X(0.4), X(9.7)), ZP, 1.7, [planche(0.8, 0.12), gb, li, planche(0.45, 0.16, 0.05), li2]);
       let suite = 3 + r() * 5; s.eclat = -9;
-      s.maj = (t) => { de(t, eauC.position.y); al.forEach((m, i) => { m.rotation.z = Math.sin(t * 0.9 + i) * 0.08; }); if (t > suite) { suite = t + 3 + Math.random() * 10; s.eclat = t; s.creve = true; et.userData.u.t0.value = t; } va.userData.u.k.value = Math.max(0, Math.min(1, Math.sin(t * 0.37 + cote) * 5 - 3)); };
+      s.maj = (t) => { de(t, eauC.position.y); al.forEach((m, i) => { m.rotation.z = Math.sin(t * 0.9 + i) * 0.08; }); if (t > suite) { suite = t + 3 + Math.random() * 10; if (s.mort) return; s.eclat = t; s.creve = true; et.userData.u.t0.value = t; } va.userData.u.k.value = Math.max(0, Math.min(1, Math.sin(t * 0.37 + cote) * 5 - 3)); };
       // scintillement des plafonniers : l'un tient, l'autre hésite, le dernier meurt
       s.neon = (i, t) => i === 0 ? (Math.sin(t * 3.1 + cote) * Math.sin(t * 17.3) > 0.9 ? 0.45 : 1) : i === 1 ? (Math.sin(t * 1.3 + cote * 2) > 0.2 && Math.sin(t * 41) > 0.1 ? 0.25 : 0.9) : Math.max(0, Math.sin(t * 0.7 + cote)) * (Math.sin(t * 53) > -0.3 ? 0.5 : 0.05);
       s.lampes = [2.6, 6.1, 8.9].map((d) => X(d)); s.xe = xe + 0.1; s.place = V(X(5), 0, ZP);
@@ -3643,6 +3646,18 @@ window.Textes = {
       s.cadrans.pression = (() => { const q = new THREE.Group(), avant = g.children.length, f = cadran('VAPEUR', VX - 0.34, 1.62, 3.52, 0.1, '#c2452c'), o = g.children[avant]; o.rotation.set(0, PI, 0); g.add(q); return f; })();
       // tableau électrique : la lampe
       met('tableau', 2.3, 1.5, -1.97, 0.0); s.manette = new THREE.Group(); s.manette.position.set(2.57, 1.42, -1.9); g.add(s.manette); boite(0.07, 0.24, 0.07, fonte, 0, 0, 0, s.manette); const mn = new THREE.Group(); mn.position.z = 0.04; s.manette.add(mn); s.manette.bras = mn; segment(V(0, 0, 0), V(0, 0.15, 0.02), 0.013, 0.012, laiton, mn, 8); maille(new THREE.SphereGeometry(0.026, 14, 10), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.4 }), 0, 0.16, 0.02, mn);
+      // le soufflet à main de l'orgue : deux sacs de cuir sous un balancier, pour les nuits sans courant
+      {
+        const q = new THREE.Group(), bois = T('bois', 0.6, 0.3), cuir = T('peinture', 0.5, 0.5, { color: 0x6e3f26, roughness: 0.82, metalness: 0.02 }); q.position.set(-2.42, 0, -1.9); g.add(q);
+        boite(0.54, 0.06, 0.36, fonte, 0, 0.03, 0, q); boite(0.5, 0.05, 0.32, bois, 0, 0.085, 0, q); cyl(0.028, 0.036, 0.78, laiton, 0, 0.5, 0, q, 16); boite(0.07, 0.09, 0.12, fonte, 0, 0.88, 0, q);
+        const pli = []; for (let i = 0; i <= 12; i++) pli.push(new THREE.Vector2(i % 2 ? 0.112 : 0.082, i * 0.034)); const geo = new THREE.LatheGeometry(pli, 28);
+        const sacs = [-1, 1].map((c) => { const o = new THREE.Group(); o.position.set(c * 0.155, 0.11, 0); q.add(o); maille(geo, cuir, 0, 0, 0, o); cyl(0.106, 0.106, 0.024, bois, 0, 0.42, 0, o, 28); return o; });
+        const tiges = [-1, 1].map((c) => { const o = new THREE.Group(); q.add(o); cyl(0.009, 0.009, 0.5, laiton, c * 0.155, 0.66, 0, o, 8); return o; });
+        const bras = new THREE.Group(); bras.position.y = 0.9; q.add(bras); boite(0.66, 0.035, 0.05, fonte, 0, 0, 0, bras); for (const c of [-1, 1]) { const p = cyl(0.02, 0.02, 0.3, bois, c * 0.32, 0.01, 0, bras, 14); p.rotation.x = PI / 2; for (const z of [-0.155, 0.155]) maille(new THREE.SphereGeometry(0.024, 12, 8), laiton, c * 0.32, 0.01, z, bras); }
+        s.soufflet = { bras, sacs, tiges };
+        tuyau(g, [[-2.42, 0.1, -2.02], [-2.42, 0.1, -2.13], [-2.42, 1.2, -2.13]], 0.03, T('cuivre', 1, 2, { metalness: 0.7 })); tuyau(g, [[-2.42, 1.46, -2.13], [-2.42, 2.36, -2.13], [-1.5, 2.36, -2.13], [-1.5, 2.36, -2.3]], 0.03, T('cuivre', 1, 3, { metalness: 0.7 }));
+        s.cadrans.air = (() => { const avant = g.children.length, f = cadran('AIR', -2.42, 1.33, -2.08, 0.115, '#c2452c'); g.children[avant].rotation.set(0, 0, 0); return f; })();
+      }
       // projecteurs de coursive
       s.projos = {}; for (const c of [-1, 1]) { const q = met('projecteur', c * (L - 0.24), 1.62, -1.6, c * 1.95, g, { color: 0xcfd6c0 }); q.scale.setScalar(1.15); q.rotation.z = 0; segment(V(c * L, 1.45, -1.6), V(c * (L - 0.24), 1.47, -1.6), 0.025, 0.02, fonte, g, 8); s.projos[c < 0 ? 'g' : 'd'] = q; }
       // conduites et rivets
@@ -3687,7 +3702,7 @@ window.Textes = {
       const pr = plan(0.72, 0.24, plaque('H.S.', 'ne ferme plus', 0.72, 0.24), L - 0.01, 2.36, ZP, 0, -PI / 2, g); pr.castShadow = false;
       const pb = plan(0.72, 0.24, plaque('Bâbord', '', 0.72, 0.24), -L + 0.01, 2.36, ZP, 0, PI / 2, g); pb.castShadow = false;
       const notice = (t, u, x, y, z, ry) => { const q = plan(0.46, 0.17, plaque(t, u, 0.46, 0.17), x, y, z, 0, ry, g); q.castShadow = false; };
-      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
+      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Orgue', 'souffler à la main', -2.42, 1.66, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
       affiches.slice(0, 2).forEach((m, i) => { const a = plan(0.52, 0.74, m, L - 0.015, 1.5, 2.95 - i * 0, 0, -PI / 2, g); a.visible = i === 0; });
 
       // râtelier où l'on branche les accumulateurs rapportés du dehors
@@ -3708,6 +3723,7 @@ window.Textes = {
       objet('ecoutille', [-L + 0.14, 1.12, ZP], 0, { porte: true, large: 0.85, portee: 1.7 });
       objet('projG', [-L + 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [-L + 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
       objet('projD', [L - 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [L - 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
+      objet('soufflet', [-2.42, 0.92, -1.86], 0, { tenir: true, large: 0.42 });
       objet('rateau', [2.45, 0.62, -1.9], 0, { large: 0.45 });
       objet('ecoutille', [-3.62, 1.36, 0.62], 0, { large: 0.4 });
       objet('lampe', [2.5, 1.48, -1.92], 0.09, { anneau: [2.57, 1.48, -1.8], large: 0.36 });
@@ -3768,7 +3784,7 @@ window.Textes = {
       s.maj(0); const avant = new Map(); s.g.traverse((o) => { o.updateMatrix(); avant.set(o, o.matrix.clone()); }); s.maj(7.3); s.g.traverse((o) => { o.updateMatrix(); if (!avant.get(o).equals(o.matrix)) mobiles.add(o); });
       for (const b of boites) souder(b, mobiles, boites.filter((q) => q !== b));
     }
-    return { salles, flaques, eauU, fissures, portes, accumulateur, jourCoursive };
+    return { salles, flaques, eauU, fissures, portes, accumulateur, jourCoursive, jourGerbe };
   }
 
   window.Decors = { creer };
@@ -4215,6 +4231,8 @@ window.Textes = {
     colle: (k, pan) => { for (let i = 0; i < 9; i++) { const f = 260 + Math.random() * 300; note('sine', f, f * 0.6, 0.05, 0.09 * k, { pan, echo: 0.2, dans: i * 0.05 + Math.random() * 0.04 }); } souffle('bandpass', 900, 380, 1.4, 0.4, 0.3 * k, { pan, att: 0.05 }); },
     decolle: (k, pan) => { for (let i = 0; i < 6; i++) { const f = 420 + Math.random() * 520; note('sine', f, f * 2.3, 0.035, 0.2 * k, { pan, echo: 0.15, dans: i * 0.022 + Math.random() * 0.02 }); } souffle('bandpass', 1500, 2600, 1.6, 0.09, 0.5 * k, { pan }); note('sine', 150, 70, 0.1, 0.3 * k, { pan }); },
     lache: (k, pan) => { sons.decolle(k, pan); souffle('bandpass', 1300, 260, 1.1, 0.5, 0.6 * k, { pan, dans: 0.06, att: 0.03 }); for (let i = 0; i < 8; i++) { const f = 300 + Math.random() * 500; note('sine', f, f * 2, 0.04, 0.12 * k, { pan, echo: 0.3, dans: 0.05 + i * 0.03 }); } },
+    // le soufflet à main : le cuir chasse l'air, puis se regonfle
+    soufflet: (k, pan) => { const o = { pan, echo: 0.3 }; souffle('bandpass', 260, 880, 1.1, 0.26, 1.3 * k, Object.assign({ att: 0.07 }, o)); souffle('bandpass', 980, 400, 1.4, 0.2, 0.7 * k, Object.assign({ dans: 0.28, att: 0.05 }, o)); note('triangle', 150 + Math.random() * 40, 92, 0.12, 0.2 * k, o); metal(205 + Math.random() * 20, 0.2, 0.1 * k, Object.assign({ dans: 0.25 }, o)); },
     // le compresseur pousse l'air vers le bassin
     soufflerie: (k, pan) => { souffle('bandpass', 260, 900, 1.2, 0.8, 0.95 * k, { pan, echo: 0.4, att: 0.2 }); souffle('highpass', 1800, 3600, 0.6, 0.5, 0.12 * k, { pan, att: 0.1 }); for (let i = 0; i < 7; i++) { const f = 210 + Math.random() * 420; note('sine', f, f * 1.7, 0.08, 0.09 * k, { pan, echo: 0.8, dans: 0.15 + Math.random() * 0.6 }); } },
     // l'orgue se tait sur un soupir ; quelque chose de lourd se détache
@@ -4422,7 +4440,7 @@ window.Textes = {
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 7; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 8; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
   const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [] };
@@ -4574,18 +4592,18 @@ window.Textes = {
   const passe = (m, cible) => { quad.material = m; R.setRenderTarget(cible); R.render(postScene, postCam); };
   // Générateur calé : tout ce qui est électrique s'éteint dans les salles. Restent la mer,
   // les torches et ce qui brille par soi-même (userData.secours).
-  const NATUREL = { tunnel: 0.4, bassin: 0.6, jetee: 1, grotte: 0.12, puits: 0.1 };
+  const NATUREL = { tunnel: 0.13, bassin: 0.3, jetee: 1, grotte: 0.05, puits: 0.05 };
   function eteindre(nom) {
-    const F = vis.F, n = NATUREL[nom] || 0.03, l = [rig.hemi, rig.cle, rig.caus, ...rig.pts], avant = l.map((q) => q.intensity); if (F > 0.995 || nom === 'cabine' || GROUPES[nom]) return () => {};
-    rig.hemi.intensity *= mix(Math.max(n, 0.07), 1, F); rig.cle.intensity *= mix(n, 1, F); rig.caus.intensity *= mix(Math.max(n, 0.3), 1, F); for (const q of rig.pts) if (!q.userData.secours) q.intensity *= mix(nom === 'tunnel' || nom === 'bassin' ? 0.3 : 0.015, 1, F);
-    return () => l.forEach((q, i) => (q.intensity = avant[i]));
+    const F = vis.F, n = NATUREL[nom] || 0.03, fond = scene.background.clone(), nue = scene.fog.color.clone(), l = [rig.hemi, rig.cle, rig.caus, ...rig.pts], avant = l.map((q) => q.intensity); if (F > 0.995 || nom === 'cabine' || GROUPES[nom]) return () => {};
+    rig.hemi.intensity *= mix(Math.max(n, 0.045), 1, F); scene.background.multiplyScalar(mix(n, 1, F)); scene.fog.color.multiplyScalar(mix(n, 1, F)); rig.cle.intensity *= mix(n, 1, F); rig.caus.intensity *= mix(Math.max(n, 0.12), 1, F); for (const q of rig.pts) if (!q.userData.secours) q.intensity *= mix(nom === 'jetee' ? 1 : nom === 'tunnel' || nom === 'bassin' ? 0.08 : 0.015, 1, F);
+    return () => { l.forEach((q, i) => (q.intensity = avant[i])); scene.background.copy(fond); scene.fog.color.copy(nue); };
   }
   // Les ampoules et les rais des lampes suivent. Certaines sont animées par leur salle :
   // on repart de la dernière valeur que la salle a écrite.
   const ampoules = {};
   function eclats(nom) { for (const q of ampoules[nom] || []) { const v = q.o[q.c]; if (v !== q.ecrit) q.base = v; q.ecrit = q.o[q.c] = q.base * vis.F; } }
   function recenserAmpoules() {
-    const vus = new Map(); for (const nom of ['atelier', 'hall', 'galerie', 'tunnel', 'grotte', 'puits']) { const l = new Set(); D.salles[nom].g.traverse((o) => { for (const m of [].concat(o.material || [])) { let x = null; if (m.isMeshStandardMaterial && !m.userData.secours && m.emissiveIntensity > 0 && m.emissive.getHex()) x = [m, 'emissiveIntensity']; else if (nom !== 'tunnel' && m.uniforms && m.uniforms.f && m.uniforms.h) x = [m.uniforms.f, 'value']; if (x) { if (!vus.has(m)) vus.set(m, { o: x[0], c: x[1], base: x[0][x[1]], ecrit: null }); l.add(vus.get(m)); } } }); ampoules[nom] = [...l]; }
+    const vus = new Map(); for (const nom of ['atelier', 'hall', 'galerie', 'tunnel', 'grotte', 'puits', 'jetee']) { const l = new Set(); D.salles[nom].g.traverse((o) => { for (const m of [].concat(o.material || [])) { let x = null; if (m.isMeshStandardMaterial && !m.userData.secours && m.emissiveIntensity > 0 && m.emissive.getHex()) x = [m, 'emissiveIntensity']; else if (nom !== 'tunnel' && m.uniforms && m.uniforms.f && m.uniforms.h) x = [m.uniforms.f, 'value']; if (x) { if (!vus.has(m)) vus.set(m, { o: x[0], c: x[1], base: x[0][x[1]], ecrit: null }); l.add(vus.get(m)); } } }); ampoules[nom] = [...l]; }
   }
   function preparerVue(nom, t) {
     if (D.salles[nom].caustiques) { caus.u.t.value = t; R.setRenderTarget(caus.rt); R.render(caus.sc, postCam); }
@@ -4643,7 +4661,7 @@ window.Textes = {
   }
 
   // --- état d'affichage --------------------------------------------------------
-  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, heurt: 0, mani: 0 };
+  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, heurt: 0, mani: 0, manette: 1, pompage: 0, course: 0 };
   let temps = 0, dernier = 0;
   // le joueur devant cet écran
   const moi = { id: 0, x: 0, z: 1.3, tenu: null, vise: null, esp: 'cabine', lieu: 'cabine', torche: true, lecture: null };
@@ -4720,7 +4738,7 @@ window.Textes = {
     }
     if (nomVue === 'bassin' && lg !== 'vitre' && e.niveaux.gelee > 0) nage(vis.gp.x + Math.sin(t * 0.3) * 0.25, vis.gp.y + Math.sin(t * 0.5) * 0.18, vis.gp.z, t * 0.05, 1.15, 0.8 + e.gelee.i * 0.25, vis.gallure || 0);
     octave(nomVue, e, t, dt);
-    if (leurre) { rig.pts[1].userData.secours = true; rig.pts[1].userData.halo = 1; rig.pts[1].userData.ou = null; rig.pts[1].position.copy(leurre); rig.pts[1].color.set(0xffd487); rig.pts[1].intensity = nomVue === 'cabine' ? mix(1.5, 3.6, vis.lampe) : 3; }
+    if (leurre) { rig.pts[1].userData.secours = true; rig.pts[1].userData.halo = 1; rig.pts[1].userData.ou = null; rig.pts[1].position.copy(leurre); rig.pts[1].color.set(0xffd487); rig.pts[1].intensity = nomVue === 'cabine' ? mix(1.5, 3.6, vis.lampe) : mix(1.2, 3, vis.F); }
     else { const q = s.points[1]; rig.pts[1].userData.halo = (q && nomVue !== 'cabine' && q[5]) || 0; rig.pts[1].userData.ou = (q && q[6]) || null; if (nomVue !== 'cabine' && q) { rig.pts[1].position.set(q[0], q[1], q[2]); rig.pts[1].color.set(q[3]); rig.pts[1].intensity = q[4] * (aPied ? 0.5 : 1); } }
   }
 
@@ -4922,7 +4940,8 @@ window.Textes = {
     vis.coup = Math.max(0, vis.coup - dt * 4); s.porte.position.x = -s.L + 0.14 + Math.sin(t * 90) * 0.022 * vis.coup;
     // les autres commandes bougent avec ce qu'elles commandent
     vis.levier += ((e && e.pompe ? 1 : 0) - vis.levier) * a; s.levier.rotation.x = mix(-0.45, 0.75, vis.levier); s.voyantPompe.emissiveIntensity = e && e.pompe ? 4 : 0.1; s.pompe.position.y = e && e.pompe ? Math.sin(t * 60) * 0.0022 : 0;
-    s.manette.bras.rotation.x = mix(2.5, 0.4, vis.lampe);
+    vis.manette += ((!e || e.lampe ? 1 : 0) - vis.manette) * Math.min(1, dt * 14); s.manette.bras.rotation.x = mix(2.5, 0.4, vis.manette); // la manette suit l'interrupteur, pas l'ampoule
+    { const q = s.soufflet, oui = !!(e && e.gene.cale && e.orgue.souffle); vis.pompage += ((oui ? 1 : 0) - vis.pompage) * a; vis.course += dt * 11 * vis.pompage; const x = Math.sin(vis.course) * vis.pompage; q.bras.rotation.z = 0.05 + x * 0.34; q.sacs[0].scale.y = 0.72 + x * 0.3; q.sacs[1].scale.y = 0.72 - x * 0.3; q.tiges[0].position.y = x * 0.1; q.tiges[1].position.y = -x * 0.1; }
     vis.vapeur += ((e && e.vapeur ? 1 : 0) - vis.vapeur) * a; s.volantVapeur.rotation.y = vis.vapeur * 2.6;
     vis.cloche = Math.max(0, vis.cloche - dt * 0.45); s.cloche.rotation.z = Math.sin(t * 9) * 0.11 * vis.cloche;
     vis.assise += ((e && e.moniteur ? 1 : 0) - vis.assise) * Math.min(1, dt * 6); s.tabouret.position.set(mix(0.95, CHAISE[0], vis.assise), 0, mix(-0.75, CHAISE[1], vis.assise));
@@ -4944,7 +4963,7 @@ window.Textes = {
     const h = e ? 0.02 + (e.eau / 100) * 1.2 : 0.02; if (!vis.attaque) vis.eau += (h - vis.eau) * Math.min(1, dt * 2);
     s.niveau.position.y = vis.eau; s.niveau.material.userData.u.uAmp.value = vis.attaque ? 0.05 : 0.006 + borne(vis.eau, 0, 1) * 0.03 + (e && e.pompe ? 0.006 : 0);
     s.bateau.position.set(0.3 + Math.sin(t * 0.11) * 0.9, Math.max(0.02, vis.eau) + Math.sin(t * 1.6) * 0.008, 1.2 + Math.cos(t * 0.09) * 0.8); s.bateau.rotation.set(Math.sin(t * 1.3) * 0.05, t * 0.07, Math.sin(t * 1.7) * 0.06);
-    if (e) { s.cadrans.bat(e.batterie / 100); s.cadrans.mer(K.maree(e)); s.cadrans.eau(e.eau / 100); s.cadrans.pression(e.pression / 100); }
+    if (e) { s.cadrans.bat(e.batterie / 100); s.cadrans.mer(K.maree(e)); s.cadrans.eau(e.eau / 100); s.cadrans.pression(e.pression / 100); s.cadrans.air(e.niveaux.octave > 0 ? e.orgue.k : 1); }
     s.ecran.emissiveIntensity = e && e.moniteur ? 0.7 + Math.sin(t * 30) * 0.05 : 0; s.ecranPC.emissiveIntensity = e && !K.courant(e) ? 0 : mix(0.3, 0.9, L);
     if ((vis.image -= dt) < 0) { vis.image = 0.16; petitsEcrans(s, e); }
     vis.jet = e && e.vapeur ? 0.75 + 0.25 * Math.sin(t * 40) : Math.max(0, vis.jet - dt * 0.9); s.jet.visible = vis.jet > 0.01; if (s.jet.visible) { s.jet.material.uniforms.c.value.setRGB(vis.jet * 0.13, vis.jet * 0.145, vis.jet * 0.14); s.jet.scale.set(1 + (1 - vis.jet) * 1.6, 1 + (1 - vis.jet) * 0.8, 1 + (1 - vis.jet) * 1.6); }
@@ -4954,7 +4973,7 @@ window.Textes = {
   // cabine, deux d'entre eux suffisent ; dehors, la lampe à ombres passe au plafond de la coursive.
   function coursives(t, dt, L) {
     const x = ecran === 'jeu' && vu.esp === 'cabine' && !assis() ? vu.x : 0, c = x < 0 ? -1 : 1, k = borne((Math.abs(x) - 3.9) / 1.3, 0, 1); vis.hors = k * k * (3 - 2 * k); D.jourCoursive.value = mix(0.1, 1, L);
-    const N = [-1, 1].map((q) => { const s = D.salles[q < 0 ? 'babord' : 'tribord'], v = [0, 1, 2].map((i) => s.neon(i, t) * mix(0.012, 1, L)); s.neons.forEach((m, i) => (m.emissiveIntensity = 3.4 * v[i])); s.alarme.emissiveIntensity = 0.4 + (3 + 3 * Math.sin(t * 2.3)) * mix(0.2, 1, L); return v; }), w = vis.hors;
+    const N = [-1, 1].map((q) => { const s = D.salles[q < 0 ? 'babord' : 'tribord'], v = [0, 1, 2].map((i) => s.neon(i, t) * mix(0.012, 1, L)); s.neons.forEach((m, i) => (m.emissiveIntensity = 3.4 * v[i])); s.alarme.emissiveIntensity = (0.4 + (3 + 3 * Math.sin(t * 2.3)) * mix(0.2, 1, L)) * mix(0.03, 1, vis.courant); return v; }), w = vis.hors;
     D.salles.cabine.bassin.visible = w < 0.98;
     for (const q of [-1, 1]) { // le plafonnier voisin de l'écoutille, puis le plus lointain
       const s = D.salles[q < 0 ? 'babord' : 'tribord'], p = rig.pts[q < 0 ? 3 : 4], loin = w > 0.5 && q !== c, sx = loin ? D.salles[c < 0 ? 'babord' : 'tribord'] : s, i = loin ? 2 : 0, v = N[(loin ? c : q) < 0 ? 0 : 1][i];
@@ -4971,9 +4990,10 @@ window.Textes = {
 
   // Tout ce qui habille une salle avant de la dessiner : lumières, eau, pensionnaires.
   function dresser(nom, pied, dt) {
-    const e = etat(); for (const q of rig.pts) q.userData.secours = false; inonder(nom); for (const q of GROUPES[nom] || [nom]) D.salles[q].maj(temps);
+    const e = etat(); for (const q of rig.pts) q.userData.secours = false; inonder(nom); for (const q of GROUPES[nom] || [nom]) { D.salles[q].mort = vis.courant < 0.5; D.salles[q].maj(temps); } // sans courant, plus d'étincelles
+    { const L = nom === 'cabine' ? vis.lampe * vis.F : mix(NATUREL[nom] || 0, 1, vis.F); D.jourGerbe.value = mix(eclaire() ? 0.2 : 0.035, 1, L); }
     if (nom === 'jetee') { D.salles.jetee.regler(temps, vis.finale !== null ? 1 : 1 - K.maree(e), vis.finale === null ? 0 : borne(vis.finale / 7.5, 0, 1)); D.salles.jetee.mer.material.uniforms.oeil.value.copy(camera.position); const j = vis.finale === null ? 0 : borne(vis.finale / 7.5, 0, 1); rig.cle.color.setRGB(mix(0.5, 1, j), mix(0.72, 0.72, j), mix(0.85, 0.46, j)); rig.cle.intensity = mix(0.9, 2.6, j); rig.hemi.intensity = mix(0.35, 1.5, j); if (j) rig.cle.position.set(12, 12 + j * 14, -90); }
-    if (nom === 'jetee') { D.salles.jetee.facade.visible = pied; if (pied) { rig.hemi.intensity *= 1.5; rig.pts[0].position.set(0.95, 3.0, 7.2); rig.pts[0].color.set(0xffc27a); rig.pts[0].intensity = 9; rig.pts[0].distance = 12; rig.pts[0].userData.halo = 1; } }
+    if (nom === 'jetee') { D.salles.jetee.facade.visible = pied; if (pied) { rig.hemi.intensity *= 1.5; rig.pts[0].position.set(0.95, 3.0, 7.2); rig.pts[0].color.set(0xffc27a); rig.pts[0].intensity = 9 * vis.F; rig.pts[0].distance = 12; rig.pts[0].userData.halo = 1; } }
     if (nom === 'cabine') animerCabine(temps, dt); else if (D.salles[nom].alarme) { D.salles.cabine.bassin.visible = false; const k = 0.5 + 0.5 * Math.sin(temps * 3), s = D.salles[nom], v = [0, 1, 2].map((i) => s.neon(i, temps)); vis.hors = 0; D.jourCoursive.value = 1; s.alarme.emissiveIntensity = 0.5 + 6 * k; rig.pts[0].intensity = 1 + 5 * k; s.neons.forEach((m, i) => (m.emissiveIntensity = 3.4 * v[i])); rig.cle.intensity = s.cle.i * (0.4 + 0.6 * v[1]); rig.pts[1].intensity = 2.2 * v[0]; const ec = temps - s.eclat; if (ec < 0.22) { rig.pts[3].position.set(s.xe, 1.7, 0.35); rig.pts[3].color.set(0xffd9a0); rig.pts[3].intensity = 7 * Math.random(); } else rig.pts[3].intensity = 0; }
     if (nom === 'atelier') { const ec = temps - (D.salles.atelier.eclat || -9); rig.pts[3].position.set(3.3, 2.7, 2.2); rig.pts[3].color.set(0xffd9a0); rig.pts[3].intensity = ec < 0.22 ? 7 * Math.random() : 0; }
     if (nom === 'bassin') D.salles.bassin.hublot.emissiveIntensity = K.eclairee(e) ? 1.3 : 0.05;
@@ -5095,7 +5115,7 @@ window.Textes = {
     partie = Object.assign({ radio: p.niveaux || !memo.radio ? [] : (X.radio[p.nuit - 1] || []).slice(), aube: false, ambiance: 4, bip: 0 }, p); act.remettre(); fermerPage();
     const rang = Math.max(0, partie.etat.joueurs.findIndex((j) => j.id === moi.id));
     Object.assign(moi, { x: [0.1, -1.1, 1.3, -0.4][rang], z: [1.2, 1.5, 1.6, 2.1][rang], tenu: null, vise: null, esp: 'cabine', lieu: 'cabine', torche: true }); $('fente').hidden = true;
-    Object.assign(vis, { hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, court: false, yaw: 0, pit: 0, porte: 0, lampe: 1, neige: 0, noir: 0, attaque: null, sous: 0, eau: 0.05, gvit: 0, eclair: 0, jet: 0, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, tube: 0, eauVive: 1, viveLa: 0, sol: 0, bal: 0, pas: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, heurt: 0, mani: 0 }); $('accueil').classList.remove('court'); for (const q in D.salles.galerie.vitrines) D.salles.galerie.vitrines[q].position.y = 1.42; vis.gp.copy(D.salles.bassin.places[0]);
+    Object.assign(vis, { hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, court: false, yaw: 0, pit: 0, porte: 0, lampe: 1, neige: 0, noir: 0, attaque: null, sous: 0, eau: 0.05, gvit: 0, eclair: 0, jet: 0, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, tube: 0, eauVive: 1, viveLa: 0, sol: 0, bal: 0, pas: 0, courant: 1, F: 1, reprise: 0, octo: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, heurt: 0, mani: 0, manette: 1, pompage: 0, course: 0 }); $('accueil').classList.remove('court'); for (const q in D.salles.galerie.vitrines) D.salles.galerie.vitrines[q].position.y = 1.42; vis.gp.copy(D.salles.bassin.places[0]);
     D.salles.cabine.rouler(0); D.fissures(0); D.salles.cabine.jour.value = 0; cacherRadio(); retenir(); baptiser(); for (const q in gard) gard[q].neuf();
     partie.id = Math.random(); Son.pause(false); Son.silence();
     if (direct) { lancer(); return; }
@@ -5143,6 +5163,7 @@ window.Textes = {
     let peur = 0; if (dehorsMoi() && j && j.debout) { if ([...e.equipe, e.lison, e.coquette].some((q) => q.traque === moi.id)) peur = 1; else for (const n in act.acteurs) { const a = act.acteurs[n]; if (!a.dort && a.mode !== 'absent' && CA.espace(a.salle) === moi.esp && (n !== 'coquette' || e.niveaux.coquette > 0) && (n !== 'lison' || e.niveaux.lison > 0)) peur = Math.max(peur, borne(1 - Math.hypot(a.x - moi.x, a.z - moi.z) / 7, 0, 0.8)); } }
     Son.niveau('coeur', Math.max(peur, j ? j.emprise : 0, entrant ? 1 : 0, co ? K.avance(e) : 0, seuil ? e.lison.colere / 6 : 0, moi.lieu === 'cabine' ? K.approche(e) * 0.95 : 0, e.eau > 75 ? 0.6 : 0, e.panne ? 0.8 : 0, j && !j.debout ? 0.7 : 0) * 0.8, 0.3); Son.niveau('menu', 0);
     // l'ordinateur appelle tant que le signal n'est pas rétabli
+    if (e.orgue.souffle && e.gene.cale) { if ((vis.coupSoufflet -= dt) <= 0) { vis.coupSoufflet = 0.57; const q = oreille([-2.42, -1.84]); Son.jouer('soufflet', moi.esp === 'cabine' ? 0.5 + 0.5 * q.k : 0.1, q.pan); } } else vis.coupSoufflet = 0;
     if (e.signal.panne && K.courant(e) && (partie.bip -= dt) <= 0) { partie.bip = e.signal.k > 0 ? 3.4 : 2; Son.jouer('bip', e.signal.k > 0 ? 2 : 3, o.signal.pan); }
     vis.sol += ((j && !j.debout ? 1 : 0) - vis.sol) * Math.min(1, dt * (j && !j.debout ? 8 : 3));
     majHud(e, j);
@@ -5171,7 +5192,7 @@ window.Textes = {
     if (a.lampe !== b.lampe) bruit('levier', 'lampe', 1); if (a.pompe !== b.pompe) bruit('levier', 'pompe', 1); if (b.vapeur && !a.vapeur) bruit('vapeur', 'vapeur', 1);
     if (b.tours > a.tours + 0.01) { const o = oreille([4.7, 4.5], 'hall'); Son.jouer('toux', [moi.esp === 'hall' ? 0.45 + 0.55 * o.k : 0.12, b.tours], o.pan); }
     if (b.relance > a.relance + 0.01) { const o = oreille('signal'); Son.jouer('tape', [moi.esp === 'cabine' ? 0.5 + 0.5 * o.k : 0.08, b.relance], o.pan); }
-    if (b.souffle && !a.souffle) Son.jouer('soufflerie', assis() && moi.tenu === 'souffle' ? 1 : 0.4, 0);
+    if (b.souffle && !a.souffle && !e.gene.cale) Son.jouer('soufflerie', assis() && moi.tenu === 'souffle' ? 1 : 0.4, 0);
     if ((b.projG && !a.projG) || (b.projD && !a.projD)) Son.jouer('clic');
     if (a.assis !== b.assis) { Son.jouer('ecran'); vis.neige = 0.8; majMoniteur(); if (!b.assis && ecran === 'jeu' && moi.lieu === 'cabine') { moi.x = CHAISE[0]; moi.z = CHAISE[1] + 0.12; capturer(); } }
     else if (b.assis && a.cam !== b.cam) { vis.neige = 0.75; Son.jouer('canal'); majMoniteur(); }
@@ -5206,9 +5227,9 @@ window.Textes = {
       case 'oeuvreFinie': alerte(ev.nom === 'clapet' ? 'Le clapet des conduits s’est rouvert' : 'Le manège s’est arrêté'); break;
       case 'geneFaiblit': Son.jouer('gresille', 0.5, 0); alerte('Le générateur s’essouffle, dans le hall'); break;
       case 'geneCale': { const o = oreille([4.7, 4.5], 'hall'); Son.jouer('calage', 0.35 + 0.65 * o.k, o.pan); if (moi.tenu === 'souffle' || moi.tenu === 'projG' || moi.tenu === 'projD') relacher(); alerte('Le générateur a calé : allez le relancer, au fond du hall'); cacherRadio(); majMoniteur(); break; }
-      case 'orgueFaible': alerte('L’orgue s’essouffle : soufflez depuis la caméra du bassin'); break;
+      case 'orgueFaible': alerte(e.gene.cale ? 'L’orgue s’essouffle : soufflet à main, à gauche du pupitre' : 'L’orgue s’essouffle : soufflez depuis la caméra du bassin'); break;
       case 'etoileColle': if (assis() && e.cam === ev.cam) Son.jouer('colle', 0.8, 0); break;
-      case 'octaveEveil': Son.jouer('eveil', assis() && e.cam === 'bassin' ? 1 : 0.55, oreille('hublot').pan); vu('bassin'); alerte('L’orgue s’est tu : Octave est en route. Regonflez-le vite'); break;
+      case 'octaveEveil': Son.jouer('eveil', assis() && e.cam === 'bassin' ? 1 : 0.55, oreille('hublot').pan); vu('bassin'); alerte('L’orgue s’est tu : Octave est en route. ' + (e.gene.cale ? 'Vite, le soufflet à main de la cabine' : 'Regonflez-le vite')); break;
       case 'octavePasse': vu('bassin'); if (moi.esp === 'cabine') { if (ev.lieu === 'vitre') Son.jouer('vitre', 1, oreille('hublot').pan); else { Son.jouer('claque', 0.5, oreille('bonde').pan); tremble(0.2); } } break;
       case 'octaveRendort': Son.jouer('baleine', 0.7, oreille('hublot').pan); vu('bassin'); alerte('L’orgue rejoue : Octave retourne dormir'); break;
       case 'prise': if (ev.id === moi.id) { Son.jouer('levier'); alerte('Rapportez-le au râtelier, sous le tableau électrique'); } break;
@@ -5281,7 +5302,7 @@ window.Textes = {
   function cacherRadio() { $('radio').hidden = true; radioFin = 0; clearInterval(tFrappe); }
   function alerte(t) { const a = $('alerte'); clearTimeout(tAlerte); if (!t) { a.className = ''; return; } a.textContent = t; a.className = 'vu'; tAlerte = setTimeout(() => (a.className = ''), 3400); }
   const chemin = (() => { let d = 'M0 6'; for (let x = 4; x <= 200; x += 4) d += ` L${x} ${(6 + (1 - (1 + Math.cos((PI * x) / 200)) / 2) * 42).toFixed(1)}`; return d; })();
-  const el = {}; ['h-reste', 'h-bat', 'h-eau', 'b-bat', 'b-eau', 'm-etat', 'h-gene', 'h-orgue', 'b-orgue', 'h-tient', 'h-mouv', 'c-bat', 'c-eau', 'l-gene'].forEach((i) => (el[i] = $(i)));
+  const el = {}; ['h-reste', 'h-bat', 'h-eau', 'b-bat', 'b-eau', 'm-etat', 'h-gene', 'h-orgue', 'b-orgue', 'h-tient', 'h-mouv', 'c-bat', 'c-eau', 'l-gene', 'l-orgue', 'h-air'].forEach((i) => (el[i] = $(i)));
   const pips = [...$('h-pips').children], [courbe, fait] = document.querySelectorAll('#j-mer path'), point = document.querySelector('#j-mer circle');
   courbe.setAttribute('d', chemin); fait.setAttribute('d', chemin); fait.setAttribute('pathLength', '1');
   const ecrire = (n, t) => { if (n.textContent !== t) n.textContent = t; };
@@ -5299,6 +5320,7 @@ window.Textes = {
     ecrire(el['h-eau'], Math.round(e.eau) + ' %'); el['b-eau'].style.transform = `translateY(${(60 - 0.56 * borne(e.eau, 0, 100)).toFixed(2)}px)`;
     ecrire(el['h-mouv'], e.eau > 60 && jau.sens >= 0 ? 'câbles noyés' : jau.sens > 0 ? 'monte' : jau.sens < 0 ? 'baisse' : 'stable'); el['c-eau'].classList.toggle('bas', e.eau > 60); el['c-eau'].dataset.sens = jau.sens;
     const g = e.gene, mou = !g.cale && g.k * g.tenue < K.GENE.alerte; ecrire(el['h-gene'], g.cale ? 'calé' : mou ? 'faiblit' : 'tourne'); el['l-gene'].hidden = !(e.niveaux.gene > 0); el['l-gene'].className = g.cale ? 'gene cale' : mou ? 'gene mou' : 'gene';
+    { const o = e.orgue, bas = o.k <= K.ORGUE.faible; el['l-orgue'].hidden = !(g.cale && e.niveaux.octave > 0 && !e.panne); ecrire(el['h-air'], o.k <= 0 ? 'muet' : Math.ceil(o.k * 100) + ' %'); el['l-orgue'].className = o.k <= 0 ? 'gene cale' : bas ? 'gene mou' : 'gene'; }
   }
   function majHud(e, j) {
     const p = borne(e.t / e.duree, 0, 1), mn = Math.ceil(((1 - p) * 372) / 4) * 4;
@@ -5397,13 +5419,14 @@ window.Textes = {
       case 'oeuvre': if (e.panne) return ['Plus de courant']; if (o.nom === 'gene') return e.gene.cale ? ['Relancer le générateur', 'marteau', false, e.oeuvres.gene, 'E', 'gene'] : K.utile(e, 'gene') ? ['Refaire le plein du générateur', 'marteau', false, e.oeuvres.gene, 'E', 'gene'] : ['Le générateur tourne rond']; return o.nom === 'tube' ? (e.vive.course > 0 ? ['Le tube est ouvert'] : ['Remplir le tube de La Vive', 'oeuvre', true, e.oeuvres.tube]) : o.nom === 'clapet' ? (e.clapet > 0 ? ['Conduits fermés, encore ' + Math.ceil(e.clapet) + ' s'] : ['Fermer le clapet des conduits', 'oeuvre', true, e.oeuvres.clapet]) : e.manege > 0 ? ['Le manège tourne, encore ' + Math.ceil(e.manege) + ' s'] : ['Relancer le manège pour rappeler Lison', 'oeuvre', true, e.oeuvres.manege];
     }
     if (o.id !== 'rateau' && e.panne) return ['Plus de courant'];
-    if (e.gene.cale && ['lampe', 'projG', 'projD', 'moniteur', 'signal'].includes(o.id)) return ['Sans courant : relancez le générateur, dans le hall'];
+    if (e.gene.cale && ['projG', 'projD', 'moniteur', 'signal'].includes(o.id)) return ['Sans courant : relancez le générateur, dans le hall'];
     switch (o.id) {
       case 'rateau': return !j.accu ? ['Râtelier : rapportez ici un accumulateur'] : e.panne ? ['Trop tard : plus de courant'] : ['Brancher l’accumulateur (+' + K.ACCU.gain + ' %)', 'brancher'];
       case 'ecoutille': return [e.ecoutille ? 'Ouvrir l’écoutille' : 'Fermer l’écoutille', 'ecoutille'];
       case 'projG': return ['Éclairer la coursive bâbord', 'projG', true];
       case 'projD': return ['Éclairer la coursive tribord', 'projD', true];
-      case 'lampe': return [e.lampe ? 'Couper la lampe' : 'Rallumer la lampe', 'lampe'];
+      case 'lampe': return [e.gene.cale ? (e.lampe ? 'Interrupteur sur arrêt (sans courant)' : 'Interrupteur sur marche (sans courant)') : e.lampe ? 'Couper la lampe' : 'Rallumer la lampe', 'lampe'];
+      case 'soufflet': return !(e.niveaux.octave > 0) ? ['Soufflet de l’orgue : inutile cette nuit'] : !e.gene.cale ? ['Soufflet à main : seulement sans générateur'] : e.orgue.k >= 0.995 ? ['L’orgue est plein'] : ['Souffler dans l’orgue', 'soufflet', true, e.orgue.k];
       case 'pompe': return e.pompe ? ['Couper la pompe', 'pompe'] : e.eau <= 1 ? ['Pompe : la cabine est sèche'] : ['Lancer la pompe', 'pompe'];
       case 'vapeur': return e.bloquee ? ['La pression remonte…', null, false, e.pression / 100] : ['Lâcher la vapeur', 'vapeur', true, e.pression / 100];
       case 'moniteur': return e.moniteur ? ['Le poste est occupé'] : ['S’asseoir au moniteur', 'moniteur'];
@@ -5443,7 +5466,7 @@ window.Textes = {
       ecrire(ag, p[0]); ag.disabled = !p[1];
     }
     // ce que l'on tient se lâche si l'on s'éloigne ou si l'on regarde ailleurs trop loin
-    if (moi.tenu === 'souffle') { if (!assis() || !e || e.cam !== 'bassin' || e.orgue.k >= 1 || e.gene.cale) relacher(); } else if (moi.tenu) { const o = moi.tenu === 'aide' ? e && K.joueur(e, moi.aide) : moi.objet; const x = o && (o.p ? o.p.x : o.x), z = o && (o.p ? o.p.z : o.z); if (!o || !j || !j.debout || (moi.tenu === 'aide' && o.debout) || Math.hypot(x - moi.x, z - moi.z) > 2.1 || (moi.tenu === 'vapeur' && e.bloquee) || (moi.tenu === 'oeuvre' && (e.panne || moi.objet.nom !== (CA.SALLES[moi.esp].oeuvre || {}).id))) relacher(); }
+    if (moi.tenu === 'souffle') { if (!assis() || !e || e.cam !== 'bassin' || e.orgue.k >= 1 || e.gene.cale) relacher(); } else if (moi.tenu) { const o = moi.tenu === 'aide' ? e && K.joueur(e, moi.aide) : moi.objet; const x = o && (o.p ? o.p.x : o.x), z = o && (o.p ? o.p.z : o.z); if (!o || !j || !j.debout || (moi.tenu === 'aide' && o.debout) || Math.hypot(x - moi.x, z - moi.z) > 2.1 || (moi.tenu === 'vapeur' && e.bloquee) || (moi.tenu === 'soufflet' && (!e.gene.cale || e.panne || e.orgue.k >= 1)) || (moi.tenu === 'oeuvre' && (e.panne || moi.objet.nom !== (CA.SALLES[moi.esp].oeuvre || {}).id))) relacher(); }
   }
   function appuyer() {
     const e = etat(); if (ecran !== 'jeu' || !e || e.fin || vis.attaque || appui) return;
@@ -5458,7 +5481,7 @@ window.Textes = {
     else if (g === 'cacher') { if (faire('cacher', true)) { Object.assign(moi, { x: o.c.x, z: o.c.z, abri: o.c }); viser(o.c.cap, 0); vis.noir = 0.1; Son.jouer('charniere', 0.5, 0); $('fente').hidden = false; } else Son.jouer('refus'); }
     else if (g === 'sortir') quitterCachette(true); else if (g === 'page') lirePage(moi.esp); else if (g === 'fermer') fermerPage();
     else if (g === 'aide') { moi.tenu = 'aide'; moi.aide = o.qui; faire('tenir', { aide: o.qui, projo: null, vapeur: false, oeuvre: null }); }
-    else { moi.tenu = g; moi.objet = o; faire('tenir', { oeuvre: g === 'oeuvre' ? o.nom : null, projo: g === 'projG' ? 'g' : g === 'projD' ? 'd' : null, vapeur: g === 'vapeur', aide: null }); }
+    else { moi.tenu = g; moi.objet = o; faire('tenir', { oeuvre: g === 'oeuvre' ? o.nom : null, projo: g === 'projG' ? 'g' : g === 'projD' ? 'd' : null, vapeur: g === 'vapeur', aide: null, souffle: g === 'soufflet' }); }
   }
   // --- marteler : la manivelle, l'ordinateur, les étoiles de mer ---
   // Un appui, un coup. Avec l'option « maintenir », on garde la touche et les coups partent

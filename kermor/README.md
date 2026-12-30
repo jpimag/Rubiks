@@ -24,11 +24,11 @@ L'écoutille fermée use beaucoup la batterie, la lampe presque pas.
 
 ## Le générateur
 
-Il est dans l'angle du hall et s'essouffle tout seul (de une à deux minutes et demie selon le niveau). La lumière tremble une dizaine de secondes avant qu'il ne cale. Une fois calé : plus de lampe, plus de projecteurs, plus de moniteur ni d'ordinateur, et toutes les salles s'éteignent. Il ne reste que la torche. L'écoutille, la pompe et la vapeur marchent encore, sur la batterie de secours. Il faut aller au hall et marteler **E** sur la manivelle ; on peut aussi refaire le plein avant la panne.
+Il est dans l'angle du hall et s'essouffle tout seul (de une à deux minutes et demie selon le niveau). La lumière tremble une dizaine de secondes avant qu'il ne cale. Une fois calé : plus de lampe, plus de projecteurs, plus de moniteur ni d'ordinateur, et toutes les salles s'éteignent. Il ne reste que la torche. Plus aucune lumière n'attire Lison : elle repart d'elle-même. L'écoutille, la pompe et la vapeur marchent encore, sur la batterie de secours. Il faut aller au hall et marteler **E** sur la manivelle ; on peut aussi refaire le plein avant la panne.
 
 ## L'orgue de marée
 
-Un vieil orgue à air comprimé joue une berceuse au fond du Grand Bassin, et Octave dort dessus. L'orgue fuit : il se vide en moins d'une minute. Depuis la caméra du bassin, maintenir **Espace** (ou le bouton) le remplit en deux secondes. Presque vide, il ralentit et chante faux : on l'entend depuis la cabine. S'il se tait, Octave traverse le bassin, passe devant le hublot, puis glisse ses bras par la bonde. Regonfler l'orgue le renvoie dormir.
+Un vieil orgue à air comprimé joue une berceuse au fond du Grand Bassin, et Octave dort dessus. L'orgue fuit : il se vide en moins d'une minute. Depuis la caméra du bassin, maintenir **Espace** (ou le bouton) le remplit en deux secondes. Presque vide, il ralentit et chante faux : on l'entend depuis la cabine. S'il se tait, Octave traverse le bassin, passe devant le hublot, puis glisse ses bras par la bonde. Regonfler l'orgue le renvoie dormir. Quand le générateur a calé, le compresseur s'arrête : on souffle à la main, en tenant **E** devant le soufflet, à gauche du pupitre (un peu plus de trois secondes, sans batterie).
 
 ## Les étoiles de mer
 
@@ -57,7 +57,7 @@ Dehors, on est vu, surtout torche allumée, et entendu, surtout en courant. Un p
 
 Tout se fait sur les objets : volant de l'écoutille, tableau de la lampe, levier de la pompe, vanne de vapeur, projecteurs, moniteur, ordinateur, cloche.
 
-ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · Maj : courir · F : torche (hors de la cabine, ou partout quand le générateur a calé) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, Espace maintenue pour souffler dans l'orgue, X pour décoller une étoile de mer, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
+ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur, le soufflet de l'orgue et relever quelqu'un · Maj : courir · F : torche (hors de la cabine, ou partout quand le générateur a calé) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, Espace maintenue pour souffler dans l'orgue, X pour décoller une étoile de mer, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
 
 ## À plusieurs
 
