@@ -48,11 +48,11 @@
     secours: 0.15, // en plus, quand le générateur a calé : la batterie porte tout
   };
 
-  // À plusieurs, on se partage les postes : tout se durcit donc, et autant à deux qu'à
-  // trois ou quatre. Seul, rien ne change. Dosé avec l'équipe simulée de test/equipe.js.
+  // À plusieurs, on se partage les postes : tout se durcit donc dès qu'on est deux, puis
+  // d'un poil avec chaque gardien de plus. Seul, rien ne change. Dosé avec l'équipe simulée de test/equipe.js.
   // niveau : en plus sur vingt ; les autres : la part ajoutée (ou retirée, pour les délais).
-  const RENFORT = { niveau: 4, rythme: 0.2, delai: 0.15, eau: 0.25, conso: 0.22, usure: 0.2 };
-  const plusieurs = (s) => (s.joueurs.length > 1 ? 1 : 0);
+  const RENFORT = { force: [0, 1, 1.1, 1.2], niveau: 4, rythme: 0.2, delai: 0.15, eau: 0.25, conso: 0.22, usure: 0.2 };
+  const plusieurs = (s) => RENFORT.force[borne(s.joueurs.length, 1, MAXI) - 1];
   const fois = (s, quoi) => 1 + RENFORT[quoi] * plusieurs(s);
   const delai = (s) => 1 - RENFORT.delai * plusieurs(s); // le temps qu'ils nous laissent
 
