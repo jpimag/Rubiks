@@ -751,6 +751,23 @@ test('dans chaque marée, qui gagne garde des points', () => {
   for (let n = 1; n <= 6; n++) for (let g = 1; g <= 12; g++) { const s = joueur(n, g, 1.1, 0, g % 2), p = K.points(s); assert.ok(s.fin.gagne ? p.total > 1500 && p.total < 9000 : p.total === 0, n + ' ' + p.total); }
 });
 
+test('la cloche attend tout le monde, et les accumulateurs attendent la cloche', () => {
+  const s = K.create({ nuit: 3, attente: true, joueurs: [{ id: 0 }, { id: 1 }] }); assert.strictEqual(s.accus.length, 0);
+  K.placer(s, 1, 'hall'); assert.deepStrictEqual(K.absents(s).map((j) => j.id), [1]); assert.ok(!K.sonner(s) && s.attente);
+  avance(s, 60); assert.strictEqual(s.accus.length, 0);
+  K.placer(s, 1, 'cabine'); assert.ok(K.sonner(s) && !s.attente); assert.strictEqual(s.accus.length, K.ACCU.nombre); assert.strictEqual(K.ACCU.gain, 15);
+});
+
+test('à plusieurs, tout se durcit ; seul, rien ne change', () => {
+  const [un, deux, quatre] = [1, 2, 4].map((n) => K.create({ nuit: 3, graine: 5, joueurs: Array.from({ length: n }, (_, id) => ({ id })) }));
+  assert.strictEqual(K.niveau(un, 'lison'), K.NUITS[2].lison); assert.ok(K.niveau(deux, 'lison') > K.niveau(un, 'lison') && K.niveau(quatre, 'lison') > K.niveau(deux, 'lison'));
+  assert.ok(Math.abs(K.consommation(un) - K.CONSO.base - K.CONSO.lampe) < 1e-9 && K.consommation(deux) > K.consommation(un) * 1.15);
+  assert.ok(deux.gene.tenue < un.gene.tenue); for (const s of [un, deux]) avance(s, 5); assert.ok(deux.eau - 8 > (un.eau - 8) * 1.2);
+  // une équipe simulée de deux : la première marée se tient, la cinquième ne se gagne pas du premier coup
+  const equipe = require('./equipe.js'), part = (nuit, reflexe, oubli) => { let g = 0; for (let i = 1; i <= 40; i++) if (equipe(nuit, i, 2, reflexe, oubli).fin.gagne) g++; return g / 40; };
+  assert.ok(part(1, 2, 0.04) > 0.85); const m = part(5, 2, 0.04); assert.ok(m > 0.12 && m < 0.6, 'marée 5 : ' + m); assert.ok(part(6, 1.1, 0) > 0.2);
+});
+
 test('chaque nuit est gagnable par un joueur attentif', () => {
   for (let nuit = 1; nuit <= 6; nuit++) {
     let g = 0;

@@ -29,7 +29,8 @@
       return await r.text();
     } catch (e) { throw new Error('reseau'); } finally { clearTimeout(m); }
   }
-  // Le carnet : { v: 1, j: { cle: { n: pseudo, s: sel, h: empreinte, m: { maree: [batterie, joueurs, date] } } } }.
+  // Le carnet : { v: 1, j: { cle: { n: pseudo, s: sel, h: empreinte, m: { maree: [batterie, joueurs, date, reste] } } } }.
+  // « reste », la batterie à la fin, manque aux scores d'avant.
   // Un pseudo supprimé laisse { x: 1 }, pour que ses autres appareils ne le recréent pas.
   async function lireCarnet() {
     const t = (await demander()).trim(), j = new Map(); if (!t) return j;
@@ -38,7 +39,7 @@
     for (const [cle, q] of Object.entries(d.j)) {
       if (!q || typeof q !== 'object') continue; if (q.x) { j.set(cle, { x: 1 }); continue; }
       if (!pseudoBon(q.n) || cleDe(q.n) !== cle || typeof q.s !== 'string' || typeof q.h !== 'string') continue;
-      const m = {}; for (let i = 1; i <= MAREES; i++) { const s = q.m && q.m[i]; if (Array.isArray(s) && entier(s[0], MINIMUM, DEPART) && entier(s[1], 1, 4) && entier(s[2], 0, 1e14)) m[i] = [s[0], s[1], s[2]]; }
+      const m = {}; for (let i = 1; i <= MAREES; i++) { const s = q.m && q.m[i]; if (Array.isArray(s) && entier(s[0], MINIMUM, DEPART) && entier(s[1], 1, 4) && entier(s[2], 0, 1e14)) m[i] = [s[0], s[1], s[2]].concat(entier(s[3], 0, 100) ? s[3] : []); }
       j.set(cle, { n: q.n, s: q.s.slice(0, 64), h: q.h.slice(0, 64), m });
     }
     return j;
@@ -59,7 +60,7 @@
   }
   const rangs = (j, maree) => [...j].filter(([, q]) => q.m && q.m[maree]).sort((a, b) => (mieux(a[1].m[maree], b[1].m[maree]) ? -1 : 1));
   function classement(j, maree, pseudo) {
-    const l = rangs(j, maree), voir = ([, q]) => ({ pseudo: q.n, points: DEPART - q.m[maree][0], nombre: q.m[maree][1] }), i = pseudo ? l.findIndex(([c]) => c === cleDe(pseudo)) : -1;
+    const l = rangs(j, maree), voir = ([, q]) => { const [u, nombre, , reste] = q.m[maree], v = { pseudo: q.n, points: DEPART - u, nombre }; if (reste !== undefined) v.reste = reste; return v; }, i = pseudo ? l.findIndex(([c]) => c === cleDe(pseudo)) : -1;
     return { total: l.length, haut: l.slice(0, HAUT).map(voir), moi: i < 0 ? null : Object.assign({ rang: i + 1 }, voir(l[i])) };
   }
   const memes = (q, c) => q && !q.x && q.h === c.empreinte;
@@ -77,7 +78,7 @@
       const q = (await lireCarnet()).get(cleDe(pseudo)); if (!q || q.x || (await hacher(q.s, code)) !== q.h) throw new Error('inconnu');
       return { pseudo: q.n, sel: q.s, empreinte: q.h };
     },
-    // scores : { maree: [batterie, joueurs, date] }. N'écrit que s'il y a du neuf ; rend de quoi lire les places.
+    // scores : { maree: [batterie, joueurs, date, reste] }. N'écrit que s'il y a du neuf ; rend de quoi lire les places.
     async envoyer(c, scores) {
       const cle = cleDe(c.pseudo), j = await modifier((l) => {
         let q = l.get(cle), neuf = false; if (q && !memes(q, c)) throw new Error('inconnu');

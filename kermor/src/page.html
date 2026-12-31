@@ -41,7 +41,7 @@
   <ul id="equipe" aria-label="Gardiens" hidden></ul>
   <aside id="accueil" hidden>
     <h2>La cabine est à vous</h2>
-    <p><span class="long">Rien ne bouge tant que la cloche n’a pas sonné. Essayez les commandes, sortez visiter tout l’océanarium : tant qu’il fait calme, c’est sans danger. </span>Pour commencer la veille, <b>sonnez la cloche, au fond</b>.</p>
+    <p><span class="long">Rien ne bouge tant que la cloche n’a pas sonné. Essayez les commandes, sortez visiter tout l’océanarium : tant qu’il fait calme, c’est sans danger. </span>Pour commencer la veille, <b>sonnez la cloche, au fond</b><span id="ac-tous" hidden>, quand tout le monde est rentré dans la cabine</span>.</p>
     <p class="touches" id="ac-touches"></p>
     <p id="ac-code" hidden></p>
   </aside>
@@ -145,7 +145,7 @@
     </div>
     <p class="erreur" id="pa-erreur" role="status" hidden></p>
     <p class="champ"><label for="pa-tri">Marée</label><select id="pa-tri"></select></p>
-    <table class="palmares"><thead><tr><th scope="col">Rang</th><th scope="col" id="pa-col">Équipe</th><th scope="col">Batterie</th><th scope="col">Points</th></tr></thead><tbody id="pa-lignes"></tbody></table>
+    <table class="palmares"><thead><tr><th scope="col">Rang</th><th scope="col" id="pa-col">Équipe</th><th scope="col">Batterie restante</th><th scope="col">Points</th></tr></thead><tbody id="pa-lignes"></tbody></table>
     <p id="pa-vide">Personne n’a encore tenu cette marée.</p>
     <p class="avis" id="pa-avis"></p>
     <div class="choix"><button type="button" id="pa-menu" class="fort">Menu</button></div>

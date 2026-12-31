@@ -32,7 +32,7 @@ Une veille commence avec 10 000 points. Chaque cinquantième de pour cent de bat
 
 À titre de repère, les joueurs simulés qui gagnent finissent autour de 7 700 points à la première marée et de 4 000 à la sixième, qui demande plus d'une batterie entière.
 
-Le **Palmarès** a un classement par marée, avec les vingt meilleurs scores. La marée libre n'y entre pas, puisque chacun y règle sa difficulté.
+Le **Palmarès** a un classement par marée, avec les vingt meilleurs scores. La marée libre n'y entre pas, puisque chacun y règle sa difficulté. La colonne « Batterie restante » montre ce qu'indiquait la jauge à la fin et, en petit, tout ce qui a été utilisé, recharges comprises : c'est ce total qui fait les points. Les scores d'avant ce changement n'ont que le total.
 
 ## Expérience et grades
 
@@ -54,7 +54,7 @@ L'expérience et les réglages restent dans le navigateur, sur l'appareil. Dans 
 
 Il faut se connecter avant d'arriver au menu. Le joueur choisit un pseudo et un code secret, de 4 à 20 caractères chacun ; le pseudo sert aussi de surnom à plusieurs. L'appareil s'en souvient, sans garder le code. Si le classement ne répond pas, un bouton permet de jouer sans connexion ; un score fait pendant une coupure part plus tard.
 
-C'est prévu pour un petit groupe d'amis, sans serveur à installer : les pseudos et les scores tiennent dans un texte JSON rangé chez [textdb.dev](https://textdb.dev), un carnet public et gratuit dont l'adresse est en tête de `src/enligne.js`. **Rien n'y est protégé** : qui connaît l'adresse peut lire et modifier le classement. On y trouve le pseudo, une empreinte du code (jamais le code) et, pour chaque marée, le meilleur score avec sa date et le nombre de joueurs. Il ne faut donc pas y mettre un vrai mot de passe. Un code oublié ne se récupère pas. On peut supprimer son pseudo et ses scores dans « Palmarès ». L'expérience et les grades restent sur l'appareil.
+C'est prévu pour un petit groupe d'amis, sans serveur à installer : les pseudos et les scores tiennent dans un texte JSON rangé chez [textdb.dev](https://textdb.dev), un carnet public et gratuit dont l'adresse est en tête de `src/enligne.js`. **Rien n'y est protégé** : qui connaît l'adresse peut lire et modifier le classement. On y trouve le pseudo, une empreinte du code (jamais le code) et, pour chaque marée, le meilleur score avec sa date, le nombre de joueurs et la batterie restante. Il ne faut donc pas y mettre un vrai mot de passe. Un code oublié ne se récupère pas. On peut supprimer son pseudo et ses scores dans « Palmarès ». L'expérience et les grades restent sur l'appareil.
 
 Si le carnet est effacé, chaque appareil y remet son pseudo et ses scores au lancement suivant. Pour repartir de zéro, changer la fin de l'adresse. Pour s'en passer, la laisser vide : ni connexion ni onglet « En ligne », et le jeu ne contacte rien.
 
@@ -90,7 +90,7 @@ La batterie affiche son autonomie dans la même horloge que la marée : si « vi
 
 Toutes les salles se visitent à pied : cabine, coursive bâbord, atelier, hall, tunnel, coursive tribord, et retour ; la galerie donne sur le hall, la grotte sur le tunnel, et du hall un escalier de trente-quatre marches remonte jusqu'à la jetée. Les portes s'ouvrent sur la salle suivante, que l'on voit avant d'entrer. L'eau monte partout à la fois : quand la cabine se remplit, les autres salles aussi, et l'on y marche plus lentement. Un petit flotteur signale les accumulateurs noyés. Rien n'oblige à sortir, mais on y trouve :
 
-- des **accumulateurs**, à rapporter un par un au râtelier de la cabine (+18 % de batterie) ;
+- des **accumulateurs**, à rapporter un par un au râtelier de la cabine (+15 % de batterie), qui n'apparaissent qu'une fois la cloche sonnée ;
 - le **générateur** (hall), à relancer quand il cale ;
 - trois commandes à tenir : remplir le tube de La Vive (galerie), fermer le clapet du conduit de Coquette (atelier, 60 s), relancer le manège qui rappelle Lison (grotte, 40 s) ;
 - six pages du journal.
@@ -107,6 +107,10 @@ ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et dr
 
 « Jouer à plusieurs » relie de deux à quatre navigateurs directement entre eux (WebRTC). La partie tourne chez l'hôte ; les invités lui envoient leurs gestes. L'hôte choisit une des six marées ou règle une **marée libre** pour toute l'équipe. On peut entrer en cours de veille. Un gardien pris, dans la cabine ou dehors, reste à terre jusqu'à ce qu'un autre reste près de lui ; la veille est perdue quand plus personne n'est debout.
 
+La cloche ne sonne que si tout le monde est dans la cabine ; sinon, elle dit qui manque.
+
+**La difficulté monte avec le nombre de joueurs**, puisqu'on se partage les postes. Seul, rien ne change. À deux : quatre points de niveau en plus, des tics 20 % plus rapides, des réactions à avoir 15 % plus vite, une eau qui monte 25 % plus vite, 22 % de consommation en plus, un générateur et des caméras qui s'usent 20 % plus vite. À trois et quatre, ces écarts sont multipliés par 1,45 et 1,7. Tout est dans `RENFORT`, en tête de `src/core.js`. Avec deux joueurs simulés moyens, la première marée se gagne presque toujours, la troisième trois fois sur quatre, la cinquième quatre fois sur dix et la sixième deux fois sur dix ; ils ne sont jamais poursuivis hors de la cabine, donc de vrais joueurs devraient faire un peu moins bien.
+
 - **Code court** : cinq lettres, transmises par le [service public PeerJS](https://peerjs.com), qui sert seulement à se trouver.
 - **Codes à copier** : deux longs codes échangés par message, sans ce service.
 
@@ -116,12 +120,13 @@ Des serveurs STUN (Google, Cloudflare) indiquent à chaque navigateur son adress
 
 Chaque pensionnaire a son métronome (3,9 à 5,2 s). À chaque tic, il lance un dé à vingt faces : si le résultat ne dépasse pas son niveau, il passe dans une salle voisine tirée au sort, avec un « flair » qui le rapproche plus ou moins souvent de la cabine. Le plan, les niveaux et les durées sont en tête de `src/core.js`.
 
-Dans la galerie, un tic décide si quelqu'un descend de son socle : jamais le dernier sorti, et deux scaphandriers dehors au maximum. Pour La Vive, un tic réussi fait baisser l'eau d'un cran ; au cinquième, elle court d'une traite (5 à 8 s selon le niveau). La filmer la fige presque, si le signal est bon. Chaque joueur en plus augmente d'un point le niveau de tout le monde.
+Dans la galerie, un tic décide si quelqu'un descend de son socle : jamais le dernier sorti, et deux scaphandriers dehors au maximum. Pour La Vive, un tic réussi fait baisser l'eau d'un cran ; au cinquième, elle court d'une traite (5 à 8 s selon le niveau). La filmer la fige presque, si le signal est bon. À plusieurs, les niveaux montent et les tics s'accélèrent (voir « À plusieurs »).
 
 ## Développement
 
 ```
 node test/core.test.js           # règles du jeu
+node test/equipe.js              # équilibre à deux, trois et quatre (équipes simulées)
 node test/core.test.js --bilan   # équilibre des marées (joueurs simulés qui marchent)
 node test/carte.test.js          # plan : portes, murs, objets accessibles, chemins
 node test/poursuite.test.js      # ce qui arrive hors de la cabine (--sorties : chances de rapporter un accumulateur)

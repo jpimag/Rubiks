@@ -4,7 +4,7 @@
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, EL = window.EnLigne, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 12; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 13; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
   const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [], enligne: null };
@@ -826,7 +826,7 @@
   function evenement(ev, e) {
     const vu = (...l) => { if (assis() && l.includes(e.cam)) vis.neige = Math.max(vis.neige, 0.42); }, bab = oreille('porte'), tremble = (k) => { if (!memo.doux) vis.secousse = Math.max(vis.secousse, k); };
     switch (ev.type) {
-      case 'cloche': e.attente = false; vis.cloche = 1; { const o = oreille('cloche'); Son.jouer('cloche1', 1, o.pan); } setTimeout(() => partie && Son.jouer('corne', 0.4), 900); accueil(); break;
+      case 'cloche': e.attente = false; vis.cloche = 1; { const o = oreille('cloche'); Son.jouer('cloche1', 1, o.pan); } setTimeout(() => partie && Son.jouer('corne', 0.4), 900); accueil(); alerte(K.ACCU.nombre + ' accumulateurs cachés dans les salles'); break;
       case 'plongeurBouge': case 'lisonBouge': vu(ev.de, ev.lieu); break;
       case 'repere': if (ev.id === moi.id) { Son.jouer('repere', 1, 0); alerte(({ lison: 'Lison', coquette: 'Coquette' }[ev.nom] || ev.nom[0].toUpperCase() + ev.nom.slice(1)) + ' vous a vu : courez, ou cachez-vous'); tremble(0.15); } break;
       case 'saccage': { const o = oreille(ev.par === 'octave' ? 'bonde' : ev.par === 'coquette' ? 'grille' : ev.par === 'lison' ? 'seuil' : 'porte'); Son.jouer('claque', 0.4 + 0.6 * o.k, o.pan); Son.jouer('fissure'); alerte('La cabine était vide : ' + (ev.par === 'octave' ? 'Octave a noyé la pompe' : ev.eau ? 'La Vive y a fait entrer la mer' : ev.perte ? 'on l’a saccagée, batterie −' + ev.perte + ' %' : 'on l’a saccagée')); if (moi.lieu === 'cabine') tremble(0.4); break; }
@@ -889,6 +889,8 @@
   // Les points font le classement, un par marée. La marée libre n'y entre pas : chacun y règle
   // sa difficulté. L'expérience s'additionne d'une veille à l'autre et donne les grades.
   const nombre = (x) => Math.round(x).toLocaleString('fr-FR'), part = (pas) => (pas / K.PAS).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %', rangDe = (p) => { let i = 0; while (X.grades[i + 1] && p >= X.grades[i + 1][0]) i++; return i; };
+  // ce qu'il restait dans la batterie à la fin : l'expérience le compte déjà
+  const restait = (b) => { const l = b.xp.lignes.find((q) => q[0] === 'batterie'); return l ? borne(Math.round(l[1]), 0, 100) : 0; };
   const bilan = (e) => Object.assign(K.points(e), { xp: K.experience(e, !!partie.niveaux) });
   function lireBilan(b) {
     const x = b && typeof b === 'object' && b.xp; if (!x || typeof x !== 'object' || !Array.isArray(x.lignes) || ![b.pas, x.coef, x.total, x.part].every(fini)) return null;
@@ -898,7 +900,7 @@
   function noter(ev, e) {
     if (partie.bilan) return; const b = partie.bilan = lireBilan(ev.bilan) || bilan(e), avant = rangDe(memo.xp); memo.xp += b.xp.total; b.monte = rangDe(memo.xp) > avant; b.place = 0;
     if (b.gagne && !partie.niveaux) {
-      const noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom], q = { p: b.total, u: b.pas, n: noms, m: partie.nuit, d: Date.now() }; if (memo.enligne) q.j = memo.enligne.pseudo;
+      const noms = S.role ? S.membres.map((m) => m.surnom || GA.EQUIPAGE[m.qui].nom) : [net(memo.surnom) || GA.EQUIPAGE[memo.qui].nom], q = { p: b.total, u: b.pas, r: restait(b), n: noms, m: partie.nuit, d: Date.now() }; if (memo.enligne) q.j = memo.enligne.pseudo;
       const l = memo.classement.filter((o) => o.m === q.m).concat(q).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 20);
       memo.classement = memo.classement.filter((o) => o.m !== q.m).concat(l); b.place = l.indexOf(q) + 1;
       if (EL.adresse) mettreEnLigne(b, q);
@@ -909,7 +911,7 @@
   function decompte(ou) {
     const c = $(ou), p = partie, b = p && p.bilan; c.hidden = !b; c.textContent = ''; if (!b) return; const x = b.xp;
     const tot = poser('p', 'total', undefined, c), v = poser('b', '', nombre(b.total), tot); tot.append(b.total > 1 ? ' points' : ' point');
-    poser('p', 'calcul', nombre(K.DEPART) + ' au départ, ' + nombre(b.pas) + ' en moins pour ' + part(b.pas) + ' de batterie utilisée. ' + (!b.gagne ? 'Marée perdue : le reste ne compte pas.' : p.niveaux ? 'La marée libre n’entre pas au palmarès.' : b.place ? (b.place === 1 ? 'Meilleur score' : b.place + 'e score') + ' de la marée ' + p.nuit + '.' : ''), c);
+    poser('p', 'calcul', nombre(K.DEPART) + ' au départ, ' + nombre(b.pas) + ' en moins pour ' + part(b.pas) + ' de batterie utilisée en tout, recharges comprises. ' + (b.gagne ? 'Il en restait ' + restait(b) + ' %. ' : '') + (!b.gagne ? 'Marée perdue : le reste ne compte pas.' : p.niveaux ? 'La marée libre n’entre pas au palmarès.' : b.place ? (b.place === 1 ? 'Meilleur score' : b.place + 'e score') + ' de la marée ' + p.nuit + '.' : ''), c);
     if (b.ligne) (b.noeud = poser('p', 'ligne', b.ligne, c)).setAttribute('role', 'status');
     poser('p', 'xp', '+ ' + nombre(x.total) + ' d’expérience', c);
     const l = poser('dl', '', undefined, c); for (const [k, n, q] of x.lignes) { const d = poser('div', '', undefined, l); poser('dt', '', X.gestes[k] + (k === 'temps' ? ' : ' + heures(x.part * 240, 240) : k === 'tenue' ? '' : k === 'batterie' ? ' : ' + n + ' %' : ' × ' + n), d); poser('dd', '', '+' + nombre(q), d); }
@@ -927,7 +929,7 @@
   function envoyer() {
     const faire = async () => {
       const c = memo.enligne, l = {}; if (!c) throw new Error('inconnu');
-      for (const q of memo.classement) if (q.j === c.pseudo && (!l[q.m] || q.u < l[q.m][0])) l[q.m] = [q.u, borne(q.n.length, 1, 4), q.d];
+      for (const q of memo.classement) if (q.j === c.pseudo && (!l[q.m] || q.u < l[q.m][0])) l[q.m] = [q.u, borne(q.n.length, 1, 4), q.d].concat(q.r >= 0 ? borne(Math.round(q.r), 0, 100) : []);
       try { return await EL.envoyer(c, l); } catch (e) { if (e.message === 'inconnu' && memo.enligne === c) { memo.enligne = null; garder(); } throw e; }
     };
     return (envoi = envoi.then(faire, faire));
@@ -973,10 +975,10 @@
     if (tri) t.value = tri; const l = pal.ligne, m = +t.value, f = $('pa-lignes');
     $('pa-onglets').hidden = !EL.adresse; $('pa-ici').setAttribute('aria-pressed', !l); $('pa-tous').setAttribute('aria-pressed', l); g.hidden = e.hidden = l; voirCompte(); gronder('pa-erreur');
     $('pa-col').textContent = l ? 'Joueur' : 'Équipe'; $('pa-avis').textContent = l ? 'Le meilleur score de chaque joueur, gardé chez textdb.dev. C’est un carnet public : on y trouve les pseudos et les scores, rien d’autre sur vous.' : 'Ce palmarès est gardé dans ce navigateur, sur cet appareil.';
-    const tableau = (q, vide) => { f.textContent = ''; for (const [rang, nom, pas, p, moi] of q) { const r = poser('tr', moi ? 'amoi' : '', undefined, f); poser('td', 'rang', nombre(rang), r); poser('td', '', nom, r); poser('td', '', part(pas), r); poser('td', 'pts', nombre(p), r); } $('pa-vide').textContent = vide; $('pa-vide').hidden = !!q.length; f.parentNode.hidden = !q.length; };
-    if (!l) tableau(memo.classement.filter((q) => q.m === m).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 10).map((q, k) => [k + 1, q.n.slice(0, 4).map((x) => String(x).slice(0, 20)).join(', '), q.u, q.p]), 'Personne n’a encore tenu cette marée.');
+    const tableau = (q, vide) => { f.textContent = ''; for (const [rang, nom, pas, p, moi, r0] of q) { const r = poser('tr', moi ? 'amoi' : '', undefined, f); poser('td', 'rang', nombre(rang), r); poser('td', '', nom, r); const bt = poser('td', '', undefined, r); if (r0 >= 0) poser('b', '', borne(Math.round(r0), 0, 100) + ' %', bt); poser('small', '', part(pas) + ' utilisés', bt); poser('td', 'pts', nombre(p), r); } $('pa-vide').textContent = vide; $('pa-vide').hidden = !!q.length; f.parentNode.hidden = !q.length; };
+    if (!l) tableau(memo.classement.filter((q) => q.m === m).sort((a, c) => c.p - a.p || a.d - c.d).slice(0, 10).map((q, k) => [k + 1, q.n.slice(0, 4).map((x) => String(x).slice(0, 20)).join(', '), q.u, q.p, false, q.r]), 'Personne n’a encore tenu cette marée.');
     else {
-      const a = memo.enligne && memo.enligne.pseudo, rangee = (rang, nom, q, moi) => [rang, nom + (q.nombre > 1 ? ' (à ' + q.nombre + ')' : ''), K.DEPART - q.points, q.points, moi]; tableau([], 'Chargement…');
+      const a = memo.enligne && memo.enligne.pseudo, rangee = (rang, nom, q, moi) => [rang, nom + (q.nombre > 1 ? ' (à ' + q.nombre + ')' : ''), K.DEPART - q.points, q.points, moi, q.reste]; tableau([], 'Chargement…');
       EL.lire(m, a).then((d) => { if (suite !== pal.suite) return; const o = d.haut.map((q, k) => rangee(k + 1, q.pseudo, q, !!d.moi && d.moi.rang === k + 1)); if (d.moi && d.moi.rang > o.length) o.push(rangee(d.moi.rang, a, d.moi, true)); tableau(o, 'Personne n’a encore tenu cette marée. La première place est libre.'); }, (x) => { if (suite === pal.suite) tableau([], EL.dire(x.message)); });
     }
     if (ecran !== 'palmares') montrer('palmares');
@@ -1113,7 +1115,7 @@
   function faire(a, q) {
     const e = etat(); if (!e || e.fin) return false;
     if (S.role === 'invite') {
-      if (a === 'sonner' && !e.attente) return false;
+      if (a === 'sonner' && (!e.attente || K.absents(e).length)) return false;
       if (a !== 'sonner') { if (!GESTES[a](e, moi.id, q)) return false; S.fige[a === 'bascule' ? q : a === 'decoller' ? 'etoiles' : a] = temps + 0.45; }
       S.L.envoyer({ t: 'fait', num: partie.num, a, q }); return true;
     }
@@ -1146,7 +1148,7 @@
       case 'vapeur': return e.bloquee ? ['La pression remonte…', null, false, e.pression / 100] : ['Lâcher la vapeur', 'vapeur', true, e.pression / 100];
       case 'moniteur': return ['S’asseoir au moniteur', 'moniteur'];
       case 'signal': return e.signal.panne ? ['Rétablir les caméras', 'marteau', false, e.signal.r, 'R', 'signal'] : ['Signal des caméras : correct'];
-      case 'cloche': return e.attente ? ['Sonner la cloche et prendre la veille', 'cloche'] : ['La veille est commencée'];
+      case 'cloche': { if (!e.attente) return ['La veille est commencée']; const l = K.absents(e); return l.length ? ['Il manque ' + l.map((q) => (q.id === moi.id ? 'vous' : nomDe(q.id))).join(' et ') + ' : tout le monde doit être dans la cabine'] : ['Sonner la cloche et prendre la veille', 'cloche']; }
     }
     return ['']; 
   }
@@ -1174,7 +1176,7 @@
         for (const q of e.joueurs) if (!q.debout && q.id !== moi.id && q.lieu === moi.lieu) voir({ id: 'aide', qui: q.id, releve: q.releve, portee: 1.7, large: 0.75 }, V(q.x, 0.4 + CA.sol(q.lieu, q.x, q.z), q.z));
       }
     }
-    moi.vise = mieux; $('viseur').className = mieux ? 'vise' : '';
+    moi.vise = mieux; $('viseur').className = mieux ? 'vise' : ''; $('accueil').classList.toggle('cede', !!mieux && mieux.id === 'cloche'); // la fiche laisse voir la cloche
     const p = mieux ? proposition(mieux, e) : null, doigts = $('hud').classList.contains('doigt');
     inv.hidden = !p; ag.hidden = !p || !doigts;
     if (p) {
@@ -1369,6 +1371,7 @@
   function accueil() {
     const e = etat(), a = $('accueil'); a.hidden = !(e && e.attente); if (a.hidden) return;
     $('ac-touches').textContent = $('hud').classList.contains('doigt') ? 'Pouce gauche : marcher. Pouce droit : regarder. Un bouton apparaît devant chaque objet.' : (capture ? '' : 'Cliquez dans l’image pour regarder à la souris. ') + 'ZQSD (ou WASD) : marcher. Maj : courir. F : torche, dehors. E ou clic : utiliser ce que vous visez (à marteler sur le générateur et l’ordinateur). Échap : pause.';
+    $('ac-tous').hidden = !S.role;
     const c = $('ac-code'); c.hidden = !(S.role === 'hote' && S.code); c.textContent = ''; if (!c.hidden) { const s = document.createElement('strong'); s.textContent = S.code; c.append('Code pour vous rejoindre : ', s); }
   }
 

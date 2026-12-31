@@ -130,7 +130,7 @@
     // Accumulateur de secours : une caisse à poignée, deux bornes, un témoin vert.
     const accumulateur = () => {
       const o = new THREE.Group(), cuir = T('peinture', 0.4, 0.4); boite(0.34, 0.2, 0.2, cuir, 0, 0.11, 0, o); boite(0.35, 0.035, 0.21, fonte, 0, 0.215, 0, o); for (const c of [-1, 1]) { cyl(0.017, 0.017, 0.035, laiton, c * 0.11, 0.25, 0.04, o, 10); boite(0.02, 0.09, 0.02, fonte, c * 0.13, 0.27, -0.04, o); } boite(0.28, 0.02, 0.025, noir, 0, 0.315, -0.04, o);
-      const e = plan(0.2, 0.08, plaque('18 %', '', 0.2, 0.08), 0, 0.11, 0.102, 0, 0, o); e.castShadow = false; const t = maille(new THREE.SphereGeometry(0.013, 10, 8), lueur(0x58ff9a, 2.2), 0.13, 0.17, 0.102, o); t.castShadow = false;
+      const e = plan(0.2, 0.08, plaque('15 %', '', 0.2, 0.08), 0, 0.11, 0.102, 0, 0, o); e.castShadow = false; const t = maille(new THREE.SphereGeometry(0.013, 10, 8), lueur(0x58ff9a, 2.2), 0.13, 0.17, 0.102, o); t.castShadow = false;
       // un petit flotteur au bout d'un fil : on retrouve la caisse quand la salle est noyée
       const b = new THREE.Group(), f = maille(new THREE.SphereGeometry(0.055, 18, 12), new THREE.MeshStandardMaterial({ color: 0xc8501f, roughness: 0.55 }), 0, 0, 0, b), l = maille(new THREE.SphereGeometry(0.016, 10, 8), lueur(0x58ff9a, 3), 0, 0.058, 0, b), fil = cyl(0.003, 0.003, 1, noir, 0, 0.8, 0, o, 5); f.castShadow = l.castShadow = fil.castShadow = false; o.add(b);
       o.userData.flotte = (h, t) => { b.visible = fil.visible = h > 0.42; if (!b.visible) return; const y = h + Math.sin(t * 1.4 + o.position.x) * 0.012; b.position.y = y; b.rotation.z = Math.sin(t * 1.1) * 0.15; fil.position.y = (y + 0.3) / 2; fil.scale.y = y - 0.3; }; o.userData.flotte(0, 0);
