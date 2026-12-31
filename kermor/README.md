@@ -88,7 +88,7 @@ La batterie affiche son autonomie dans la même horloge que la marée : si « vi
 
 ## Batterie vide
 
-Tout s'éteint, générateur compris, et l'écoutille s'ouvre. Chacun regagne sa base et, dix secondes plus tard (en courant, il en faut huit du moniteur au casier), revient droit sur la cabine : deux scaphandriers, La Vive, Lison, Coquette et Octave, selon les niveaux de la marée. Il reste la torche et les cachettes ; le casier de l'atelier est le plus proche. S'ils trouvent la cabine déserte, ils cherchent dans les salles. Pendant ce temps la vitre se fissure (12 à 15 secondes, puis toutes les 7 à 10) ; à la cinquième fissure, la mer entre et la veille est perdue. Si la mer se retire avant, elle est gagnée. Les durées sont dans `PANNE`, en tête de `src/core.js`.
+Tout s'éteint, générateur compris, et l'écoutille s'ouvre. Chacun regagne sa base (Coquette, le fond de ses conduits, pour laisser l'atelier libre) et, dix secondes plus tard (en courant, il en faut huit du moniteur au casier), revient droit sur la cabine : deux scaphandriers, La Vive, Lison, Coquette et Octave, selon les niveaux de la marée. Il reste la torche et les cachettes ; le casier de l'atelier est le plus proche. S'ils trouvent la cabine déserte, ils cherchent dans les salles. Pendant ce temps la vitre se fissure (12 à 15 secondes, puis toutes les 7 à 10) ; à la cinquième fissure, la mer entre et la veille est perdue. Si la mer se retire avant, elle est gagnée. Les durées sont dans `PANNE`, en tête de `src/core.js`.
 
 ## Sortir de la cabine
 

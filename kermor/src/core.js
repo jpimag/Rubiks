@@ -629,7 +629,8 @@
     for (const a of s.equipe) Object.assign(a, { lieu: 'galerie', eveil: false, porte: 0, penche: false, coup: 0, frappes: 0, ebloui: 0, traque: null });
     Object.assign(s.vive, { i: 0, course: 0, tic: 2 });
     Object.assign(s.lison, { lieu: 'grotte', colere: 0, calme: 0, traque: null, tic: 1 + s.rnd() * 5 });
-    Object.assign(s.coquette, { noeud: 0, grille: 0, brulure: 0, traque: null, tic: 2 });
+    // au fond d'un conduit, pas dans l'atelier : c'est là qu'est le casier le plus proche
+    Object.assign(s.coquette, { noeud: 5, grille: 0, brulure: 0, traque: null, tic: 2 });
     Object.assign(s.gelee, { i: 0, reste: 0, emprise: 0, tic: 2 });
     s.octave.reste = 0;
     Object.assign(s.orgue, { k: Math.max(s.orgue.k, 0.2), souffle: false });
