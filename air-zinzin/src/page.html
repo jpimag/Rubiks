@@ -5,23 +5,26 @@
 <div id="hud" hidden>
   <div id="haut">
     <div id="trajet" role="img" aria-label="Distance jusqu’à l’aéroport"><i id="avionI"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M3 8l9 1 8 9 20-1 14 3c5 1 7 4 7 6s-3 4-8 4H20C12 30 8 24 3 8z" fill="#f8f4ea" stroke="#12222b" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 22l12 0-12 15h-7z" fill="#ef5236" stroke="#12222b" stroke-width="2.5" stroke-linejoin="round"/><path d="M3 8l9 1 8 9-9 2z" fill="#ef5236" stroke="#12222b" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 20l5 1.500 2 3.500-7 0z" fill="#2f86b8"/><path d="M27 21h2M33 21h2M39 21h2" stroke="#12222b" stroke-width="3"/></svg></i><i id="tourI"><svg viewBox="0 0 44 48" aria-hidden="true"><path d="M12 20h12l-2 26h-8z" fill="#f8f4ea" stroke="#12222b" stroke-width="2.500"/><path d="M6 8h24l-4 13H10z" fill="#ffb84a" stroke="#12222b" stroke-width="2.500" stroke-linejoin="round"/><path d="M5 5h26v5H5z" fill="#ef5236" stroke="#12222b" stroke-width="2.500"/><path d="M22 32h19v14H22z" fill="#2f86b8" stroke="#12222b" stroke-width="2.500"/><path d="M33 3v12M33 3l9 3-9 4z" fill="#ef3b32" stroke="#12222b" stroke-width="2"/></svg></i></div>
-    <div id="reste"></div>
+    <div id="plaque"><span id="reste"></span><b id="pts"></b></div>
     <div id="moral"><div id="tetes"></div><div id="compte"></div></div>
     <div id="conseil" role="status"></div>
+    <div id="ordres" aria-live="polite"></div>
   </div>
   <ul id="afaire" aria-label="Problèmes en cours"></ul>
+  <div id="versla" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 13h15V4l15 16-15 16v-9H6z" fill="#ffc83a" stroke="#12222b" stroke-width="3" stroke-linejoin="round"/></svg></div>
   <div id="centre"><div id="point"></div><svg id="anneau" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="25"/><circle id="arc" cx="30" cy="30" r="25" pathLength="100"/></svg><div id="invite"></div></div>
   <div id="toast" role="status"></div>
   <div id="journal" aria-live="polite"></div>
+  <div id="sous" role="status" hidden><p><b id="sousQ"></b><span id="sousT"></span></p><div id="choix" hidden></div></div>
+  <div id="jauges"><div id="jS" hidden><span>Énergie</span><i><b></b></i></div><div id="jO" hidden><span>Air</span><i><b></b></i></div></div>
   <div id="main"></div>
-  <div id="cadrans" hidden><div><b id="cV"></b><span>mph</span></div><div><b id="cA"></b><span>pieds</span></div><div><b id="cM"></b><span>montée</span></div><div id="cG"></div><p id="cT"></p></div>
+  <div id="cadrans" hidden><div><b id="cV"></b><span>mph</span></div><div><b id="cA"></b><span>pieds</span></div><div><b id="cM"></b><span>montée</span></div><div id="cG"></div></div>
   <div id="aide"></div>
   <form id="tchat" hidden><input id="tchatT" maxlength="90" autocomplete="off" placeholder="Écrire à l’équipage, puis Entrée" aria-label="Message"></form>
   <button id="bMenu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   <div id="doigts" hidden>
     <div id="joy"><i></i></div>
-    <div id="bg"><button type="button" id="dAct">Agir</button><button type="button" id="dBaffe">Baffe</button><button type="button" id="dPoser">Poser</button></div>
-    <div id="bp" hidden><button type="button" data-t="gaz-">Gaz −</button><button type="button" data-t="gaz+">Gaz +</button><button type="button" data-t="pa">Auto</button><button type="button" data-t="train">Train</button><button type="button" data-t="volets">Volets</button><button type="button" data-t="freins">Freins</button><button type="button" data-t="masques">Masques</button><button type="button" data-t="ceint">Ceintures</button><button type="button" data-t="micro">Micro</button><button type="button" data-t="lever">Se lever</button></div>
+    <div id="bg"><button type="button" id="dAct">Agir</button><button type="button" id="dZoom" hidden>Zoom</button><button type="button" id="dBaffe">Baffe</button><button type="button" id="dPoser">Poser</button></div>
   </div>
 </div>
 

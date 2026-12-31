@@ -156,6 +156,16 @@
   function equipier(skin) { const [s, k] = skin || [0, 0], c = COULEURS[k % COULEURS.length], f = EQUIPAGE[s % EQUIPAGE.length][1](c), o = uniforme(c); return Object.assign(assembler({ ...o, ...f }), { couleur: c }); }
   function passager(p) { return p.id !== 'normal' && FORMES[p.id] ? FORMES[p.id]() : ordinaire(p.g); }
 
+  // Micheline, à la tour de contrôle : chignon, casque, lunettes papillon.
+  function controleuse() {
+    return assembler({ torse: buste('#17a79f', { l: 1.04, p: 0.95 }), details: (L) => { L.mettre(F.ronde(0.12, 0.42, 0.03, 0.012), '#fff3d6', { p: [0, 0.3, -0.185] }); for (let i = 0; i < 4; i++) L.mettre(F.boule(0.016, 8), '#ffc83a', { p: [0, 0.44 - i * 0.09, -0.205] }); for (const k of [-1, 1]) L.mettre(F.ronde(0.12, 0.05, 0.03, 0.015), '#ef5236', { p: [k * 0.055, 0.53, -0.17], r: [0, 0, k * 0.35] }); L.mettre(F.boule(0.024, 10), '#ef5236', { p: [0, 0.53, -0.185] }); },
+      tete: (L) => { crane(L, '#f2c19a'); L.mettre(F.demi(0.215), '#ff8a2a', { p: [0, 0.27, 0.03] }).mettre(F.boule(0.19, 18), '#ff9d3d', { p: [0, 0.52, 0.03], s: [1.05, 0.85, 1] }).mettre(F.boule(0.14, 16), '#ff8a2a', { p: [0.01, 0.68, 0.03], s: [1, 0.9, 1] }).mettre(F.cyl(0.012, 0.012, 0.42, 6), '#ffc83a', { p: [0, 0.62, 0.03], r: [0, 0, 1.15] }).mettre(F.cone(0.014, 0.04, 6), '#23232b', { p: [0.205, 0.71, 0.03], r: [0, 0, -0.42] });
+        for (let i = 0; i < 7; i++) L.mettre(F.boule(0.055, 8), i % 2 ? '#ff9d3d' : '#ff8a2a', { p: [Math.sin((i - 3) * 0.45) * 0.185, 0.41, -Math.cos((i - 3) * 0.45) * 0.165] });
+        for (const k of [-1, 1]) L.mettre(F.tore(0.1, 0.017), '#7a4fd0', { p: [k * 0.1, 0.26, -0.275], s: [1.08, 0.92, 1] }).mettre(F.cone(0.02, 0.09, 6), '#7a4fd0', { p: [k * 0.215, 0.335, -0.265], r: [0, 0, -k * 0.9] }).mettre(F.cyl(0.075, 0.075, 0.07, 18), '#23232b', { p: [k * 0.215, 0.24, 0.02], r: [0, 0, PI / 2] }).mettre(F.cyl(0.05, 0.05, 0.08, 16), '#ef5236', { p: [k * 0.22, 0.24, 0.02], r: [0, 0, PI / 2] }).mettre(F.boule(0.028, 10), '#fffdf6', { p: [k * 0.2, 0.13, -0.02] }).mettre(F.boule(0.04, 12), '#ff9a8a', { p: [k * 0.13, 0.16, -0.15], s: [1, 0.7, 0.4] });
+        L.mettre(F.boite(0.04, 0.018, 0.018), '#7a4fd0', { p: [0, 0.27, -0.275] }).mettre(F.tore(0.225, 0.018, PI), '#23232b', { p: [0, 0.27, 0.02] }).mettre(F.tube([[-0.22, 0.2, 0], [-0.2, 0.09, -0.12], [-0.08, 0.05, -0.23]], 0.011), '#23232b').mettre(F.boule(0.03, 10), '#23232b', { p: [-0.07, 0.05, -0.235] }); },
+      bras: brasStd('#17a79f', '#f2c19a'), ...jambeStd('#7a4fd0', '#ef5236', { mollet: '#f2c19a' }), face: { y: 0.255, z: -0.185, s: 0.95, by: -0.15 } });
+  }
+
   // --- poses ----------------------------------------------------------------------------------------------------------------
   const va = (o, a, x, k) => { o.rotation[a] += (x - o.rotation[a]) * k; };
   // nom : assis, debout, marche, couche, pilote, porte, panique, tambour, danse, course, coma, hurle
@@ -197,9 +207,11 @@
     piolet: (L) => L.mettre(F.cyl(0.018, 0.021, 0.56, 10), '#b5562b', { p: [0, 0.28, 0] }).mettre(F.ronde(0.034, 0.12, 0.034, 0.012), '#23232b', { p: [0, 0.07, 0] }).mettre(F.tube([[0, 0.52, -0.24], [0, 0.575, -0.12], [0, 0.585, 0], [0, 0.57, 0.1]], 0.016), '#c9ced8').mettre(F.cone(0.018, 0.07, 6), '#c9ced8', { p: [0, 0.505, -0.265], r: [-2.4, 0, 0] }).mettre(F.ronde(0.08, 0.02, 0.06, 0.005), '#c9ced8', { p: [0, 0.565, 0.13] }),
     marteau: (L) => L.mettre(F.cyl(0.02, 0.024, 0.46, 10), '#1d6fc0', { p: [0, 0.23, 0] }).mettre(F.ronde(0.1, 0.11, 0.24, 0.02), '#8b8f9c', { p: [0, 0.48, 0] }).mettre(F.ronde(0.11, 0.12, 0.05, 0.015), '#ef5236', { p: [0, 0.48, -0.115] }),
   };
+  OUTILS.cle = (L) => { L.mettre(F.ronde(0.05, 0.34, 0.03, 0.014), '#c9ced8', { p: [0, 0.18, 0] }).mettre(F.ronde(0.056, 0.17, 0.034, 0.014), '#ef5236', { p: [0, 0.1, 0] }).mettre(F.tore(0.055, 0.024, PI * 1.45, 20), '#c9ced8', { p: [0, 0.4, 0], r: [0, 0, PI * 0.5 + 0.86 - PI * 0.2] }).mettre(F.cyl(0.022, 0.022, 0.04, 12), '#8b8f9c', { p: [0, 0.31, 0], r: [PI / 2, 0, 0] }).mettre(F.tore(0.026, 0.012), '#c9ced8', { p: [0, 0.0, 0] }); };
+  OUTILS.bidon = (L) => { L.mettre(F.ronde(0.3, 0.36, 0.15, 0.035), '#e2261c', { p: [0, 0.19, 0] }).mettre(F.ronde(0.22, 0.05, 0.05, 0.02), '#b5170f', { p: [0.02, 0.41, 0] }).mettre(F.cyl(0.03, 0.035, 0.06, 14), '#ffc83a', { p: [-0.11, 0.4, 0] }).mettre(F.tube([[-0.11, 0.42, 0], [-0.17, 0.5, 0], [-0.25, 0.52, 0]], 0.018), '#23232b'); for (const z of [0.078, -0.078]) for (const a of [0.86, -0.86]) L.mettre(F.boite(0.3, 0.025, 0.006), '#b5170f', { p: [0, 0.19, z], r: [0, 0, a] }); };
   const objets = {}; function objet(n) { let g = objets[n]; if (!g) { const L = new Lot(); (PLATS[n] || OUTILS[n])(L); g = objets[n] = L.geometrie(); } const m = new T.Mesh(g, MAT.plastique); m.castShadow = true; return m; }
   function plateau(l) { const g = new T.Group(), L = new Lot(); L.mettre(F.ronde(0.44, 0.02, 0.32, 0.009), '#8b8f9c').mettre(F.ronde(0.4, 0.012, 0.28, 0.005), '#c9ced8', { p: [0, 0.008, 0] }); for (const k of [-1, 1]) L.mettre(F.ronde(0.02, 0.05, 0.32, 0.008), '#8b8f9c', { p: [k * 0.215, 0.02, 0] }).mettre(F.ronde(0.44, 0.04, 0.02, 0.008), '#8b8f9c', { p: [0, 0.015, k * 0.155] }); g.add(L.mesh()); l.forEach((n, i) => { const m = objet(n); m.position.set((i % 2 ? 0.1 : -0.1), 0.015, i < 2 ? -0.07 : 0.07); m.scale.setScalar(0.95); g.add(m); }); return g; }
 
-  const API = { HUM, humeur, passager, equipier, EQUIPAGE: EQUIPAGE.map((e) => e[0]), COULEURS, poser, jeter, objet, plateau, FORMES, ordinaire, HANCHE, masqueGeo: null };
+  const API = { HUM, humeur, passager, equipier, controleuse, cherche: (id) => FORMES[id](), EQUIPAGE: EQUIPAGE.map((e) => e[0]), COULEURS, poser, jeter, objet, plateau, FORMES, ordinaire, HANCHE, masqueGeo: null };
   window.Personnages = API; void texte;
 })();

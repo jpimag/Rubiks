@@ -117,10 +117,11 @@
     const danger = image(256, 32, (x) => { x.fillStyle = '#141414'; x.fillRect(0, 0, 256, 32); x.fillStyle = '#e6c81f'; for (let i = -1; i < 9; i++) { x.beginPath(); x.moveTo(i * 32, 32); x.lineTo(i * 32 + 16, 32); x.lineTo(i * 32 + 32, 0); x.lineTo(i * 32 + 16, 0); x.fill(); } }, { repete: [3, 1] }); { const m = panneau(danger, 3.1, 0.06, { eclaire: true }); m.position.set(0, 0.67, -11.27); m.rotation.x = -1.25; G.add(m); }
     const ecrans = {}; const ecran = (nom, l, h, w, haut, xs, y, z, rx) => { const c = document.createElement('canvas'); c.width = l; c.height = h; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; ecrans[nom] = { c, x: c.getContext('2d'), t, l, h }; for (const x of xs) { const m = panneau(t, w, haut); m.position.set(x, y, z); m.rotation.x = rx; G.add(m); P.mettre(F.ronde(w + 0.05, haut + 0.05, 0.05, 0.02), '#0b0e1d', { p: [x, y - 0.012, z - 0.03], r: [rx, 0, 0] }); } };
     ecran('pfd', 256, 256, 0.4, 0.4, [-1.12, 1.12], 0.915, -11.452, PEN); ecran('radar', 256, 256, 0.4, 0.4, [-0.64, 0.64], 0.915, -11.452, PEN); ecran('mot', 256, 192, 0.42, 0.33, [0], 0.94, -11.46, PEN); ecran('etat', 384, 224, 0.74, 0.43, [0], 1.93, -11.5, 0.28);
+    ecran('infos', 288, 216, 0.4, 0.3, [], 0, 0, 0); for (const k of [-1, 1]) { const m = panneau(ecrans.infos.t, 0.4, 0.3), g = new T.Group(), L = new Lot(); L.mettre(F.ronde(0.45, 0.35, 0.06, 0.025), COUL.nuit2, { p: [0, 0, -0.035] }).mettre(F.boite(0.08, 0.3, 0.05), COUL.nuit2, { p: [0, -0.25, -0.05] }); g.add(L.mesh(), m); g.position.set(k * 1.56, 1.09, -11.42); g.rotation.set(-0.22, -k * 0.55, 0, 'YXZ'); G.add(g); } // essence, heure, météo
     for (const k of [-1, 1]) for (let i = 0; i < 5; i++) Lu.mettre(F.boule(0.014, 8), ['#ff4433', '#38ff66', '#ffc83a', '#38ff66', '#3aa0ff'][i], { p: [k * (0.33 + i * 0.035) + 0.0, 1.095, -11.545] });
     // pupitre des gaz
     P.mettre(F.ronde(0.52, 0.86, 1.05, 0.05), COUL.nuit2, { p: [0, 0.42, -10.68] }).mettre(F.ronde(0.12, 0.02, 0.46, 0.008), '#070913', { p: [-0.07, 0.858, -10.78] }).mettre(F.ronde(0.12, 0.02, 0.46, 0.008), '#070913', { p: [0.07, 0.858, -10.78] });
-    for (const [a, b] of [[-0.2, -10.95], [0.2, -10.95], [-0.2, -10.62]]) for (let i = 0; i < 6; i++) P.mettre(F.ronde(0.022, 0.02, 0.03, 0.008), '#8d95d8', { p: [a + ((i % 2) - 0.5) * 0.036, 0.858, b + Math.floor(i / 2) * 0.05] });
+    for (let i = 0; i < 6; i++) P.mettre(F.ronde(0.022, 0.02, 0.03, 0.008), '#8d95d8', { p: [0.2 + ((i % 2) - 0.5) * 0.036, 0.858, -11.03 + Math.floor(i / 2) * 0.05] });
     ecran('gaz', 320, 128, 0.42, 0.168, [0], 0.858, -10.3, -Math.PI / 2 + 0.05);
     const manetteMat = new T.MeshStandardMaterial({ color: '#35e04a', emissive: '#35e04a', emissiveIntensity: 0.45, roughness: 0.4 }), manette = new T.Group(); { const L = new Lot(); for (const k of [-0.07, 0.07]) L.mettre(F.ronde(0.035, 0.2, 0.05, 0.012), COUL.gris, { p: [k, 0.08, 0] }); manette.add(L.mesh(MAT.metal)); for (const k of [-0.07, 0.07]) { const m = new T.Mesh(F.gelule(0.038, 0.075), manetteMat); m.rotation.z = Math.PI / 2; m.position.set(k, 0.19, 0); manette.add(m); } } manette.position.set(0, 0.86, -10.78); G.add(manette);
     // manches
@@ -132,14 +133,11 @@
     });
     // leviers et boutons
     const levier = (p, c, forme) => { const g = new T.Group(), L = new Lot(); L.mettre(F.cyl(0.01, 0.01, 0.13, 8), COUL.acier, { p: [0, 0.065, 0] }); if (forme === 'roue') L.mettre(F.tore(0.026, 0.014), '#1b1c22', { p: [0, 0.14, 0] }).mettre(F.cyl(0.014, 0.014, 0.03, 10), '#fff', { p: [0, 0.14, 0], r: [1.57, 0, 0] }); else L.mettre(F.ronde(0.06, 0.03, 0.03, 0.01), c, { p: [0, 0.14, 0] }); g.add(L.mesh()); g.position.set(p.x, p.y, p.z); G.add(g); return g; };
-    const train = levier({ x: 0.36, y: 1.0, z: -11.5 }, '', 'roue'), volets = levier({ x: 0.2, y: 0.86, z: -10.55 }, COUL.jaune);
+    const train = levier({ x: 0.36, y: 1.0, z: -11.5 }, '', 'roue'), volets = levier({ x: -0.36, y: 1.0, z: -11.5 }, COUL.jaune);
     const etiq = (t, x, y, z, rx, w, coul, fond) => { const m = panneau(texte(t, { l: 256, h: 64, police: '700 44px Rubik', coul: coul || '#cfd6ff', fond }), w || 0.14, (w || 0.14) / 4, { transparent: true }); m.position.set(x, y, z); m.rotation.x = rx; G.add(m); return m; };
-    etiq('TRAIN', 0.36, 0.95, -11.42, PEN, 0.1); etiq('MICRO', -0.36, 0.95, -11.42, PEN, 0.1); etiq('VOLETS', 0.2, 0.863, -10.47, -1.57, 0.1);
+    etiq('TRAIN', 0.36, 0.95, -11.42, PEN, 0.13); etiq('VOLETS', -0.36, 0.95, -11.42, PEN, 0.13);
     const bouton = (p, c, r) => { const m = new T.Mesh(F.cyl(r, r * 1.05, 0.03, 20), new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.4, roughness: 0.4 })); m.position.set(p.x, p.y, p.z); G.add(m); return m; };
-    const micro = bouton({ x: -0.36, y: 1.02, z: -11.475 }, '#ffc83a', 0.032); micro.rotation.x = Math.PI / 2 + PEN;
     P.mettre(F.ronde(1.3, 0.07, 0.36, 0.03), COUL.nuit2, { p: [0.05, 2.13, -10.78], r: [0.12, 0, 0] });
-    const bMasques = bouton({ x: 0, y: 2.085, z: -10.74 }, '#ff3322', 0.055), bCeint = bouton({ x: -0.32, y: 2.085, z: -10.74 }, '#ffc83a', 0.04), bFeu = [0.3, 0.48].map((x) => bouton({ x, y: 2.085, z: -10.74 }, '#7a1a12', 0.045));
-    etiq('MASQUES', 0, 2.083, -10.63, 1.69, 0.22, '#ff8a7a'); etiq('CEINTURES', -0.32, 2.083, -10.63, 1.69, 0.22, '#ffd36a'); etiq('FEU 1', 0.3, 2.083, -10.63, 1.69, 0.16, '#ffb3a8'); etiq('FEU 2', 0.48, 2.083, -10.63, 1.69, 0.16, '#ffb3a8');
     // masques de l'équipage, accrochés dans le cockpit
     const masqueGeo = (() => { const L = new Lot(); L.mettre(F.tour([[0.001, -0.07], [0.045, -0.065], [0.06, -0.03], [0.075, 0.04], [0.07, 0.045]], 18), '#ffcf2e', { r: [Math.PI / 2, 0, 0] }).mettre(F.cyl(0.02, 0.02, 0.05, 10), '#d9d9df', { p: [0, 0, -0.08], r: [Math.PI / 2, 0, 0] }); return L.geometrie(); })();
     for (const c of [C.casier, C.casier2]) { const k = Math.sign(c.x); P.mettre(F.ronde(0.12, 0.42, 0.62, 0.04), COUL.corail, { p: [k * 2.22, c.y + 0.02, c.z] }); for (const d of [-0.16, 0.16]) { const m = new T.Mesh(masqueGeo, MAT.double); m.position.set(k * 2.1, c.y, c.z + d); m.rotation.y = k * Math.PI / 2; G.add(m); Ma.mettre(F.tube([[k * 2.12, c.y - 0.05, c.z + d], [k * 2.08, c.y - 0.22, c.z + d + 0.05], [k * 2.16, c.y - 0.12, c.z + d + 0.1]], 0.012), '#e8e8ee'); } const e = panneau(texte('O₂', { l: 128, h: 96, police: '900 70px Rubik', coul: '#fff', fond: '#2f7dd1' }), 0.2, 0.15); e.position.set(k * 2.15, c.y + 0.32, c.z); e.rotation.y = -k * Math.PI / 2; G.add(e); }
@@ -188,7 +186,8 @@
     G.add(P.mesh(), Ma.mesh(MAT.mat), Me.mesh(MAT.metal), Lu.mesh(MAT.lum, false), D.mesh(MAT.double));
     // lumières de bord
     const lampes = [[0, 2.5, -1.2, '#ffe2b0', 9, 9], [0, 2.5, 4.4, '#ffe2b0', 9, 9], [0, 2.3, 10.6, '#ffb48a', 8, 8], [0.4, 2.4, -6.4, '#fff0d2', 5, 6], [0, 1.9, -9.6, '#9fb6ff', 2.4, 6]].slice(0, leger ? 3 : 5).map(([x, y, z, c, i, d]) => { const l = new T.PointLight(c, i, d, 1.6); l.position.set(x, y, z); l.i0 = i; G.add(l); return l; });
-    return { G, ext, baies, portes, ecrans, manette, manetteMat, manches, icones, train, volets, bMasques, bCeint, bFeu, bRampe, micro, disj, rampe, canon, tube, moteurs, glaces, masques, masqueGeo, cMasque, lampes };
+    const A3 = { G, ext }; Object.assign(A3, window.Cockpit.equiper(A3));
+    return { ...A3, baies, portes, ecrans, manette, manetteMat, manches, icones, train, volets, bRampe, disj, rampe, canon, tube, moteurs, glaces, masques, masqueGeo, cMasque, lampes };
   }
   window.Avion3D = { construire, COUL, valise };
 })();
