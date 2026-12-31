@@ -223,7 +223,7 @@ test('batterie vide : tout s’éteint, la vitre se fend, la mer entre', () => {
   s.batterie = 0.01;
   K.bascule(s, 'ecoutille');
   const ev = avance(s, 60);
-  assert.ok(ev.some((e) => e.type === 'panne'));
+  assert.ok(ev.some((e) => e.type === 'panne') && ev.some((e) => e.type === 'retour'));
   assert.strictEqual(s.ecoutille, false);
   assert.strictEqual(ev.filter((e) => e.type === 'fissure').length, 4);
   assert.strictEqual(s.fin.par, 'mer');
@@ -749,6 +749,23 @@ test('les points suivent la batterie : recharger ne les rend pas, la visite est 
 
 test('dans chaque marée, qui gagne garde des points', () => {
   for (let n = 1; n <= 6; n++) for (let g = 1; g <= 12; g++) { const s = joueur(n, g, 1.1, 0, g % 2), p = K.points(s); assert.ok(s.fin.gagne ? p.total > 1500 && p.total < 9000 : p.total === 0, n + ' ' + p.total); }
+});
+
+test('batterie vide : ils rentrent tous, puis reviennent sur la cabine', () => {
+  const tout = { galerie: 12, vive: 9, lison: 9, coquette: 9, gelee: 6, octave: 9 }, coupe = (g, fait, n) => { const s = partie(tout, g, n); s.t = 60; for (const a of s.equipe.slice(0, 2)) Object.assign(a, { eveil: true, lieu: 'porte', entre: 2.8 }); s.lison.lieu = 'seuil'; s.lison.colere = 5; s.coquette.noeud = 4; s.coquette.grille = 3; s.vive.i = 4; s.octave.reste = 1; s.batterie = 0.001; if (fait) fait(s); avance(s, 0.1); return s; };
+  const s = coupe(3); assert.ok(s.panne && !s.fin && s.gene.cale && !s.ecoutille);
+  assert.deepStrictEqual(['odile', 'firmin', 'anselme', 'lison', 'coquette', 'vive', 'octave'].map((n) => K.ou(s, n)), ['galerie', 'galerie', 'galerie', 'grotte', 'atelier', 'tube', 'orgue']);
+  // le répit : personne ne bouge, personne n'attrape
+  K.placer(s, 0, 'grotte'); assert.ok(!K.traquer(s, 'lison', 0, []) && !K.attraper(s, 'lison', 0, [])); K.placer(s, 0, 'cabine');
+  avance(s, K.PANNE.repit - 0.5); assert.ok(!s.fin && s.equipe.every((a) => !a.eveil) && s.lison.lieu === 'grotte');
+  avance(s, 0.6); assert.strictEqual(s.equipe.filter((a) => a.eveil).length, 2);
+  // rester dans la cabine : pris, mais on a eu le temps de partir ; aucun n'arrive à l'atelier avant quatorze secondes
+  const durees = []; for (let g = 1; g <= 60; g++) { const q = coupe(g), t0 = q.t; let la = null; while (!q.fin) { K.step(q, 0.05); if (la === null && q.equipe.some((a) => a.lieu === 'atelier')) la = q.t - t0; } assert.ok(q.fin.par !== 'mer' && !q.fin.gagne, q.fin.par); assert.ok(la > 14, 'atelier ' + la); durees.push(q.t - t0); }
+  assert.ok(Math.min(...durees) > 20 && Math.max(...durees) < 34, Math.min(...durees) + ' ' + Math.max(...durees));
+  // caché dans l'atelier : seule la vitre finit par décider, ou la basse mer
+  let gagne = 0; for (let g = 1; g <= 40; g++) { const q = coupe(g, (e) => { e.t = e.duree - 38; }); K.placer(q, 0, 'atelier'); assert.ok(K.cacher(q, 0, true)); while (!q.fin) K.step(q, 0.05); if (q.fin.gagne) gagne++; else assert.strictEqual(q.fin.par, 'mer'); } assert.strictEqual(gagne, 40);
+  // niveaux à zéro : personne ne vient
+  const v = partie({}); v.batterie = 0.001; avance(v, 25); assert.ok(v.panne && !v.fin && v.equipe.every((a) => !a.eveil) && v.lison.lieu === 'grotte' && v.coquette.noeud === 0);
 });
 
 test('la cloche attend tout le monde, et les accumulateurs attendent la cloche', () => {

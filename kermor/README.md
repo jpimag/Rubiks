@@ -86,6 +86,10 @@ Trois gestes se martèlent : relancer le générateur, rétablir les caméras su
 
 La batterie affiche son autonomie dans la même horloge que la marée : si « vide : 3 h 20 » est plus court que « basse mer dans 4 h 10 », il faut couper quelque chose. L'eau monte sur un personnage ; le trait rouge marque 60 %, où elle atteint les câbles.
 
+## Batterie vide
+
+Tout s'éteint, générateur compris, et l'écoutille s'ouvre. Chacun regagne sa base et, dix secondes plus tard (en courant, il en faut huit du moniteur au casier), revient droit sur la cabine : deux scaphandriers, La Vive, Lison, Coquette et Octave, selon les niveaux de la marée. Il reste la torche et les cachettes ; le casier de l'atelier est le plus proche. S'ils trouvent la cabine déserte, ils cherchent dans les salles. Pendant ce temps la vitre se fissure (12 à 15 secondes, puis toutes les 7 à 10) ; à la cinquième fissure, la mer entre et la veille est perdue. Si la mer se retire avant, elle est gagnée. Les durées sont dans `PANNE`, en tête de `src/core.js`.
+
 ## Sortir de la cabine
 
 Toutes les salles se visitent à pied : cabine, coursive bâbord, atelier, hall, tunnel, coursive tribord, et retour ; la galerie donne sur le hall, la grotte sur le tunnel, et du hall un escalier de trente-quatre marches remonte jusqu'à la jetée. Les portes s'ouvrent sur la salle suivante, que l'on voit avant d'entrer. L'eau monte partout à la fois : quand la cabine se remplit, les autres salles aussi, et l'on y marche plus lentement. Un petit flotteur signale les accumulateurs noyés. Rien n'oblige à sortir, mais on y trouve :

@@ -4,7 +4,7 @@
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, EL = window.EnLigne, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 14; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 15; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
   const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [], enligne: null };
@@ -470,7 +470,7 @@
   // D'abord qui nous a eu, et comment l'éviter ; puis, sur « Continuer », les points.
   function perdu(par, lieu, vu) {
     const a = (o, k) => Object.prototype.hasOwnProperty.call(o, k), h = !!lieu && lieu !== 'cabine' && a(X.dehors, par), m = h ? X.dehors[par] : a(X.morts, par) ? X.morts[par] : X.morts.mer, f = a(X.morts, par) ? X.fiches[par] : X.fiches.mer;
-    Son.silence(); $('d-titre').textContent = m[0]; $('d-texte').textContent = m[1]; $('d-par').textContent = f[0]; $('d-fiche').textContent = h ? f[2] || f[0] + X.fiches.dehors : f[1]; $('d-photo').hidden = !vu;
+    Son.silence(); $('d-titre').textContent = m[0]; $('d-texte').textContent = m[1]; $('d-par').textContent = f[0]; $('d-fiche').textContent = h ? f[2] || f[0] + X.fiches.dehors : f !== X.fiches.mer && partie && partie.etat && partie.etat.panne ? X.fiches.noir : f[1]; $('d-photo').hidden = !vu;
     $('e-mort').classList.add('carte'); $('d-points').hidden = true; roles(); montrer('mort'); carteT = performance.now(); grain();
   }
   let carteT = 0;
@@ -769,7 +769,7 @@
     const entrant = moi.lieu === 'cabine' && e.equipe.some((q) => q.penche && q.lieu === 'porte');
     // dehors, le cœur bat plus fort quand on est traqué, et dès que quelque chose approche
     let peur = 0; if (dehorsMoi() && j && j.debout) { if ([...e.equipe, e.lison, e.coquette].some((q) => q.traque === moi.id)) peur = 1; else for (const n in act.acteurs) { const a = act.acteurs[n]; if (!a.dort && a.mode !== 'absent' && CA.espace(a.salle) === moi.esp && (n !== 'coquette' || e.niveaux.coquette > 0) && (n !== 'lison' || e.niveaux.lison > 0)) peur = Math.max(peur, borne(1 - Math.hypot(a.x - moi.x, a.z - moi.z) / 7, 0, 0.8)); } }
-    Son.niveau('coeur', Math.max(peur, j ? j.emprise : 0, entrant ? 1 : 0, co ? K.avance(e) : 0, seuil ? e.lison.colere / 6 : 0, moi.lieu === 'cabine' ? K.approche(e) * 0.95 : 0, e.eau > 75 ? 0.6 : 0, e.panne ? 0.8 : 0, j && !j.debout ? 0.7 : 0) * 0.8, 0.3); Son.niveau('menu', 0);
+    Son.niveau('coeur', Math.max(peur, j ? j.emprise : 0, entrant ? 1 : 0, co ? K.avance(e) : 0, seuil ? e.lison.colere / 6 : 0, moi.lieu === 'cabine' ? K.approche(e) * 0.95 : 0, e.eau > 75 ? 0.6 : 0, e.panne ? (e.repit > 0 ? 0.55 : 0.9) : 0, j && !j.debout ? 0.7 : 0) * 0.8, 0.3); Son.niveau('menu', 0);
     // l'ordinateur appelle tant que le signal n'est pas rétabli
     if (e.signal.panne && K.courant(e) && (partie.bip -= dt) <= 0) { partie.bip = e.signal.k > 0 ? 3.4 : 2; Son.jouer('bip', e.signal.k > 0 ? 2 : 3, o.signal.pan); }
     vis.sol += ((j && !j.debout ? 1 : 0) - vis.sol) * Math.min(1, dt * (j && !j.debout ? 8 : 3));
@@ -834,9 +834,9 @@
       case 'oeuvreFinie': alerte(ev.nom === 'clapet' ? 'Le clapet des conduits s’est rouvert' : 'Le manège s’est arrêté'); break;
       case 'geneFaiblit': Son.jouer('gresille', 0.5, 0); alerte('Le générateur s’essouffle, dans le hall'); break;
       case 'geneCale': { const o = oreille([4.7, 4.5], 'hall'); Son.jouer('calage', 0.35 + 0.65 * o.k, o.pan); if (moi.tenu === 'souffle' || moi.tenu === 'projG' || moi.tenu === 'projD') relacher(); alerte('Le générateur a calé : allez le relancer, au fond du hall'); cacherRadio(); majMoniteur(); break; }
-      case 'orgueFaible': alerte(e.gene.cale ? 'L’orgue s’essouffle : au moniteur, sa commande marche encore' : 'L’orgue s’essouffle : remplissez-le au moniteur, caméra du bassin'); break;
+      case 'orgueFaible': if (!e.panne) alerte(e.gene.cale ? 'L’orgue s’essouffle : au moniteur, sa commande marche encore' : 'L’orgue s’essouffle : remplissez-le au moniteur, caméra du bassin'); break;
       case 'etoileColle': if (assis() && e.cam === ev.cam) Son.jouer('colle', 0.8, 0); break;
-      case 'octaveEveil': Son.jouer('eveil', assis() && e.cam === 'bassin' ? 1 : 0.55, oreille('hublot').pan); vu('bassin'); alerte('L’orgue s’est tu : Octave est en route. ' + (e.gene.cale ? 'Vite, au moniteur : le bouton marche encore' : 'Remplissez-le vite, au moniteur')); break;
+      case 'octaveEveil': Son.jouer('eveil', assis() && e.cam === 'bassin' ? 1 : 0.55, oreille('hublot').pan); vu('bassin'); alerte('L’orgue s’est tu : Octave est en route. ' + (e.panne ? '' : e.gene.cale ? 'Vite, au moniteur : le bouton marche encore' : 'Remplissez-le vite, au moniteur')); break;
       case 'octavePasse': vu('bassin'); if (moi.esp === 'cabine') { if (ev.lieu === 'vitre') Son.jouer('vitre', 1, oreille('hublot').pan); else { Son.jouer('claque', 0.5, oreille('bonde').pan); tremble(0.2); } } break;
       case 'octaveRendort': Son.jouer('baleine', 0.7, oreille('hublot').pan); vu('bassin'); alerte('L’orgue rejoue : Octave retourne dormir'); break;
       case 'prise': if (ev.id === moi.id) { Son.jouer('levier'); alerte('Rapportez-le au râtelier, sous le tableau électrique'); } break;
@@ -859,10 +859,11 @@
       case 'coquetteBouge': if (ev.noeud) Son.jouer('cliquetis', oreille('grille').pan * 0.5); vu('atelier'); break;
       case 'coquetteFuit': { const o = oreille('grille'); Son.jouer('crabe', 1, o.pan); Son.jouer('galop', 0.9, o.pan); break; }
       case 'geleeBouge': vu('bassin'); break;
-      case 'eauHaute': alerte('L’eau atteint les câbles : tout consomme davantage'); Son.jouer('refus'); break;
+      case 'eauHaute': if (!e.panne) alerte('L’eau atteint les câbles : tout consomme davantage'); Son.jouer('refus'); break;
       case 'pompeSec': alerte('La cabine est sèche'); break;
       case 'pressionVide': Son.jouer('refus'); if (moi.tenu === 'vapeur') relacher(); alerte('Plus de pression : laissez-la remonter'); break;
-      case 'panne': Son.jouer('panne'); relacher(); cacherRadio(); partie.radio = []; alerte('Plus de courant'); break;
+      case 'panne': Son.jouer('panne'); relacher(); cacherRadio(); partie.radio = []; majMoniteur(); alerte('Plus de courant : ils rentrent chez eux. Cachez-vous, ils vont revenir'); tremble(0.2); break;
+      case 'retour': Son.jouer('corne', 0.7); Son.jouer('murmure', 1, -0.4); alerte('Ils reviennent'); break;
       case 'fissure': D.fissures(ev.n); Son.jouer('fissure'); tremble(0.5); break;
       case 'releve': { const l = K.joueur(e, ev.id); if (ev.id === moi.id) { vis.sol = 1; Son.jouer('releve', 1, 0); alerte('Vous êtes de nouveau debout'); } else if (l) { Son.jouer('releve', 1, oreille([l.x, l.z], CA.espace(l.lieu)).pan); alerte(nomDe(ev.id) + ' est de nouveau debout'); } break; }
       case 'attaque': pris(ev, e); break;

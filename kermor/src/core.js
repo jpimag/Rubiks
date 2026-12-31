@@ -143,6 +143,11 @@
   // seul. Qui s'arrête plus de « repos » secondes perd du terrain.
   const MARTEAU = { gene: 24, signal: 10, etoile: 6, elan: 0.13, bonus: 0.75, chute: 0.4, repos: 0.65, perte: 0.3 };
 
+  // Batterie vide. Dans le silence, chacun rentre chez soi : « repit » secondes pour quitter la
+  // cabine et se cacher. Puis ils reviennent tous, sans hésiter, vers une écoutille grande
+  // ouverte. La vitre, elle, se fissure ; à la cinquième, la mer entre. [au moins, au hasard en plus]
+  const PANNE = { repit: 10, fissure: [12, 3], suite: [7, 3], hargne: 1.6 };
+
   // Un gardien à terre se relève si un autre reste RELEVE secondes près de lui.
   const RELEVE = 3.6;
   // Où frappe chaque pensionnaire : le gardien le plus proche est pris.
@@ -192,6 +197,7 @@
       pression: 100,
       bloquee: false, // réserve vidée : attendre qu'elle remonte
       panne: false,
+      repit: 0, // batterie vide : secondes avant qu'ils ne reviennent
       vitre: 0, // fissures pendant la panne
       prochaineFissure: 0,
       fin: null, // null | {gagne:true} | {gagne:false, par:'...'}
@@ -326,6 +332,7 @@
     if (m.tic > 0) return false;
     m.tic += qui ? TICS.plongeur : TICS[nom];
     m.de = 1 + Math.floor(s.rnd() * 20);
+    if (s.panne) return true; // plus rien ne les retient
     return m.de <= niveau(s, nom) - (malus || 0);
   }
 
@@ -336,6 +343,8 @@
     return l[Math.floor(s.rnd() * l.length)];
   }
   const flair = (n) => borne(0.34 + n * 0.022, 0, 0.78);
+  // Batterie vide, ils vont droit à la cabine ; s'ils la trouvent déserte, ils cherchent partout.
+  const piste = (s, n) => (s.panne ? (dedans(s).length ? 1 : 0.35) : flair(n));
   // Tirage pondéré : [[valeur, poids], ...]
   function tirer(s, l) {
     let x = s.rnd() * l.reduce((t, q) => t + q[1], 0);
@@ -400,7 +409,7 @@
   function perdre(s, par, ev, entree, qui) {
     if (s.fin) return;
     const l = dedans(s);
-    if (par !== 'mer' && !qui && !l.length && debout(s).length) { saccager(s, par, ev); return; }
+    if (par !== 'mer' && !qui && !l.length && debout(s).length) { if (s.panne) repartir(s, par, ev); else saccager(s, par, ev); return; }
     if (par === 'mer' || !debout(s).length) {
       s.fin = { gagne: false, par };
       ev.push({ type: 'attaque', par, id: null });
@@ -426,7 +435,7 @@
   const fauve = (s, nom) => (EQUIPE.includes(nom) ? s.equipe[EQUIPE.indexOf(nom)] : nom === 'lison' ? s.lison : nom === 'coquette' ? s.coquette : null);
   function traquer(s, nom, id, ev) {
     const m = fauve(s, nom);
-    if (!m || s.fin) return false;
+    if (!m || s.fin || (id !== null && s.repit > 0)) return false;
     const neuf = id !== null && (m.traque === null || m.traque === undefined);
     m.traque = id;
     if (id === null) m.tic = Math.max(m.tic, 2.5);
@@ -448,7 +457,7 @@
   }
   function attraper(s, nom, id, ev) {
     const j = joueur(s, id);
-    if (!j || !j.debout || j.cache || j.lieu === 'cabine' || s.fin) return false;
+    if (!j || !j.debout || j.cache || j.lieu === 'cabine' || s.fin || s.repit > 0) return false;
     perdre(s, nom, ev, null, j);
     return true;
   }
@@ -576,11 +585,8 @@
       depenser(s, consommation(s) * dt);
       if (s.batterie <= 0) {
         s.batterie = 0;
-        s.panne = true;
-        s.lampe = s.ecoutille = s.pompe = false;
-        for (const j of s.joueurs) Object.assign(j, { moniteur: false, projo: null, vapeur: false, souffle: false });
-        suivre(s);
-        s.prochaineFissure = 4 + r() * 3;
+        rentrer(s);
+        s.prochaineFissure = PANNE.fissure[0] + r() * PANNE.fissure[1];
         ev.push({ type: 'panne' });
       }
     } else {
@@ -592,9 +598,10 @@
           return ev;
         }
         ev.push({ type: 'fissure', n: s.vitre });
-        s.prochaineFissure = 3 + r() * 5;
+        s.prochaineFissure = PANNE.suite[0] + r() * PANNE.suite[1];
       }
-      return ev; // dans le noir complet, seule la mer agit
+      revenir(s, dt, ev);
+      return ev;
     }
 
     travaux(s, dt, ev);
@@ -609,6 +616,44 @@
     if (!s.fin) gelee(s, dt, ev);
     if (!s.fin) orgue(s, dt, ev);
     return ev;
+  }
+
+  // Plus de batterie : tout s'éteint, le générateur aussi, et chacun regagne sa base.
+  function rentrer(s) {
+    s.panne = true;
+    s.repit = PANNE.repit;
+    s.lampe = s.ecoutille = s.pompe = false;
+    Object.assign(s.gene, { k: 0, cale: true });
+    for (const j of s.joueurs) Object.assign(j, { moniteur: false, projo: null, vapeur: false, souffle: false, oeuvre: null, emprise: 0 });
+    suivre(s);
+    for (const a of s.equipe) Object.assign(a, { lieu: 'galerie', eveil: false, porte: 0, penche: false, coup: 0, frappes: 0, ebloui: 0, traque: null });
+    Object.assign(s.vive, { i: 0, course: 0, tic: 2 });
+    Object.assign(s.lison, { lieu: 'grotte', colere: 0, calme: 0, traque: null, tic: 1 + s.rnd() * 5 });
+    Object.assign(s.coquette, { noeud: 0, grille: 0, brulure: 0, traque: null, tic: 2 });
+    Object.assign(s.gelee, { i: 0, reste: 0, emprise: 0, tic: 2 });
+    s.octave.reste = 0;
+    Object.assign(s.orgue, { k: Math.max(s.orgue.k, 0.2), souffle: false });
+  }
+  // Le répit passé, deux scaphandriers se lèvent d'un coup, jamais le dernier sorti, et les
+  // autres se remettent en route.
+  function revenir(s, dt, ev) {
+    travaux(s, dt, ev);
+    if (s.repit > 0) {
+      s.repit -= dt;
+      if (s.repit > 0) return;
+      s.repit = 0;
+      const l = niveau(s, 'galerie') ? s.equipe.filter((a) => a.nom !== s.galerie.dernier) : [];
+      if (l.length > 2) l.splice(Math.floor(s.rnd() * l.length), 1);
+      l.forEach((a, i) => {
+        Object.assign(a, { eveil: true, tic: 0.6 + s.rnd() * 2.4 + i * 1.8 });
+        s.galerie.dernier = a.nom;
+        ev.push({ type: 'plongeurEveil', nom: a.nom });
+      });
+      ev.push({ type: 'retour' });
+    }
+    vive(s, dt, ev);
+    for (const a of s.equipe) if (!s.fin && a.eveil) ronde(s, a, dt, ev);
+    for (const f of [lison, coquette, gelee, orgue]) if (!s.fin) f(s, dt, ev);
   }
 
   // Une caméra ne gêne personne si son image est noire.
@@ -859,10 +904,10 @@
     const malus = (surveille(s, a.lieu) ? n * 0.5 : 0) - (s.pompe ? 4 : 0);
     if (!tic(s, 'galerie', dt, malus, a)) return;
     const de = a.lieu;
-    a.lieu = choisir(s, VOISINS[de], PISTES.galerie, flair(n) + (s.pompe ? 0.15 : 0));
+    a.lieu = choisir(s, VOISINS[de], PISTES.galerie, piste(s, n) + (s.pompe ? 0.15 : 0));
     ev.push({ type: 'plongeurBouge', nom, de, lieu: a.lieu });
-    if (a.lieu === 'galerie') dormir(a, ev);
-    if (a.lieu === 'porte') arriver(s, a, n, ev);
+    if (a.lieu === 'galerie' && !s.panne) dormir(a, ev);
+    if (a.lieu === 'porte') arriver(s, a, n, ev, s.panne ? 1.1 : 0);
   }
   // De retour sur son socle, il se fige : la prochaine sortie sera pour un autre.
   function dormir(a, ev) {
@@ -887,7 +932,8 @@
     }
     if (l.lieu === 'seuil') {
       // générateur calé, plus rien ne l'attire : une torche ne lui suffit pas, elle repart
-      const lum = (eclairee(s) ? 1 : 0) + (s.moniteur ? 0.8 : 0) + (s.projD ? 1.6 : 0);
+      // sans batterie, elle n'attend plus la lumière : il lui suffit que quelqu'un soit là
+      const lum = s.panne ? (dedans(s).length ? PANNE.hargne : 0) : (eclairee(s) ? 1 : 0) + (s.moniteur ? 0.8 : 0) + (s.projD ? 1.6 : 0);
       if (lum > 0) {
         l.colere += dt * lum;
         l.calme = 0;
@@ -907,7 +953,7 @@
     const malus = !eclairee(s) && !s.moniteur ? n * 0.4 : 0;
     if (!tic(s, 'lison', dt, malus)) return;
     const de = l.lieu;
-    l.lieu = choisir(s, VOISINS[de], PISTES.lison, flair(n));
+    l.lieu = choisir(s, VOISINS[de], PISTES.lison, piste(s, n));
     ev.push({ type: 'lisonBouge', de, lieu: l.lieu });
     if (l.lieu === 'seuil') {
       l.colere = l.calme = 0;
@@ -938,7 +984,7 @@
     if (!tic(s, 'coquette', dt, 0)) return;
     const issues = CONDUITS[c.noeud].filter((q) => !(s.clapet > 0 && (c.noeud === 0 || q === 0))); // le clapet ferme l'entrée de l'atelier
     if (!issues.length) return;
-    c.noeud = choisir(s, issues, LOIN, flair(n));
+    c.noeud = choisir(s, issues, LOIN, piste(s, n));
     ev.push({ type: 'coquetteBouge', noeud: c.noeud });
     if (c.noeud === 4) {
       c.grille = borne(15 - n * 0.27, 8.6, 15) * delai(s);
@@ -1048,7 +1094,7 @@
 
   root.Kermor = {
     DUREE, SALLES, EQUIPE, MAXI, ENTREE, NUITS, CONSO, TICS, VOISINS, CONDUITS, VAPEUR, VIVE, PHARE, SIGNAL, RELEVE, DEHORS, CACHETTES, ACCUS, ACCU, OEUVRES, PISTES, GENE, ORGUE, OCTAVE, ETOILES, MARTEAU, ENTREES,
-    DEPART, PAS, points, compte, EXPERIENCE, experience, create, step, bascule, tenir, asseoir, sonner, absents, RENFORT, retablir, ajouter, retirer, joueur, debout, dedans, photo,
+    DEPART, PAS, points, compte, EXPERIENCE, experience, create, step, bascule, tenir, asseoir, sonner, absents, RENFORT, PANNE, retablir, ajouter, retirer, joueur, debout, dedans, photo,
     traquer, mener, attraper, placer, prendre, brancher, cacher,
     maree, niveau, ou, avance, approche, courant, eclairee, utile, bouchee, decoller, frapper, dehors, appareils, consommation,
   };
