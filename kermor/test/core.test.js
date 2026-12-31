@@ -758,11 +758,12 @@ test('la cloche attend tout le monde, et les accumulateurs attendent la cloche',
   K.placer(s, 1, 'cabine'); assert.ok(K.sonner(s) && !s.attente); assert.strictEqual(s.accus.length, K.ACCU.nombre); assert.strictEqual(K.ACCU.gain, 15);
 });
 
-test('à plusieurs, tout se durcit ; seul, rien ne change', () => {
-  const [un, deux, quatre] = [1, 2, 4].map((n) => K.create({ nuit: 3, graine: 5, joueurs: Array.from({ length: n }, (_, id) => ({ id })) }));
-  assert.strictEqual(K.niveau(un, 'lison'), K.NUITS[2].lison); assert.ok(K.niveau(deux, 'lison') > K.niveau(un, 'lison') && K.niveau(quatre, 'lison') > K.niveau(deux, 'lison'));
+test('à plusieurs, tout se durcit, autant à deux qu’à quatre ; seul, rien ne change', () => {
+  const [un, deux, trois, quatre] = [1, 2, 3, 4].map((n) => K.create({ nuit: 3, graine: 5, joueurs: Array.from({ length: n }, (_, id) => ({ id })) }));
+  assert.strictEqual(K.niveau(un, 'lison'), K.NUITS[2].lison); assert.ok(K.niveau(deux, 'lison') > K.niveau(un, 'lison'));
   assert.ok(Math.abs(K.consommation(un) - K.CONSO.base - K.CONSO.lampe) < 1e-9 && K.consommation(deux) > K.consommation(un) * 1.15);
-  assert.ok(deux.gene.tenue < un.gene.tenue); for (const s of [un, deux]) avance(s, 5); assert.ok(deux.eau - 8 > (un.eau - 8) * 1.2);
+  assert.ok(deux.gene.tenue < un.gene.tenue); for (const s of [un, deux, trois, quatre]) avance(s, 5); assert.ok(deux.eau - 8 > (un.eau - 8) * 1.2);
+  for (const s of [trois, quatre]) { for (const n in s.niveaux) assert.strictEqual(K.niveau(s, n), K.niveau(deux, n)); assert.deepStrictEqual([s.eau, s.batterie, s.gene.tenue, s.signal.proch, K.consommation(s)], [deux.eau, deux.batterie, deux.gene.tenue, deux.signal.proch, K.consommation(deux)]); }
   // une équipe simulée de deux : la première marée se tient, la cinquième ne se gagne pas du premier coup
   const equipe = require('./equipe.js'), part = (nuit, reflexe, oubli) => { let g = 0; for (let i = 1; i <= 40; i++) if (equipe(nuit, i, 2, reflexe, oubli).fin.gagne) g++; return g / 40; };
   assert.ok(part(1, 2, 0.04) > 0.85); const m = part(5, 2, 0.04); assert.ok(m > 0.12 && m < 0.6, 'marée 5 : ' + m); assert.ok(part(6, 1.1, 0) > 0.2);
