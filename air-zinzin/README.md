@@ -20,6 +20,7 @@ Un joueur choisit **Créer un salon** et donne le code de quatre lettres ; les a
 - **Cockpit** : tout se fait sur les vrais boutons, en les regardant et en cliquant (ou en les touchant). Bandeau : radio, réponses A et B, micro, ceintures, masques, lumières, phares, essuie-glaces, klaxon, et un gros bouton rouge. Entre les sièges : gaz et frein. Tableau de bord : train et volets. Plafond : moteurs et mousse anti-feu. Manche : pilote automatique. À côté du siège : la poignée pour se lever. Le clavier ne sert qu'au manche.
 - **Micheline**, à la tour, appelle pour prévenir (orage, volcan, avion en face…) ou pour bavarder. On décroche dans le cockpit ou au téléphone rouge de la cabine. Si personne ne répond, un message résume l'alerte.
 - **Passagers** : quand on leur parle, ils disent n'importe quoi, et ça les détend.
+- **Piano** : au fond de l'avion, il calme tout le monde. La partition posée dessus (ou le bouton du menu) laisse chacun choisir un fichier son de son appareil : le piano le joue en boucle. Le fichier ne quitte pas l'appareil et reste gardé dans le navigateur.
 - **Points, réserve, boutique** : les plats sont comptés. Près du cockpit, la boutique vend repas, essence, mousse et doudous contre des points.
 - **Essence** : le réservoir se vide. Le bidon de la soute se verse dans la trappe rouge d'une aile.
 - **Pilote automatique** : il garde l'avion droit, rien de plus. Une grosse secousse le coupe.
@@ -55,6 +56,7 @@ node test/core.test.js           # les règles
 node test/core.test.js --bilan   # équipages simulés, pour régler la difficulté
 node test/gestes.js cabine       # chaque geste de la cabine, dans Chromium (Playwright)
 node test/gestes.js cockpit      # chaque bouton du cockpit
+node test/musique.js             # sa propre musique sur le piano
 node test/reseau.js claude       # deux joueurs, salon imité
 ```
 

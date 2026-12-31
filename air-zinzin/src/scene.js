@@ -223,7 +223,7 @@
       const oc = j.main + j.pl.join(); if (oc !== q.oc) { q.oc = oc; if (q.ob) c.g.remove(q.ob); q.ob = j.main === 'plateau' ? Pe.plateau(j.pl.map((i) => MENU[i])) : j.main ? Pe.objet(j.main) : null; if (q.ob) { q.ob.position.set(j.main === 'plateau' ? 0 : 0.24, j.main === 'plateau' ? 0.93 : 0.72, j.main === 'plateau' ? -0.48 : -0.42); c.g.add(q.ob); } }
     }
     for (const [k, q] of equipe) if (!la[k]) { nettoyer([q]); equipe.delete(k); }
-    if (Object.values(v.jou).some((j) => j.st === 4)) { if (t - pianoT > 3.3) { pianoT = t; Son.jouer('piano'); } }
+    if (Object.values(v.jou).some((j) => j.st === 4)) { if (!Son.air.duree && t - pianoT > 3.3) { pianoT = t; Son.jouer('piano'); } }
   }
 
   // --- accueil : l'équipage pose sur l'aile -----------------------------------------------------------------------------

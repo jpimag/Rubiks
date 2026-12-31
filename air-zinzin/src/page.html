@@ -65,11 +65,21 @@
   <div class="carte large"><h2 id="finT"></h2><p id="finS" class="chapo"></p><div id="etoiles" role="img"></div><dl id="stats"></dl><div id="avis"></div><div class="rang bas"><button type="button" id="encore" class="fort">Revoler</button><button type="button" id="finQ">Accueil</button></div><p id="finA"></p></div>
 </section>
 
+<section id="mus" class="ecran" hidden>
+  <div class="carte"><h2>Ma musique</h2>
+    <p id="musE" role="status"></p>
+    <input type="file" id="musF" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden>
+    <button type="button" id="musC" class="fort">Choisir un fichier son</button>
+    <div class="rang"><button type="button" id="musA">Écouter</button><button type="button" id="musO">Remettre l’air du jeu</button></div>
+    <p class="menu">Choisis un fichier MP3, WAV, OGG ou M4A : le piano le jouera en boucle. Le fichier ne quitte pas ton appareil. À plusieurs, chacun choisit le sien.</p>
+    <button type="button" id="musX">Fermer</button></div>
+</section>
 <section id="pause" class="ecran" hidden>
   <div class="carte large"><h2>Pause café</h2>
     <div class="rang"><button type="button" id="reprendre" class="fort">Reprendre</button><button type="button" id="abandon">Quitter le vol</button></div>
     <div class="reglages"><label>Souris et doigt<input type="range" id="oSens" min="0.3" max="2.5" step="0.1"></label><label>Volume<input type="range" id="oVol" min="0" max="1" step="0.05"></label>
       <label class="coche"><input type="checkbox" id="oInv">Manche inversé (reculer pour monter)</label><label class="coche"><input type="checkbox" id="oMus">Musique de cabine</label><label class="coche"><input type="checkbox" id="oVoix">Voix des annonces</label>
       <label>Qualité<select id="oQual"><option value="auto">Automatique</option><option value="belle">Belle</option><option value="legere">Légère</option></select></label></div>
+    <button type="button" id="bMus">La musique du piano</button>
     <div id="regles"></div></div>
 </section>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Air Zinzin</title>
-<meta name="claude:search" content="Jeu d'avion coopératif en 3D, en français, seul ou jusqu'à quatre : un joueur pilote avec les vrais boutons du cockpit, les autres servent les passagers, réparent l'aile et réaniment les évanouis. Micheline, de la tour de contrôle, appelle par radio. Passagers loufoques qui disent des bêtises, soucoupe volante, volcan, vaches volantes, pirates, atterrissage noté en étoiles. Vue à la première personne, compagnie aérienne rétro crème et corail. Co-op airplane party game, friendslop.">
+<meta name="claude:search" content="Jeu d'avion coopératif en 3D, en français, seul ou jusqu'à quatre : un joueur pilote avec les vrais boutons du cockpit, les autres servent les passagers, réparent l'aile et réaniment les évanouis. Micheline, de la tour de contrôle, appelle par radio. Passagers loufoques qui disent des bêtises, soucoupe volante, volcan, vaches volantes, pirates, piano de bord où mettre sa propre musique, atterrissage noté en étoiles. Vue à la première personne, compagnie aérienne rétro crème et corail. Co-op airplane party game, friendslop.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23ef5236'/%3E%3Cpath d='M5 13l5 1 4 4 9-1c4 0 5 2 5 3s-2 3-5 3H13C9 23 7 19 5 13z' fill='%23fffaf0'/%3E%3C/svg%3E">
 <style>
@@ -24,11 +24,12 @@ button:hover{filter:brightness(1.05)}button:active{transform:translateY(2px)}but
 .lien{background:none;min-height:36px;padding:4px 12px;text-decoration:underline;font-weight:500;align-self:center}
 input:not([type=range]):not([type=checkbox]),select{width:100%;min-height:44px;padding:8px 14px;border:2px solid #d8c7a2;border-radius:12px;background:#fff;font-size:16px;-webkit-user-select:text;user-select:text}
 .ecran{position:fixed;inset:0;display:flex;align-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;pointer-events:none}
-#fin,#pause{background:#0b151b99;justify-content:center;pointer-events:auto}
+#fin,#pause,#mus{background:#0b151b99;justify-content:center;pointer-events:auto}
 .carte{pointer-events:auto;width:min(400px,100%);margin:auto 0 auto clamp(0px,5vw,90px);padding:18px 24px 10px;border-radius:26px;background:var(--creme);box-shadow:0 0 0 5px var(--papier),0 18px 50px #0008;display:flex;flex-direction:column;gap:9px;max-height:100%;overflow:auto;scrollbar-width:thin}
 .g{display:contents}.bas{position:sticky;bottom:-10px;background:var(--creme);padding:8px 0 12px;margin-bottom:-6px}.large{width:min(620px,100%);margin:auto}
 h1,h2{margin:0;font:400 54px/.95 Shrikhand,Georgia,serif;color:var(--corail);letter-spacing:-.5px}h2{font-size:38px}
 .chapo{margin:0;line-height:1.35}label{font-weight:700;margin-bottom:-6px}
+#mus .carte,#mus .carte.large{margin:auto}#musE{margin:0;font-weight:600;overflow-wrap:anywhere}#mus .menu{margin:0;font-size:14px}#mus button:disabled{opacity:.45}
 .rang{display:flex;gap:10px}.rang>*{flex:1 1 0;min-width:0}
 .tenue{display:flex;align-items:center;justify-content:space-between;background:var(--papier);border-radius:14px;padding:4px}.tenue b{font-size:19px}.tenue button{font-size:26px;line-height:1;width:52px}
 #couleurs{display:flex;justify-content:space-between;gap:4px}#couleurs button{flex:1;max-width:40px;min-height:36px;padding:0;border-radius:50px;border:3px solid #12303b22}#couleurs [aria-checked=true]{border-color:var(--encre)}
@@ -146,12 +147,22 @@ claude-share{display:block}claude-share button{width:100%}#equipe{list-style:non
   <div class="carte large"><h2 id="finT"></h2><p id="finS" class="chapo"></p><div id="etoiles" role="img"></div><dl id="stats"></dl><div id="avis"></div><div class="rang bas"><button type="button" id="encore" class="fort">Revoler</button><button type="button" id="finQ">Accueil</button></div><p id="finA"></p></div>
 </section>
 
+<section id="mus" class="ecran" hidden>
+  <div class="carte"><h2>Ma musique</h2>
+    <p id="musE" role="status"></p>
+    <input type="file" id="musF" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden>
+    <button type="button" id="musC" class="fort">Choisir un fichier son</button>
+    <div class="rang"><button type="button" id="musA">Écouter</button><button type="button" id="musO">Remettre l’air du jeu</button></div>
+    <p class="menu">Choisis un fichier MP3, WAV, OGG ou M4A : le piano le jouera en boucle. Le fichier ne quitte pas ton appareil. À plusieurs, chacun choisit le sien.</p>
+    <button type="button" id="musX">Fermer</button></div>
+</section>
 <section id="pause" class="ecran" hidden>
   <div class="carte large"><h2>Pause café</h2>
     <div class="rang"><button type="button" id="reprendre" class="fort">Reprendre</button><button type="button" id="abandon">Quitter le vol</button></div>
     <div class="reglages"><label>Souris et doigt<input type="range" id="oSens" min="0.3" max="2.5" step="0.1"></label><label>Volume<input type="range" id="oVol" min="0" max="1" step="0.05"></label>
       <label class="coche"><input type="checkbox" id="oInv">Manche inversé (reculer pour monter)</label><label class="coche"><input type="checkbox" id="oMus">Musique de cabine</label><label class="coche"><input type="checkbox" id="oVoix">Voix des annonces</label>
       <label>Qualité<select id="oQual"><option value="auto">Automatique</option><option value="belle">Belle</option><option value="legere">Légère</option></select></label></div>
+    <button type="button" id="bMus">La musique du piano</button>
     <div id="regles"></div></div>
 </section>
 
@@ -295,7 +306,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     pa: { x: -0.85, y: 0.8, z: -10.96 }, pa2: { x: 0.85, y: 0.8, z: -10.96 }, lever: { x: -1.42, y: 0.97, z: -10.95 }, lever2: { x: 1.42, y: 0.97, z: -10.95 },
   };
   const API = { BANDEAU, BOUTONS, TELE: { x: 0, y: 1.42, z: -11.62 }, TELEPHONE: { x: -1.2, y: 1.45, z: -5.32 }, BOUTIQUE: { x: -0.67, y: [1.658, 1.488, 1.318, 1.147], z: -7.55 }, TRAPPE: { x: 3.9, z: -2.75 }, RANGS, siege, LIBRE, MEUBLES, PORTE_Z, AILE, MOTEUR, surAile, hautAile, lieu, avancer, MENU, OFFICE, OUTILS, COCKPIT,
-    PIANO: { x: 0.62, y: 0.9, z: 9.75 }, CANON: { x: 0, y: 1.1, z: 12.55 }, DISJONCTEUR: { x: -1.72, y: 1.4, z: 8.6 }, RAMPE: { x: 1.72, y: 1.3, z: 12.9 }, WC: { x: -0.7, y: 1.1, z: -6.6 }, CAGE: { x: -1.15, z: 11.7 }, YEUX: 1.62 };
+    PARTITION: { x: 1.3, y: 1.2, z: 9.75 }, PIANO: { x: 0.62, y: 0.9, z: 9.75 }, CANON: { x: 0, y: 1.1, z: 12.55 }, DISJONCTEUR: { x: -1.72, y: 1.4, z: 8.6 }, RAMPE: { x: 1.72, y: 1.3, z: 12.9 }, WC: { x: -0.7, y: 1.1, z: -6.6 }, CAGE: { x: -1.15, z: 11.7 }, YEUX: 1.62 };
   racine.Plan = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -1015,6 +1026,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function note(f, o) { if (!c) return; o = Object.assign({ t: 0, d: 0.2, v: 0.2, type: 'sine', a: 0.006, f1: 0 }, o); const t = c.currentTime + o.t, s = c.createOscillator(), g = c.createGain(); s.type = o.type; s.frequency.setValueAtTime(f, t); if (o.f1) s.frequency.exponentialRampToValueAtTime(o.f1, t + o.a + o.d); env(g, t, o.a, o.d, o.v); s.connect(g); g.connect(sortie); s.start(t); s.stop(t + o.a + o.d + 0.05); }
   function souffle(o) { if (!c) return; o = Object.assign({ t: 0, d: 0.2, v: 0.3, f: 1000, f1: 0, q: 1, type: 'bandpass', a: 0.004 }, o); const t = c.currentTime + o.t, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = bruit; s.loop = true; b.type = o.type; b.frequency.setValueAtTime(o.f, t); if (o.f1) b.frequency.exponentialRampToValueAtTime(o.f1, t + o.a + o.d); b.Q.value = o.q; env(g, t, o.a, o.d, o.v); s.connect(b); b.connect(g); g.connect(sortie); s.start(t, Math.random()); s.stop(t + o.a + o.d + 0.05); }
   function voix(f, o) { if (!c) return; o = Object.assign({ t: 0, d: 0.6, v: 0.16, f1: f, form: [800, 1200] }, o); const t = c.currentTime + o.t, s = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); s.type = 'sawtooth'; s.frequency.setValueAtTime(f, t); s.frequency.linearRampToValueAtTime(o.f1, t + o.d); l.frequency.value = 7; lg.gain.value = f * 0.035; l.connect(lg); lg.connect(s.frequency); env(g, t, 0.04, o.d, o.v); for (const q of o.form) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = q; b.Q.value = 5; s.connect(b); b.connect(g); } g.connect(sortie); s.start(t); l.start(t); s.stop(t + o.d + 0.1); l.stop(t + o.d + 0.1); }
+  // La musique du joueur : un fichier de son appareil, que le piano joue en boucle et reprend là où il s'était arrêté.
+  let air = null, src = null, gair = null, pos = 0, deb = 0, ecoute = false; const TAUX = 32000, LONG = 480; // hertz, secondes au plus
+  async function lire(octets) {
+    const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, o = new O(1, 1, TAUX), b = await new Promise((ok, non) => { const p = o.decodeAudioData(octets, ok, non); if (p && p.catch) p.catch(non); }), n = Math.min(b.length, LONG * b.sampleRate), m = o.createBuffer(1, n, b.sampleRate), d = m.getChannelData(0); if (!n) throw new Error('vide');
+    let fort = 0; for (let k = 0; k < b.numberOfChannels; k++) { const x = b.getChannelData(k); for (let i = 0; i < n; i++) d[i] += x[i] / b.numberOfChannels; } for (let i = 0; i < n; i++) if (Math.abs(d[i]) > fort) fort = Math.abs(d[i]); if (fort < 0.001) throw new Error('silence'); const k = 0.95 / fort; for (let i = 0; i < n; i++) d[i] *= k; return m;
+  }
+  function jouerAir(v) { // v : volume voulu, 0 pour arrêter
+    if (!c) return; if (v > 0 && air) { if (!src) { src = c.createBufferSource(); src.buffer = air; src.loop = true; gair = c.createGain(); gair.gain.value = 0; src.connect(gair); gair.connect(sortie); src.start(0, pos % air.duration); deb = c.currentTime; } gair.gain.setTargetAtTime(v, c.currentTime, 0.06); }
+    else if (src) { if (air) pos = (pos + c.currentTime - deb) % air.duration; gair.gain.setTargetAtTime(0, c.currentTime, 0.06); src.stop(c.currentTime + 0.4); src = gair = null; }
+  }
   const S = {
     clic: () => { note(1500, { d: 0.03, v: 0.1, type: 'square' }); note(700, { t: 0.03, d: 0.03, v: 0.08, type: 'square' }); }, ding: () => { note(1046, { d: 1.1, v: 0.16 }); note(784, { t: 0.32, d: 1.2, v: 0.16 }); }, ding1: () => note(988, { d: 1, v: 0.14 }),
     miam: () => { for (let i = 0; i < 3; i++) souffle({ t: i * 0.13, d: 0.06, f: 1900 - i * 300, v: 0.3, q: 2 }); note(660, { t: 0.4, d: 0.12, v: 0.12 }); note(990, { t: 0.5, d: 0.2, v: 0.12 }); }, beurk: () => { voix(170, { d: 0.5, f1: 110, form: [500, 900] }); souffle({ t: 0.35, d: 0.15, f: 500, v: 0.5 }); },
@@ -1040,8 +1061,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const parler = (t, o) => { if (!c || muet) return; let v = 0; try { v = S.parole && window.speechSynthesis ? speechSynthesis.getVoices().length : 0; } catch (e) { v = 0; } if (v) dire(t, o); else S.babil({ n: t.length, f: 210 * (o.pitch || 1) }); };
   window.Son = {
     parler, ouvrir, existe: (n) => !!S[n], jouer: (n, a) => { if (c && !muet && S[n]) S[n](a); }, dire, get muet() { return muet; }, regler(v, m) { vol = v; muet = m; S.parole = window.Son.voix !== false; if (sortie) sortie.gain.value = m ? 0 : v; }, voix: true,
-    // e : { gaz, v, turb, ouvert, pluie, dehors, musique, elec }
-    suivre(e) { if (!boucles) return; const t = c.currentTime, b = boucles, r = (p, v) => p.setTargetAtTime(v, t, 0.25); r(b.mot.gain, (e.dehors ? 0.2 : 0.085) * (e.puis === undefined ? 1 : e.puis)); b.os.forEach((o, i) => r(o.frequency, [54, 54.7, 108.4][i] * (0.72 + e.gaz * 0.22 + e.v / 1600))); r(b.fl.frequency, e.dehors ? 900 : 300 + e.gaz * 90); r(b.vent.g.gain, (e.dehors ? 0.32 : e.ouvert ? 0.26 : 0.035) * Math.min(1, e.v / 300)); r(b.vent.b.frequency, 300 + e.v * 1.5); r(b.grave.g.gain, 0.12 + e.turb * 0.9); r(b.pluie.g.gain, e.pluie * 0.07); vm = e.musique; musique(); },
+    air: { get duree() { return air ? air.duration : 0; }, get joue() { return !!src; }, get ecoute() { return ecoute; }, async charger(octets) { const m = await lire(octets); jouerAir(0); air = m; pos = 0; return m.duration; }, oter() { jouerAir(0); air = null; pos = 0; ecoute = false; }, ecouter(o) { ecoute = !!(o && air); } },
+    // e : { gaz, v, turb, ouvert, pluie, dehors, musique, piano }
+    suivre(e) { if (!boucles) return; const t = c.currentTime, b = boucles, r = (p, v) => p.setTargetAtTime(v, t, 0.25); r(b.mot.gain, (e.dehors ? 0.2 : 0.085) * (e.puis === undefined ? 1 : e.puis)); b.os.forEach((o, i) => r(o.frequency, [54, 54.7, 108.4][i] * (0.72 + e.gaz * 0.22 + e.v / 1600))); r(b.fl.frequency, e.dehors ? 900 : 300 + e.gaz * 90); r(b.vent.g.gain, (e.dehors ? 0.32 : e.ouvert ? 0.26 : 0.035) * Math.min(1, e.v / 300)); r(b.vent.b.frequency, 300 + e.v * 1.5); r(b.grave.g.gain, 0.12 + e.turb * 0.9); r(b.pluie.g.gain, e.pluie * 0.07); jouerAir(ecoute ? 0.7 : e.piano || 0); vm = src ? 0 : e.musique; musique(); },
   };
   S.parole = true;
 })();
@@ -1375,6 +1397,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (let i = 0; i < 5; i++) Ma.mettre(F.ronde(0.5, 0.5, 0.5, 0.02), i % 2 ? '#a26a3b' : '#8d5a30', { p: [-1.98 + (i % 2) * 0.05, 0.25 + (i > 2 ? 0.5 : 0), 13.05 + (i % 3) * 0.35 - 0.2], r: [0, de() * 0.4, 0] });
     // piano
     { const m = new T.Matrix4().makeRotationY(-Math.PI / 2).setPosition(1.35, 0, 9.75); P.dans(m, () => { P.mettre(F.extrude('piano', () => { const s = new T.Shape(); s.moveTo(-0.7, 0.55); s.lineTo(0.7, 0.55); s.lineTo(0.7, -0.05); s.bezierCurveTo(0.7, -0.6, 0.15, -0.3, 0.0, -0.75); s.bezierCurveTo(-0.1, -1.0, -0.7, -1.0, -0.7, -0.7); s.closePath(); return s; }, 0.24, 0.02), '#15141b', { p: [0, 0.78, 0], r: [-Math.PI / 2, 0, Math.PI] }).mettre(F.boite(1.3, 0.04, 0.2), '#fbf7ee', { p: [0, 0.86, 0.62] }); for (let i = 0; i < 13; i++) if (i % 7 !== 2 && i % 7 !== 6) P.mettre(F.boite(0.05, 0.04, 0.11), '#111', { p: [-0.55 + i * 0.092, 0.885, 0.58] }); for (const [a, b] of [[-0.6, -0.4], [0.6, -0.4], [-0.45, 0.6]]) P.mettre(F.cyl(0.05, 0.035, 0.68, 10), '#15141b', { p: [a, 0.34, -b] }); }); }
+    { const p = panneau(image(320, 224, (x, l, h) => { // la partition « Ma musique »
+      x.fillStyle = '#fffdf4'; x.fillRect(0, 0, l, h); x.strokeStyle = '#8b8577'; x.lineWidth = 2; for (const y0 of [98, 164]) for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(18, y0 + i * 9); x.lineTo(l - 18, y0 + i * 9); x.stroke(); }
+      x.fillStyle = '#ef5236'; x.font = '900 42px Rubik'; x.textAlign = 'center'; x.fillText('MA MUSIQUE', l / 2, 60, l - 24); x.fillStyle = x.strokeStyle = '#17262f'; x.lineWidth = 4; for (let i = 0; i < 14; i++) { const a = 36 + (i % 7) * 41, b = (i < 7 ? 102 : 168) + ((i * 5) % 7) * 4.5; x.beginPath(); x.ellipse(a, b, 8, 6, -0.4, 0, 7); x.fill(); x.beginPath(); x.moveTo(a + 7, b); x.lineTo(a + 7, b - 30); x.stroke(); } }), 0.46, 0.32, { eclaire: true }); p.position.set(Plan.PARTITION.x, Plan.PARTITION.y, Plan.PARTITION.z); p.rotation.set(0, -Math.PI / 2, 0); p.rotateX(-0.22); G.add(p); P.mettre(F.boite(0.05, 0.03, 0.56), '#15141b', { p: [Plan.PARTITION.x + 0.02, Plan.PARTITION.y - 0.165, Plan.PARTITION.z] }); }
     // cage du crocodile
     for (let i = 0; i <= 6; i++) for (const x of [-1.62, -0.7]) Me.mettre(F.cyl(0.018, 0.018, 0.9, 6), '#5a5963', { p: [x, 0.45, 10.95 + i * 0.25] }); for (let i = 0; i <= 4; i++) for (const z of [10.95, 12.45]) if (z < 11 ? i !== 9 : 1) Me.mettre(F.cyl(0.018, 0.018, 0.9, 6), '#5a5963', { p: [-1.62 + i * 0.23, 0.45, z] }); for (const y of [0.03, 0.9]) for (const x of [-1.62, -0.7]) Me.mettre(F.boite(0.05, 0.05, 1.55), '#5a5963', { p: [x, y, 11.7] }); for (const y of [0.03, 0.9]) for (const z of [10.95, 12.45]) Me.mettre(F.boite(0.95, 0.05, 0.05), '#5a5963', { p: [-1.16, y, z] });
     { const p = panneau(texte('NE PAS\nNOURRIR', { l: 256, h: 160, police: '900 54px Rubik', coul: '#1b1c22', fond: '#ffc83a', inter: 62 }), 0.44, 0.27, { eclaire: true }); p.position.set(-0.66, 0.6, 11.7); p.rotation.y = Math.PI / 2; G.add(p); }
@@ -2065,7 +2090,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 <h3>Au manche</h3><p class="l">Tout est dans le cockpit, comme dans un vrai avion : regarde un bouton et <b>clique</b> (au doigt, touche-le). Le clavier ne sert qu’au manche : <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd>.</p>
 <p><b>Bandeau du haut</b> : radio, réponses A et B, micro, ceintures, masques, lumières, phares, essuie-glaces, klaxon</p><p><b>Entre les sièges</b> : gaz BAS, MOYEN, HAUT, et le frein</p><p><b>Tableau de bord</b> : leviers du train et des volets</p><p><b>Au plafond</b> : moteurs 1 et 2, mousse anti-feu 1 et 2</p><p><b>Sur le manche</b> : le robot du pilote automatique</p><p><b>À côté du siège</b> : la poignée pour se lever</p><p class="l">Et un gros bouton rouge. Ne pas y toucher.</p>
 <h3>Dans l’avion</h3><p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : marcher, <kbd>Maj</kbd> : courir</p><p><kbd>E</kbd> ou clic : utiliser, parler (maintenir si un cercle se remplit)</p><p><kbd>X</kbd> porter un passager</p><p><kbd>F</kbd> baffe</p><p><kbd>R</kbd> poser</p><p><kbd>T</kbd> écrire aux autres</p>
-<h3>Les passagers</h3><p class="l">Parle-leur : ça les détend, et ils racontent n’importe quoi. La bulle montre le plat voulu : prends-le à la cantine et donne-le. La réserve n’est pas infinie : la boutique, à la sortie du cockpit, vend des caisses de repas contre des points.</p><p class="l">À zéro de bonheur, c’est le coma : réanime vite, trois fois plus vite avec le défibrillateur. Trop tard, il devient fantôme.</p><p class="l">La turbulence les angoisse. Gaz bas, ceintures, un mot gentil ou une bonne baffe.</p><p class="l">Au-dessus de 12 000 pieds, l’air manque : baisse les masques, pose-les sur chacun, et prends le tien dans un casier O₂ du cockpit.</p>
+<h3>Les passagers</h3><p class="l">Parle-leur : ça les détend, et ils racontent n’importe quoi. La bulle montre le plat voulu : prends-le à la cantine et donne-le. La réserve n’est pas infinie : la boutique, à la sortie du cockpit, vend des caisses de repas contre des points.</p><p class="l">À zéro de bonheur, c’est le coma : réanime vite, trois fois plus vite avec le défibrillateur. Trop tard, il devient fantôme.</p><p class="l">La turbulence les angoisse. Gaz bas, ceintures, un mot gentil ou une bonne baffe.</p><p class="l">Le piano, au fond de l’avion, calme tout le monde. Clique sur la partition posée dessus pour qu’il joue ta musique, depuis un fichier son de ton appareil.</p><p class="l">Au-dessus de 12 000 pieds, l’air manque : baisse les masques, pose-les sur chacun, et prends le tien dans un casier O₂ du cockpit.</p>
 <h3>Micheline, à la tour</h3><p class="l">Elle appelle pour prévenir… ou pour bavarder. Décroche avec le bouton RADIO du cockpit, ou au téléphone rouge à l’entrée de la cabine. Réponds avec les boutons A et B.</p>
 <h3>Quand ça tourne mal</h3><p class="l"><b>Soucoupe</b> : retiens le passager par les pieds, ou fais virer l’avion très fort. <b>Volcan</b> : éteins les pierres brûlantes… ou grilles-y un burger. <b>Vaches, oiseaux, avion en face</b> : klaxonne. <b>Bouton qui grille</b> : répare-le avec la clé, au fond du cockpit. <b>Essence basse</b> : prends le bidon dans la soute et verse-le sur l’aile.</p>
 <h3>Atterrir</h3><p class="l">Passe dans les anneaux : gaz bas, train sorti, volets sortis. Près du sol, lève doucement le nez pour toucher à moins de 260 pieds par minute. Puis tire le frein.</p>`;
@@ -2299,7 +2324,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const oc = j.main + j.pl.join(); if (oc !== q.oc) { q.oc = oc; if (q.ob) c.g.remove(q.ob); q.ob = j.main === 'plateau' ? Pe.plateau(j.pl.map((i) => MENU[i])) : j.main ? Pe.objet(j.main) : null; if (q.ob) { q.ob.position.set(j.main === 'plateau' ? 0 : 0.24, j.main === 'plateau' ? 0.93 : 0.72, j.main === 'plateau' ? -0.48 : -0.42); c.g.add(q.ob); } }
     }
     for (const [k, q] of equipe) if (!la[k]) { nettoyer([q]); equipe.delete(k); }
-    if (Object.values(v.jou).some((j) => j.st === 4)) { if (t - pianoT > 3.3) { pianoT = t; Son.jouer('piano'); } }
+    if (Object.values(v.jou).some((j) => j.st === 4)) { if (!Son.air.duree && t - pianoT > 3.3) { pianoT = t; Son.jouer('piano'); } }
   }
 
   // --- accueil : l'équipage pose sur l'aile -----------------------------------------------------------------------------
@@ -2428,6 +2453,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const un = (i) => Tx.UN[window.Regles.MENU[i]];
   function cibles() {
     const v = E.vol, j = moi(), a = v.av, l = [], mt = (x, y, z, r, dm, txt, f, duree, o) => l.push(Object.assign({ x, y, z, r, dm, txt, f, duree: duree || 0 }, o)), ag = (...q) => () => E.agir(...q), pilote = J.st === 1 || J.st === 2, enVol = v.phase === PHASE.VOL;
+    if (J.z > 6 && J.st !== 3) mt(Plan.PARTITION.x, Plan.PARTITION.y, Plan.PARTITION.z, 0.2, 2.3, 'Ma musique : choisir ce que joue le piano', () => J.surMusique(), 0, { prio: -0.35 });
     if (J.st >= 3) return l; const rad = v.radio, cause = rad && rad.q === 'papote' && (rad.e === 1 || rad.e === 2), pap = cause && Pa.papote(rad.i);
     // Un bouton du cockpit : on appuie, il s'enfonce ; grillé, il fait des étincelles tant qu'on n'a pas pris la clé.
     const cock = (n, r, txt, f, o) => { const p = B[n], casse = v.hs.includes(n), cle = j.main === 'cle', nomB = Tx.BOUTONS[n]; if (casse && cle) mt(p.x, p.y, p.z, r * 1.5, 2.6, 'Réparer : ' + nomB, ag('reparer', n), 1.5, { b: n, prio: -0.3 }); else mt(p.x, p.y, p.z, r, 2.6, casse ? `${nomB} : grillé ! (clé, au fond du cockpit)` : txt, f && (() => { S.presser(n); f(); }), 0, Object.assign({ b: n }, o)); };
@@ -2482,7 +2508,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   let tenue = 0, bloque = false, dernier = null, repos = 0;
   // Un doigt (ou un clic sans capture) posé directement sur quelque chose : on l'utilise.
   J.toucher = (px, py) => {
-    const v = E.vol, j = moi(); if (!v || !j || !J.actif || j.ev || J.sonne || J.chute || J.st >= 3 || v.phase >= PHASE.FINI) return false; const c = choisir(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2); if (!c) return false; if (!c.f) { J.surDire(c.txt); return true; }
+    const v = E.vol, j = moi(); if (!v || !j || !J.actif || j.ev || J.sonne || J.chute || J.st === 3 || v.phase >= PHASE.FINI) return false; const c = choisir(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2); if (!c) return false; if (!c.f) { J.surDire(c.txt); return true; }
     if (!c.duree && !c.rep) { c.f(); return true; } const o = S.rayon({}), x = c.x - o.x, y = c.y - o.y, z = c.z - o.z; J.yaw = Math.atan2(-x, -z); J.pitch = borner(Math.atan2(y, Math.hypot(x, z)), -1.45, 1.4); pousse.auto = performance.now() + (c.duree ? c.duree * 1000 + 700 : 900); return true;
   };
   J.utiliser = (dt) => {
@@ -2563,11 +2589,26 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     addEventListener('resize', () => S.taille()); addEventListener('orientationchange', () => setTimeout(S.taille, 250)); document.addEventListener('visibilitychange', () => { if (document.hidden) J.lacher(); else Son.ouvrir(); }); addEventListener('pointerdown', () => Son.ouvrir());
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && enJeu() && !J.tactile && !pause && !tape && document.hasFocus() && !fini()) ouvrirPause(true); });
     J.surRaccourci = (e) => { const k = (e.key || '').toLowerCase(); if (e.key === 'Escape' && E.mode === 'jeu' && !fini()) { ouvrirPause(!pause); return true; } if (k === 't' && enJeu() && !pause && E.net) { e.preventDefault(); ecrire(true); return true; } return false; };
-    $('tchat').onsubmit = (e) => { e.preventDefault(); E.parler($('tchatT').value); ecrire(false); }; $('tchatT').addEventListener('keydown', (e) => { if (e.key === 'Escape') ecrire(false); e.stopPropagation(); }); doigts(); J.brancher($('vue'));
+    $('tchat').onsubmit = (e) => { e.preventDefault(); E.parler($('tchatT').value); ecrire(false); }; $('tchatT').addEventListener('keydown', (e) => { if (e.key === 'Escape') ecrire(false); e.stopPropagation(); }); doigts(); musique(); J.brancher($('vue'));
   }
   let tape = false; const ecrire = (o) => { tape = o; $('tchat').hidden = !o; $('tchatT').value = ''; if (o) { J.lacher(); $('tchatT').focus(); } else { $('tchatT').blur(); if (!J.tactile) J.capter(); } };
   const fini = () => E.vol && E.vol.phase >= PHASE.FINI, enJeu = () => E.mode === 'jeu' && E.vol && !fini();
-  function ouvrirPause(o) { pause = o; $('pause').hidden = !o; $('abandon').hidden = !enJeu(); $('reprendre').textContent = enJeu() ? 'Reprendre' : 'Fermer'; if (o) J.lacher(); E.pause(o); }
+  // --- la musique du piano : un fichier du joueur, gardé dans son navigateur --------------------------------------------------
+  const casier = (mode, f) => new Promise((ok, non) => { try { const q = indexedDB.open('air-zinzin', 1); q.onupgradeneeded = () => q.result.createObjectStore('sons'); q.onerror = non; q.onsuccess = () => { const b = q.result, r = f(b.transaction('sons', mode).objectStore('sons')); r.onsuccess = () => { ok(r.result); b.close(); }; r.onerror = (e) => { non(e); b.close(); }; }; } catch (e) { non(e); } });
+  let airNom = '', airDit = ''; const duree = (s) => Math.floor(s / 60) + ' min ' + String(Math.floor(s % 60)).padStart(2, '0') + ' s';
+  function montrerMus() { const d = Son.air.duree; $('musE').textContent = insec(airDit || (d ? `Le piano joue : ${airNom} (${duree(d).replace(/ /g, '\u00a0')})` : 'Le piano joue l’air du jeu.')); $('musA').disabled = $('musO').disabled = !d; $('musA').textContent = Son.air.ecoute ? 'Arrêter' : 'Écouter'; }
+  function ouvrirMus(o) { if (o) ouvrirPause(false); pause = o; $('mus').hidden = !o; airDit = ''; Son.air.ecouter(false); if (o) { Son.ouvrir(); J.lacher(); montrerMus(); } E.pause(o); }
+  async function prendreAir(nom, octets, garde) {
+    airDit = 'Je lis le fichier…'; montrerMus(); const copie = garde && octets.slice(0); try { await Son.air.charger(octets); airNom = nom.replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 80); airDit = ''; } catch (e) { airDit = 'Je n’arrive pas à lire ce fichier. Essaie un MP3 ou un WAV.'; montrerMus(); return; }
+    if (copie) { try { await casier('readwrite', (s) => s.put({ nom, octets: copie }, 'piano')); } catch (e) { airDit = `Le piano joue : ${airNom}. Je ne peux pas le garder ici : il faudra le remettre la prochaine fois.`; } } montrerMus();
+  }
+  function musique() {
+    J.surMusique = () => ouvrirMus(true); $('bMus').onclick = () => ouvrirMus(true); $('musC').onclick = () => $('musF').click(); $('musX').onclick = () => { ouvrirMus(false); if (enJeu()) J.capter(); };
+    $('musF').onchange = async () => { const f = $('musF').files[0]; $('musF').value = ''; if (!f) return; if (f.size > 40e6) { airDit = 'Ce fichier est trop gros : 40 Mo au plus.'; montrerMus(); return; } let o; try { o = await f.arrayBuffer(); } catch (e) { o = new ArrayBuffer(0); } prendreAir(f.name, o, true); };
+    $('musA').onclick = () => { Son.ouvrir(); Son.air.ecouter(!Son.air.ecoute); montrerMus(); }; $('musO').onclick = () => { Son.air.oter(); airNom = airDit = ''; casier('readwrite', (s) => s.delete('piano')).catch(() => {}); montrerMus(); };
+    casier('readonly', (s) => s.get('piano')).then((r) => { if (r && r.octets && !Son.air.duree) return prendreAir(String(r.nom), r.octets, false); }).catch(() => {});
+  }
+  function ouvrirPause(o) { if (!$('mus').hidden) { $('mus').hidden = true; Son.air.ecouter(false); } pause = o; $('pause').hidden = !o; $('abandon').hidden = !enJeu(); $('reprendre').textContent = enJeu() ? 'Reprendre' : 'Fermer'; if (o) J.lacher(); E.pause(o); }
 
   function montrer() { // affiche le bon écran
     const m = E.mode, jeu = m === 'jeu' && E.vol; $('accueil').hidden = m !== 'accueil'; $('salon').hidden = !(m === 'salon' || m === 'attente'); $('attente').hidden = m !== 'attente'; $('pret').hidden = m !== 'salon'; $('hud').hidden = !jeu || !!fini(); if (!jeu) { $('fin').hidden = true; finVu = false; }
@@ -2628,7 +2669,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const pil = J.st === 1 || J.st === 2; document.body.classList.toggle('pil', pil); $('cadrans').hidden = !pil; if (pil) { $('cV').textContent = Math.round(a.v); $('cA').textContent = nb(Math.round(a.alt / 10) * 10); $('cA').style.color = a.alt > 12000 ? '#ff6a52' : ''; $('cM').textContent = (a.vs < -0.4 ? '−' : '+') + nb(Math.abs(Math.round(a.vs * 60 / 50) * 50)); $('cG').innerHTML = [0, 1, 2].map((i) => `<i style="display:inline-block;margin-left:4px;height:${[12, 19, 27][i]}px;background:${i <= a.gaz ? ['#ffe01f', '#35ff3a', '#ff2a1a'][a.gaz] : '#05070d'}"></i>`).join(''); }
     const od = pil ? ordres(v, a, ap) : [], cO = JSON.stringify(od); if (cO !== cleO) { cleO = cO; $('ordres').innerHTML = od.slice(0, 3).map(([t, c]) => `<span class="${c || ''}">${t}</span>`).join(''); }
     if (J.tactile) { $('doigts').hidden = false; $('dAct').hidden = pil; $('dZoom').hidden = !pil; $('dZoom').classList.toggle('on', J.loupe); $('dPoser').hidden = pil || !(j && (j.main || j.po >= 0 || J.st)); $('dPoser').textContent = J.st ? 'Se lever' : 'Poser'; $('dBaffe').hidden = !!J.st; const s = J.cible && J.cible.second; $('dPorter').hidden = !s; if (s) $('dPorter').textContent = s.txt; $('dAct').textContent = J.st === 3 ? 'Tirer' : 'Agir'; }
-    const mode = J.st === 1 || J.st === 2 ? 'p' : J.st ? 's' + J.st : 'c'; if (mode !== cleA) { cleA = mode; const K = (k, t) => `<span><kbd>${k}</kbd> ${t}</span>`; $('aide').innerHTML = mode === 'p' ? K('↑↓←→', 'manche') + K('Souris', 'regarder') + K('Clic', 'appuyer sur un bouton') + K('Clic droit', 'zoom') : mode === 'c' ? K('ZQSD', 'marcher') + K('Maj', 'courir') + K('E', 'agir, parler') + K('X', 'porter') + K('F', 'baffe') + K('R', 'poser') + (E.net ? K('T', 'écrire') : '') : K('E', J.st === 3 ? 'tirer' : 'jouer') + K('R', 'se lever'); }
+    const mode = J.st === 1 || J.st === 2 ? 'p' : J.st ? 's' + J.st : 'c'; if (mode !== cleA) { cleA = mode; const K = (k, t) => `<span><kbd>${k}</kbd> ${t}</span>`; $('aide').innerHTML = mode === 'p' ? K('↑↓←→', 'manche') + K('Souris', 'regarder') + K('Clic', 'appuyer sur un bouton') + K('Clic droit', 'zoom') : mode === 'c' ? K('ZQSD', 'marcher') + K('Maj', 'courir') + K('E', 'agir, parler') + K('X', 'porter') + K('F', 'baffe') + K('R', 'poser') + (E.net ? K('T', 'écrire') : '') : K('E', J.st === 3 ? 'tirer' : 'changer de musique') + K('R', 'se lever'); }
     const co = conseil(v, a, j, ap); if (co !== cleC) { cleC = co; $('conseil').textContent = insec(co); } S.guide = J.guide; const vg = pil ? S.versGuide() : null, fl2 = $('versla'); fl2.hidden = vg === null; if (vg !== null) { fl2.style.left = 50 + Math.cos(vg) * 38 + '%'; fl2.style.top = 52 - Math.sin(vg) * 26 + '%'; fl2.style.transform = `rotate(${-vg}rad)`; } const bas = Math.round($('haut').getBoundingClientRect().bottom + 8); if (bas !== hud.bas) { hud.bas = bas; $('hud').style.setProperty('--bas', bas + 'px'); }
   }
   const jauge = (id, k, vu) => { const e = $(id); e.hidden = !vu; if (vu) e.querySelector('b').style.transform = `scaleX(${borner(k, 0, 1)})`; };
@@ -2695,7 +2736,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (jeu && !f) { J.bouger(oeil.pause ? 0 : dt, t); J.utiliser(Math.min(0.5, ms / 1000)); J.oeil(oeil, t); } else if (jeu) { finT += dt; camFilm('fin', finT, v); if (finT > (v.phase === PHASE.CRASH ? 2.6 : 1.8) && !finVu) finir(v); } else { v.av.z += 330 * 0.447 * dt; v.av.rol = Math.sin(t * 0.3) * 4; camFilm('accueil', t, v); }
     Object.assign(oeil, { st: J.st, assis: J.st > 0, manche: J.manche, geste: J.geste, coup: J.coup, marche: J.marche, pas: J.pas, zoom: jeu ? J.zoom : p2() }); S.image(dt, t, v, oeil); if (ms < 400) S.mesurer(ms);
     const j = jeu && v.jou[E.K]; if (j) ombre(j, v); if (n - tE > (S.leger ? 110 : 66)) { tE = n; if (jeu) S.ecrans(v, t); } if (n - tH > 90) { tH = n; if (jeu && !f) hud(v); if (E.mode === 'salon') listeEquipe(); }
-    const a = v.av; Son.suivre({ gaz: jeu ? (f ? 0 : a.gaz) : 0.6, v: a.v * (jeu ? 1 : 0.6), turb: a.turb, ouvert: a.portes[0] || a.portes[1] || a.portes[2] || v.trous.length > 0, pluie: jeu && v.zones.some((q) => q.t === 'orage' && v.dedans(q)) ? 1 : 0, dehors: jeu ? J.dehors || J.chute > 0 : 0.5, puis: f ? 0.15 : jeu ? 1 : 0.35, musique: R.mus && !(jeu && (pause || f)) ? (jeu ? (J.z > -8.4 ? 0.55 : 0.2) : 0.8) : 0 });
+    const a = v.av; Son.suivre({ gaz: jeu ? (f ? 0 : a.gaz) : 0.6, v: a.v * (jeu ? 1 : 0.6), turb: a.turb, ouvert: a.portes[0] || a.portes[1] || a.portes[2] || v.trous.length > 0, pluie: jeu && v.zones.some((q) => q.t === 'orage' && v.dedans(q)) ? 1 : 0, dehors: jeu ? J.dehors || J.chute > 0 : 0.5, puis: f ? 0.15 : jeu ? 1 : 0.35, piano: jeu && !f && !oeil.pause && Object.values(v.jou).some((q) => q.st === 4) ? (J.z > -8.4 ? 0.75 : 0.35) : 0, musique: R.mus && !(jeu && (pause || f)) ? (jeu ? (J.z > -8.4 ? 0.55 : 0.2) : 0.8) : 0 });
   }
   const p2 = () => (innerWidth < innerHeight ? -14 : -18);
   let om = ''; function ombre(j, v) { const f = v.phase >= PHASE.FINI ? 0 : j.ev ? 0.94 : borner(1 - j.o2 * 1.35, 0, 0.8), g = v.gel > 0 ? 0.25 : 0, s = f ? `radial-gradient(circle at 50% 50%, rgba(5,8,22,${f * f}) ${Math.round(60 - f * 50)}%, rgba(5,8,22,${Math.min(1, f * 1.2)}) 100%)` : g ? 'radial-gradient(circle, rgba(120,190,255,0) 45%, rgba(120,190,255,.35))' : ''; if (s !== om) { om = s; $('voile').style.backgroundImage = s; } if (voile < 0.01 && s) $('voile').style.backgroundImage = s; }

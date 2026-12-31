@@ -14,7 +14,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>Air Zinzin</title>
-<meta name="claude:search" content="Jeu d'avion coopératif en 3D, en français, seul ou jusqu'à quatre : un joueur pilote avec les vrais boutons du cockpit, les autres servent les passagers, réparent l'aile et réaniment les évanouis. Micheline, de la tour de contrôle, appelle par radio. Passagers loufoques qui disent des bêtises, soucoupe volante, volcan, vaches volantes, pirates, atterrissage noté en étoiles. Vue à la première personne, compagnie aérienne rétro crème et corail. Co-op airplane party game, friendslop.">
+<meta name="claude:search" content="Jeu d'avion coopératif en 3D, en français, seul ou jusqu'à quatre : un joueur pilote avec les vrais boutons du cockpit, les autres servent les passagers, réparent l'aile et réaniment les évanouis. Micheline, de la tour de contrôle, appelle par radio. Passagers loufoques qui disent des bêtises, soucoupe volante, volcan, vaches volantes, pirates, piano de bord où mettre sa propre musique, atterrissage noté en étoiles. Vue à la première personne, compagnie aérienne rétro crème et corail. Co-op airplane party game, friendslop.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23ef5236'/%3E%3Cpath d='M5 13l5 1 4 4 9-1c4 0 5 2 5 3s-2 3-5 3H13C9 23 7 19 5 13z' fill='%23fffaf0'/%3E%3C/svg%3E">
 <style>

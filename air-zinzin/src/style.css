@@ -11,11 +11,12 @@ button:hover{filter:brightness(1.05)}button:active{transform:translateY(2px)}but
 .lien{background:none;min-height:36px;padding:4px 12px;text-decoration:underline;font-weight:500;align-self:center}
 input:not([type=range]):not([type=checkbox]),select{width:100%;min-height:44px;padding:8px 14px;border:2px solid #d8c7a2;border-radius:12px;background:#fff;font-size:16px;-webkit-user-select:text;user-select:text}
 .ecran{position:fixed;inset:0;display:flex;align-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;pointer-events:none}
-#fin,#pause{background:#0b151b99;justify-content:center;pointer-events:auto}
+#fin,#pause,#mus{background:#0b151b99;justify-content:center;pointer-events:auto}
 .carte{pointer-events:auto;width:min(400px,100%);margin:auto 0 auto clamp(0px,5vw,90px);padding:18px 24px 10px;border-radius:26px;background:var(--creme);box-shadow:0 0 0 5px var(--papier),0 18px 50px #0008;display:flex;flex-direction:column;gap:9px;max-height:100%;overflow:auto;scrollbar-width:thin}
 .g{display:contents}.bas{position:sticky;bottom:-10px;background:var(--creme);padding:8px 0 12px;margin-bottom:-6px}.large{width:min(620px,100%);margin:auto}
 h1,h2{margin:0;font:400 54px/.95 Shrikhand,Georgia,serif;color:var(--corail);letter-spacing:-.5px}h2{font-size:38px}
 .chapo{margin:0;line-height:1.35}label{font-weight:700;margin-bottom:-6px}
+#mus .carte,#mus .carte.large{margin:auto}#musE{margin:0;font-weight:600;overflow-wrap:anywhere}#mus .menu{margin:0;font-size:14px}#mus button:disabled{opacity:.45}
 .rang{display:flex;gap:10px}.rang>*{flex:1 1 0;min-width:0}
 .tenue{display:flex;align-items:center;justify-content:space-between;background:var(--papier);border-radius:14px;padding:4px}.tenue b{font-size:19px}.tenue button{font-size:26px;line-height:1;width:52px}
 #couleurs{display:flex;justify-content:space-between;gap:4px}#couleurs button{flex:1;max-width:40px;min-height:36px;padding:0;border-radius:50px;border:3px solid #12303b22}#couleurs [aria-checked=true]{border-color:var(--encre)}

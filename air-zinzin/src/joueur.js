@@ -53,6 +53,7 @@
   const un = (i) => Tx.UN[window.Regles.MENU[i]];
   function cibles() {
     const v = E.vol, j = moi(), a = v.av, l = [], mt = (x, y, z, r, dm, txt, f, duree, o) => l.push(Object.assign({ x, y, z, r, dm, txt, f, duree: duree || 0 }, o)), ag = (...q) => () => E.agir(...q), pilote = J.st === 1 || J.st === 2, enVol = v.phase === PHASE.VOL;
+    if (J.z > 6 && J.st !== 3) mt(Plan.PARTITION.x, Plan.PARTITION.y, Plan.PARTITION.z, 0.2, 2.3, 'Ma musique : choisir ce que joue le piano', () => J.surMusique(), 0, { prio: -0.35 });
     if (J.st >= 3) return l; const rad = v.radio, cause = rad && rad.q === 'papote' && (rad.e === 1 || rad.e === 2), pap = cause && Pa.papote(rad.i);
     // Un bouton du cockpit : on appuie, il s'enfonce ; grillé, il fait des étincelles tant qu'on n'a pas pris la clé.
     const cock = (n, r, txt, f, o) => { const p = B[n], casse = v.hs.includes(n), cle = j.main === 'cle', nomB = Tx.BOUTONS[n]; if (casse && cle) mt(p.x, p.y, p.z, r * 1.5, 2.6, 'Réparer : ' + nomB, ag('reparer', n), 1.5, { b: n, prio: -0.3 }); else mt(p.x, p.y, p.z, r, 2.6, casse ? `${nomB} : grillé ! (clé, au fond du cockpit)` : txt, f && (() => { S.presser(n); f(); }), 0, Object.assign({ b: n }, o)); };
@@ -107,7 +108,7 @@
   let tenue = 0, bloque = false, dernier = null, repos = 0;
   // Un doigt (ou un clic sans capture) posé directement sur quelque chose : on l'utilise.
   J.toucher = (px, py) => {
-    const v = E.vol, j = moi(); if (!v || !j || !J.actif || j.ev || J.sonne || J.chute || J.st >= 3 || v.phase >= PHASE.FINI) return false; const c = choisir(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2); if (!c) return false; if (!c.f) { J.surDire(c.txt); return true; }
+    const v = E.vol, j = moi(); if (!v || !j || !J.actif || j.ev || J.sonne || J.chute || J.st === 3 || v.phase >= PHASE.FINI) return false; const c = choisir(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2); if (!c) return false; if (!c.f) { J.surDire(c.txt); return true; }
     if (!c.duree && !c.rep) { c.f(); return true; } const o = S.rayon({}), x = c.x - o.x, y = c.y - o.y, z = c.z - o.z; J.yaw = Math.atan2(-x, -z); J.pitch = borner(Math.atan2(y, Math.hypot(x, z)), -1.45, 1.4); pousse.auto = performance.now() + (c.duree ? c.duree * 1000 + 700 : 900); return true;
   };
   J.utiliser = (dt) => {

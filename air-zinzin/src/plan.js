@@ -70,7 +70,7 @@
     pa: { x: -0.85, y: 0.8, z: -10.96 }, pa2: { x: 0.85, y: 0.8, z: -10.96 }, lever: { x: -1.42, y: 0.97, z: -10.95 }, lever2: { x: 1.42, y: 0.97, z: -10.95 },
   };
   const API = { BANDEAU, BOUTONS, TELE: { x: 0, y: 1.42, z: -11.62 }, TELEPHONE: { x: -1.2, y: 1.45, z: -5.32 }, BOUTIQUE: { x: -0.67, y: [1.658, 1.488, 1.318, 1.147], z: -7.55 }, TRAPPE: { x: 3.9, z: -2.75 }, RANGS, siege, LIBRE, MEUBLES, PORTE_Z, AILE, MOTEUR, surAile, hautAile, lieu, avancer, MENU, OFFICE, OUTILS, COCKPIT,
-    PIANO: { x: 0.62, y: 0.9, z: 9.75 }, CANON: { x: 0, y: 1.1, z: 12.55 }, DISJONCTEUR: { x: -1.72, y: 1.4, z: 8.6 }, RAMPE: { x: 1.72, y: 1.3, z: 12.9 }, WC: { x: -0.7, y: 1.1, z: -6.6 }, CAGE: { x: -1.15, z: 11.7 }, YEUX: 1.62 };
+    PARTITION: { x: 1.3, y: 1.2, z: 9.75 }, PIANO: { x: 0.62, y: 0.9, z: 9.75 }, CANON: { x: 0, y: 1.1, z: 12.55 }, DISJONCTEUR: { x: -1.72, y: 1.4, z: 8.6 }, RAMPE: { x: 1.72, y: 1.3, z: 12.9 }, WC: { x: -0.7, y: 1.1, z: -6.6 }, CAGE: { x: -1.15, z: 11.7 }, YEUX: 1.62 };
   racine.Plan = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
