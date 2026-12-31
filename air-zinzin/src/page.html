@@ -1,0 +1,72 @@
+<canvas id="vue" aria-label="Vue du jeu"></canvas>
+<div id="voile" aria-hidden="true"></div>
+<div id="eclat" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div id="haut">
+    <div id="trajet" role="img" aria-label="Distance jusqu’à l’aéroport"><i id="avionI"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M3 8l9 1 8 9 20-1 14 3c5 1 7 4 7 6s-3 4-8 4H20C12 30 8 24 3 8z" fill="#f8f4ea" stroke="#12222b" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 22l12 0-12 15h-7z" fill="#ef5236" stroke="#12222b" stroke-width="2.5" stroke-linejoin="round"/><path d="M3 8l9 1 8 9-9 2z" fill="#ef5236" stroke="#12222b" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 20l5 1.500 2 3.500-7 0z" fill="#2f86b8"/><path d="M27 21h2M33 21h2M39 21h2" stroke="#12222b" stroke-width="3"/></svg></i><i id="tourI"><svg viewBox="0 0 44 48" aria-hidden="true"><path d="M12 20h12l-2 26h-8z" fill="#f8f4ea" stroke="#12222b" stroke-width="2.500"/><path d="M6 8h24l-4 13H10z" fill="#ffb84a" stroke="#12222b" stroke-width="2.500" stroke-linejoin="round"/><path d="M5 5h26v5H5z" fill="#ef5236" stroke="#12222b" stroke-width="2.500"/><path d="M22 32h19v14H22z" fill="#2f86b8" stroke="#12222b" stroke-width="2.500"/><path d="M33 3v12M33 3l9 3-9 4z" fill="#ef3b32" stroke="#12222b" stroke-width="2"/></svg></i></div>
+    <div id="reste"></div>
+    <div id="moral"><div id="tetes"></div><div id="compte"></div></div>
+    <div id="conseil" role="status"></div>
+  </div>
+  <ul id="afaire" aria-label="Problèmes en cours"></ul>
+  <div id="centre"><div id="point"></div><svg id="anneau" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="25"/><circle id="arc" cx="30" cy="30" r="25" pathLength="100"/></svg><div id="invite"></div></div>
+  <div id="toast" role="status"></div>
+  <div id="journal" aria-live="polite"></div>
+  <div id="main"></div>
+  <div id="cadrans" hidden><div><b id="cV"></b><span>mph</span></div><div><b id="cA"></b><span>pieds</span></div><div><b id="cM"></b><span>montée</span></div><div id="cG"></div><p id="cT"></p></div>
+  <div id="aide"></div>
+  <form id="tchat" hidden><input id="tchatT" maxlength="90" autocomplete="off" placeholder="Écrire à l’équipage, puis Entrée" aria-label="Message"></form>
+  <button id="bMenu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+  <div id="doigts" hidden>
+    <div id="joy"><i></i></div>
+    <div id="bg"><button type="button" id="dAct">Agir</button><button type="button" id="dBaffe">Baffe</button><button type="button" id="dPoser">Poser</button></div>
+    <div id="bp" hidden><button type="button" data-t="gaz-">Gaz −</button><button type="button" data-t="gaz+">Gaz +</button><button type="button" data-t="pa">Auto</button><button type="button" data-t="train">Train</button><button type="button" data-t="volets">Volets</button><button type="button" data-t="freins">Freins</button><button type="button" data-t="masques">Masques</button><button type="button" data-t="ceint">Ceintures</button><button type="button" data-t="micro">Micro</button><button type="button" data-t="lever">Se lever</button></div>
+  </div>
+</div>
+
+<section id="accueil" class="ecran">
+  <div class="carte">
+    <div class="g">
+    <h1>Air Zinzin</h1>
+    <p class="chapo">La pire compagnie du monde embauche. Un pilote, une cabine, des passagers très bizarres : amenez-les à l’aéroport, de préférence vivants.</p>
+    <label for="nom">Ton nom</label><input id="nom" maxlength="14" autocomplete="off" placeholder="Capitaine">
+    <div class="tenue"><button type="button" id="skG" aria-label="Personnage précédent">‹</button><b id="skN"></b><button type="button" id="skD" aria-label="Personnage suivant">›</button></div>
+    <div id="couleurs" role="radiogroup" aria-label="Couleur"></div>
+    </div><div class="g">
+    <div class="vols" id="volsA" role="radiogroup" aria-label="Choix du vol"></div>
+    <div class="rang"><button type="button" id="solo" class="fort">Jouer seul</button><button type="button" id="creer" class="fort bleu">Créer un salon</button></div>
+    <form id="fCode" class="rang"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Code d’un ami" aria-label="Code du salon"><button type="submit">Rejoindre</button></form>
+    <p id="erreur" role="alert"></p>
+    <button type="button" id="bRegles" class="lien">Commandes et règles</button>
+    </div>
+  </div>
+</section>
+
+<section id="salon" class="ecran" hidden>
+  <div class="carte">
+    <h2>Salle d’équipage</h2>
+    <div id="attente"><p>Recherche du salon…</p></div>
+    <div id="pret">
+      <p class="chapo">Donne ce code à tes amis :</p><button type="button" id="codeG" title="Copier le code"></button>
+      <claude-share hidden><button type="button">Partager le jeu avec un ami</button></claude-share>
+      <ul id="equipe"></ul>
+      <div class="vols" id="volsS" role="radiogroup" aria-label="Choix du vol"></div>
+      <button type="button" id="lancer" class="fort">Décoller</button><p id="attenteH">L’hôte choisit le vol et lance la partie.</p>
+    </div>
+    <button type="button" id="quitterS" class="lien">Quitter le salon</button>
+  </div>
+</section>
+
+<section id="fin" class="ecran" hidden>
+  <div class="carte large"><h2 id="finT"></h2><p id="finS" class="chapo"></p><div id="etoiles" role="img"></div><dl id="stats"></dl><div id="avis"></div><div class="rang bas"><button type="button" id="encore" class="fort">Revoler</button><button type="button" id="finQ">Accueil</button></div><p id="finA"></p></div>
+</section>
+
+<section id="pause" class="ecran" hidden>
+  <div class="carte large"><h2>Pause café</h2>
+    <div class="rang"><button type="button" id="reprendre" class="fort">Reprendre</button><button type="button" id="abandon">Quitter le vol</button></div>
+    <div class="reglages"><label>Souris et doigt<input type="range" id="oSens" min="0.3" max="2.5" step="0.1"></label><label>Volume<input type="range" id="oVol" min="0" max="1" step="0.05"></label>
+      <label class="coche"><input type="checkbox" id="oInv">Manche inversé (reculer pour monter)</label><label class="coche"><input type="checkbox" id="oMus">Musique de cabine</label><label class="coche"><input type="checkbox" id="oVoix">Voix des annonces</label>
+      <label>Qualité<select id="oQual"><option value="auto">Automatique</option><option value="belle">Belle</option><option value="legere">Légère</option></select></label></div>
+    <div id="regles"></div></div>
+</section>

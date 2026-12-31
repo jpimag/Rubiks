@@ -1,0 +1,36 @@
+// Particules, bagages qui volent, objets lancés. Tout est dans le repère de l'avion et ne compte pas dans les règles.
+(function () {
+  'use strict';
+  const T = window.THREE, { image, Lot, hasard } = window.Atelier;
+  function construire(scene, leger) {
+    const pool = (n, blend, tex) => {
+      const g = new T.BufferGeometry(), p = new Float32Array(n * 3), c = new Float32Array(n * 4), s = new Float32Array(n), l = []; for (let i = 0; i < n; i++) l.push({ v: 0 }); p.fill(-9999); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aC', new T.BufferAttribute(c, 4)); g.setAttribute('aS', new T.BufferAttribute(s, 1));
+      const m = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: blend, uniforms: { t: { value: tex }, h: { value: 700 } }, vertexShader: 'attribute vec4 aC; attribute float aS; varying vec4 vC; uniform float h; void main(){ vC=aC; vec4 p=modelViewMatrix*vec4(position,1.); gl_PointSize=min(aS*h/max(-p.z,.1),420.); gl_Position=projectionMatrix*p; }', fragmentShader: 'uniform sampler2D t; varying vec4 vC; void main(){ vec4 a=texture2D(t,gl_PointCoord); gl_FragColor=vec4(vC.rgb*a.rgb,a.a*vC.a);\n#include <colorspace_fragment>\n }' })); m.frustumCulled = false; m.renderOrder = 8; scene.add(m); let k = 0;
+      return { m, l, emettre(o) { const q = l[k++ % n]; Object.assign(q, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, f: 0, t0: 0.5, t1: 0.5, a: 1, r: 1, ve: 1, b: 1, d: 1 }, o); q.v = q.d; }, pas(dt) { for (let i = 0; i < n; i++) { const q = l[i]; if (q.v > 0) { q.v -= dt; q.vy -= q.g * dt; const fr = Math.max(0, 1 - q.f * dt); q.vx *= fr; q.vy *= fr; q.vz *= fr; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const u = 1 - q.v / q.d; p[i * 3] = q.x; p[i * 3 + 1] = q.y; p[i * 3 + 2] = q.z; s[i] = q.t0 + (q.t1 - q.t0) * u; c[i * 4] = q.r; c[i * 4 + 1] = q.ve; c[i * 4 + 2] = q.b; c[i * 4 + 3] = q.a * Math.min(1, u * 8) * (1 - u) * (q.v > 0 ? 1 : 0); } else if (s[i]) { s[i] = 0; p[i * 3 + 1] = -9999; c[i * 4 + 3] = 0; } } g.attributes.position.needsUpdate = g.attributes.aC.needsUpdate = g.attributes.aS.needsUpdate = true; } };
+    };
+    const rond = image(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.4, '#ffffffaa'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }), fumee = pool(leger ? 260 : 520, T.NormalBlending, rond), feu = pool(leger ? 200 : 420, T.AdditiveBlending, rond);
+    const col = (h) => { const c = new T.Color(h); return { r: c.r, ve: c.g, b: c.b }; }, R = (a) => (Math.random() - 0.5) * 2 * a;
+    const E = {
+      flamme(x, y, z, f, vent) { if (Math.random() < 0.75 * f + 0.2) fumee.emettre({ x: x + R(0.35), y: y + R(0.2), z: z + R(0.5), vx: R(0.6), vy: 1 + Math.random(), vz: vent, d: 0.4 + Math.random() * 0.35, t0: 0.9 * f + 0.4, t1: 0.2, a: 1.5, ...col(['#ff8a1a', '#ff4a10', '#ffd23a'][Math.floor(Math.random() * 3)]) }); if (Math.random() < 0.5) fumee.emettre({ x, y: y + 0.3, z: z + 0.6, vx: R(0.5), vy: 1.3, vz: vent * 0.8, d: 1.6, t0: 0.5, t1: 3, a: 0.6, ...col('#2a2628') }); },
+      etincelles(x, y, z, n) { for (let i = 0; i < n; i++) feu.emettre({ x, y, z, vx: R(3), vy: Math.random() * 3, vz: R(3), g: 7, d: 0.4 + Math.random() * 0.4, t0: 0.07, t1: 0.03, ...col('#ffd36a') }); },
+      eclats(x, y, z, c, n, f) { for (let i = 0; i < n; i++) fumee.emettre({ x, y, z, vx: R(f || 2), vy: Math.random() * (f || 2), vz: R(f || 2), g: 6, d: 0.7 + Math.random() * 0.4, t0: 0.09, t1: 0.05, a: 1.5, ...col(Array.isArray(c) ? c[i % c.length] : c) }); },
+      nuage(x, y, z, c, n, t, v) { for (let i = 0; i < n; i++) fumee.emettre({ x: x + R(0.25), y: y + R(0.2), z: z + R(0.25), vx: R(0.5), vy: 0.3 + Math.random() * 0.5, vz: R(0.5) + (v || 0), f: 0.6, d: 1.2 + Math.random(), t0: t * 0.4, t1: t, a: 0.55, ...col(c) }); },
+      jet(x, y, z, dx, dy, dz) { for (let i = 0; i < 4; i++) fumee.emettre({ x, y, z, vx: dx * 7 + R(1), vy: dy * 7 + R(1), vz: dz * 7 + R(1), f: 2, d: 0.6, t0: 0.12, t1: 0.9, a: 0.75, ...col('#ffffff') }); },
+      explosion() { for (let i = 0; i < 90; i++) feu.emettre({ x: R(4), y: R(2), z: R(9), vx: R(9), vy: R(6) + 4, vz: R(9), f: 1, d: 0.8 + Math.random(), t0: 3, t1: 6, ...col(i % 2 ? '#ff8a1a' : '#ffd36a') }); for (let i = 0; i < 70; i++) fumee.emettre({ x: R(4), y: R(2), z: R(9), vx: R(6), vy: 3 + R(3), vz: R(6), f: 0.6, d: 2.5 + Math.random(), t0: 2, t1: 9, a: 0.8, ...col('#241f22') }); },
+      aspire(x, y, z) { fumee.emettre({ x: x * 0.3 + R(0.5), y: 0.6 + Math.random() * 1.5, z: z + R(2), vx: x * 2.4, vy: 0, vz: (z - z) * 1, d: 0.6, t0: 0.05, t1: 0.03, a: 0.8, ...col('#ffffff') }); },
+    };
+    // bagages en liberté dans la cabine
+    const bag = [], de = hasard(21); for (let i = 0; i < (leger ? 7 : 13); i++) { const L = new Lot(), h = window.Avion3D.valise(L, de, 0, 0, 0, 0), m = L.mesh(); m.geometry.translate(0, -h / 2, 0); m.visible = false; scene.add(m); bag.push({ m, h: h / 2, on: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0 }); }
+    E.secouer = (f) => { for (const b of bag) { if (!b.on && f > 0.3 && Math.random() < f * 0.55) { b.on = 1; b.x = (Math.random() < 0.5 ? -1 : 1) * 1.6; b.y = 1.9; b.z = -3 + Math.random() * 9.5; b.vx = -b.x * 1.5; b.vy = 0.6; b.vz = R(1); b.m.visible = true; } if (b.on) { b.vx += R(3) * f; b.vy += (2 + Math.random() * 3.2) * f; b.vz += R(3) * f; b.rx = R(6) * f; b.ry = R(6) * f; b.rz = R(6) * f; } } };
+    E.ranger = () => bag.forEach((b) => { b.on = 0; b.m.visible = false; });
+    // objets lancés : { m, x, y, z, vx, vy, vz, g, fin(o) }
+    const vols = []; E.lancer = (o) => { scene.add(o.m); o.m.position.set(o.x, o.y, o.z); o.t = 0; vols.push(o); };
+    E.pas = (dt, grav, H) => {
+      fumee.m.material.uniforms.h.value = feu.m.material.uniforms.h.value = H; fumee.pas(dt); feu.pas(dt);
+      for (const b of bag) if (b.on) { b.vx += grav.x * dt; b.vy += grav.y * dt; b.vz += grav.z * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const sol = b.y < b.h + 0.02; if (sol) { b.y = b.h + 0.02; b.vy = Math.abs(b.vy) * 0.25; const f = Math.max(0, 1 - 2.6 * dt); b.vx *= f; b.vz *= f; b.rx *= f * 0.9; b.rz *= f * 0.9; b.ry *= f; b.m.rotation.x += -Math.sin(b.m.rotation.x) * dt * 6; b.m.rotation.z += -Math.sin(b.m.rotation.z) * dt * 6; } if (b.y > 2.6) { b.y = 2.6; b.vy *= -0.4; } if (Math.abs(b.x) > 1.05 && b.y < 1.3) { b.x = Math.sign(b.x) * 1.05; b.vx *= -0.4; } else if (Math.abs(b.x) > 1.9) { b.x = Math.sign(b.x) * 1.9; b.vx *= -0.4; } if (b.z < -3.1) { b.z = -3.1; b.vz *= -0.4; } if (b.z > 6.9) { b.z = 6.9; b.vz *= -0.4; } b.m.rotation.x += b.rx * dt; b.m.rotation.y += b.ry * dt; b.m.rotation.z += b.rz * dt; b.m.position.set(b.x, b.y, b.z); }
+      for (let i = vols.length - 1; i >= 0; i--) { const o = vols[i]; o.t += dt; o.vy -= (o.g === undefined ? 9 : o.g) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.m.position.set(o.x, o.y, o.z); if (o.tourne) { o.m.rotation.x += o.tourne * dt; o.m.rotation.z += o.tourne * 0.7 * dt; } if (o.chaque) o.chaque(o, dt); if (o.t > (o.duree || 2)) { scene.remove(o.m); vols.splice(i, 1); if (o.fin) o.fin(o); } }
+    };
+    return E;
+  }
+  window.Effets = { construire };
+})();
