@@ -24,7 +24,11 @@
 
   <div id="moniteur" hidden>
     <div class="cam"><b id="m-nom"></b><span id="m-etat">En direct</span></div>
-    <div id="orgue" hidden><div class="ligne petit"><span>Orgue de marée</span><b id="h-orgue">Joue</b></div><div class="barre"><i id="b-orgue"></i></div><button type="button" id="b-souffler">Souffler dans l’orgue <kbd>Espace</kbd></button></div>
+    <div id="orgue" hidden>
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fond" cx="50" cy="50" r="42"/><circle id="b-orgue" cx="50" cy="50" r="19" pathLength="1" transform="rotate(-90 50 50)"/><path d="M50 4v7M96 50h-7M50 96v-7M4 50h7"/><circle class="bague" cx="50" cy="50" r="45"/></svg>
+      <button type="button" id="b-souffler"><b>Remplir</b> <span>l’orgue de marée</span></button>
+      <p id="h-orgue" role="status">cliquer et garder enfoncé</p>
+    </div>
     <canvas id="sonar" width="720" height="460" hidden></canvas>
     <svg id="plan" viewBox="0 -40 340 286" role="group" aria-label="Plan de l’océanarium"></svg>
   </div>
@@ -50,7 +54,7 @@
   <div id="mart" hidden aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="fond" cx="60" cy="60" r="50"/><circle class="part" cx="60" cy="60" r="50" pathLength="1"/></svg><kbd>E</kbd><p>Martelez</p></div>
   <p id="invite" hidden><kbd></kbd><span></span><i></i></p>
   <button type="button" id="b-lever" hidden>Se lever du moniteur <kbd>E</kbd></button>
-  <p id="terre" hidden>À terre. <span></span></p>
+  <p id="terre" hidden>À terre<b id="t-par"></b>. <span></span></p>
   <div id="manche" hidden><i></i></div>
   <button type="button" id="b-agir" hidden></button>
   <button type="button" id="b-courir" hidden>Courir</button>
@@ -163,7 +167,13 @@
   </section>
 
   <section id="e-mort" class="ecran noir" hidden>
-    <h2 id="d-titre"></h2><p id="d-texte"></p><p class="conseil" id="d-conseil"></p>
+    <div id="tue">
+      <canvas id="d-photo" width="640" height="400" aria-hidden="true"></canvas><canvas id="d-neige" width="300" height="170" aria-hidden="true"></canvas>
+      <p class="par">Tué par : <b id="d-par"></b></p>
+      <p id="d-fiche"></p>
+      <button type="button" id="d-suite" class="fort">Continuer</button>
+    </div>
+    <h2 id="d-titre"></h2><p id="d-texte"></p>
     <div class="points" id="d-points" hidden></div>
     <p class="patience" hidden>L’hôte relance la veille quand il est prêt.</p>
     <div class="choix"><button type="button" id="d-encore" class="fort">Reprendre cette marée</button><button type="button" id="d-menu">Menu</button></div>

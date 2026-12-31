@@ -916,16 +916,9 @@
       s.cadrans.pression = (() => { const q = new THREE.Group(), avant = g.children.length, f = cadran('VAPEUR', VX - 0.34, 1.62, 3.52, 0.1, '#c2452c'), o = g.children[avant]; o.rotation.set(0, PI, 0); g.add(q); return f; })();
       // tableau électrique : la lampe
       met('tableau', 2.3, 1.5, -1.97, 0.0); s.manette = new THREE.Group(); s.manette.position.set(2.57, 1.42, -1.9); g.add(s.manette); boite(0.07, 0.24, 0.07, fonte, 0, 0, 0, s.manette); const mn = new THREE.Group(); mn.position.z = 0.04; s.manette.add(mn); s.manette.bras = mn; segment(V(0, 0, 0), V(0, 0.15, 0.02), 0.013, 0.012, laiton, mn, 8); maille(new THREE.SphereGeometry(0.026, 14, 10), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.4 }), 0, 0.16, 0.02, mn);
-      // le soufflet à main de l'orgue : deux sacs de cuir sous un balancier, pour les nuits sans courant
+      // le cadran de l'orgue : la pression d'air, à gauche du pupitre
       {
-        const q = new THREE.Group(), bois = T('bois', 0.6, 0.3), cuir = T('peinture', 0.5, 0.5, { color: 0x6e3f26, roughness: 0.82, metalness: 0.02 }); q.position.set(-2.42, 0, -1.9); g.add(q);
-        boite(0.54, 0.06, 0.36, fonte, 0, 0.03, 0, q); boite(0.5, 0.05, 0.32, bois, 0, 0.085, 0, q); cyl(0.028, 0.036, 0.78, laiton, 0, 0.5, 0, q, 16); boite(0.07, 0.09, 0.12, fonte, 0, 0.88, 0, q);
-        const pli = []; for (let i = 0; i <= 12; i++) pli.push(new THREE.Vector2(i % 2 ? 0.112 : 0.082, i * 0.034)); const geo = new THREE.LatheGeometry(pli, 28);
-        const sacs = [-1, 1].map((c) => { const o = new THREE.Group(); o.position.set(c * 0.155, 0.11, 0); q.add(o); maille(geo, cuir, 0, 0, 0, o); cyl(0.106, 0.106, 0.024, bois, 0, 0.42, 0, o, 28); return o; });
-        const tiges = [-1, 1].map((c) => { const o = new THREE.Group(); q.add(o); cyl(0.009, 0.009, 0.5, laiton, c * 0.155, 0.66, 0, o, 8); return o; });
-        const bras = new THREE.Group(); bras.position.y = 0.9; q.add(bras); boite(0.66, 0.035, 0.05, fonte, 0, 0, 0, bras); for (const c of [-1, 1]) { const p = cyl(0.02, 0.02, 0.3, bois, c * 0.32, 0.01, 0, bras, 14); p.rotation.x = PI / 2; for (const z of [-0.155, 0.155]) maille(new THREE.SphereGeometry(0.024, 12, 8), laiton, c * 0.32, 0.01, z, bras); }
-        s.soufflet = { bras, sacs, tiges };
-        tuyau(g, [[-2.42, 0.1, -2.02], [-2.42, 0.1, -2.13], [-2.42, 1.2, -2.13]], 0.03, T('cuivre', 1, 2, { metalness: 0.7 })); tuyau(g, [[-2.42, 1.46, -2.13], [-2.42, 2.36, -2.13], [-1.5, 2.36, -2.13], [-1.5, 2.36, -2.3]], 0.03, T('cuivre', 1, 3, { metalness: 0.7 }));
+        tuyau(g, [[-2.42, 0, -2.13], [-2.42, 1.2, -2.13]], 0.03, T('cuivre', 1, 2, { metalness: 0.7 })); tuyau(g, [[-2.42, 1.46, -2.13], [-2.42, 2.36, -2.13], [-1.5, 2.36, -2.13], [-1.5, 2.36, -2.3]], 0.03, T('cuivre', 1, 3, { metalness: 0.7 }));
         s.cadrans.air = (() => { const avant = g.children.length, f = cadran('AIR', -2.42, 1.33, -2.08, 0.115, '#c2452c'); g.children[avant].rotation.set(0, 0, 0); return f; })();
       }
       // projecteurs de coursive
@@ -969,7 +962,7 @@
       const pr = plan(0.72, 0.24, plaque('H.S.', 'ne ferme plus', 0.72, 0.24), L - 0.01, 2.36, ZP, 0, -PI / 2, g); pr.castShadow = false;
       const pb = plan(0.72, 0.24, plaque('Bâbord', '', 0.72, 0.24), -L + 0.01, 2.36, ZP, 0, PI / 2, g); pb.castShadow = false;
       const notice = (t, u, x, y, z, ry) => { const q = plan(0.46, 0.17, plaque(t, u, 0.46, 0.17), x, y, z, 0, ry, g); q.castShadow = false; };
-      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Orgue', 'souffler à la main', -2.42, 1.66, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
+      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Orgue', 'pression d’air', -2.42, 1.66, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
       afficher(g, 'octave', 0.52, 0.74, L - 0.008, 1.5, 2.95, -PI / 2, { penche: -0.02, coin: [1, 1] });
 
       // râtelier où l'on branche les accumulateurs rapportés du dehors
@@ -990,7 +983,6 @@
       objet('ecoutille', [-L + 0.14, 1.12, ZP], 0, { porte: true, large: 0.85, portee: 1.7 });
       objet('projG', [-L + 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [-L + 0.42, 1.62, -1.56], tenir: true, large: 0.48 });
       objet('projD', [L - 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [L - 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
-      objet('soufflet', [-2.42, 0.92, -1.86], 0, { tenir: true, large: 0.42 });
       objet('rateau', [2.45, 0.62, -1.9], 0, { large: 0.45 });
       objet('ecoutille', [-3.62, 1.36, 0.62], 0, { large: 0.4 });
       objet('lampe', [2.5, 1.48, -1.92], 0.09, { anneau: [2.57, 1.48, -1.8], large: 0.36 });

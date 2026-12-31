@@ -44,7 +44,15 @@ h2{font-size:clamp(34px,5vw,60px)}
 .choix .fort:hover{background:#ff8367}
 #i-num{color:var(--laiton);font-weight:600;font-size:20px}
 #e-intro h2{font-size:clamp(40px,7vw,86px)}
-.conseil{background:var(--petrole);padding:14px 20px;border-radius:4px}
+.carte>*:not(#tue){display:none!important}#e-mort:not(.carte) #tue{display:none}
+/* « Tué par » : la dernière image qu'on a vue, noyée dans la neige */
+#tue{position:absolute;inset:0;overflow:hidden auto;background:#050303;text-align:left;display:grid;align-content:start;justify-items:start;gap:clamp(18px,5vh,54px);padding:clamp(24px,13vh,130px) clamp(20px,5vw,88px) 40px}
+#tue>*{position:relative}#tue canvas{position:absolute;pointer-events:none}
+#d-photo{right:0;top:0;height:100%;width:min(78%,1100px);object-fit:cover;filter:grayscale(.75) sepia(.35) hue-rotate(-28deg) contrast(1.25) brightness(.62);-webkit-mask-image:linear-gradient(90deg,transparent 4%,#000 62%);mask-image:linear-gradient(90deg,transparent 4%,#000 62%)}
+#d-neige{inset:0;width:100%;height:100%;image-rendering:pixelated}
+#tue .par{font-weight:600;font-size:clamp(20px,2.4vw,31px);line-height:1.1;max-width:none}#tue .par b{display:inline-block;margin-left:.35em;font:400 clamp(44px,7vw,92px)/1 Limelight,serif;color:var(--corail)}
+#d-fiche{font-weight:600;font-size:clamp(19px,2.2vw,29px);line-height:1.45;max-width:34em!important;width:min(100%,47vw);text-shadow:0 1px 10px #000,0 0 3px #000}
+#d-suite{min-height:52px;min-width:210px;border:0;border-radius:4px;font-weight:600;font-size:19px;background:var(--corail);color:#200a05}#d-suite:hover{background:#ff8367}
 .feuille{background:#ddd5b8;color:#22302b;font:19px/1.55 Kalam,cursive;text-align:left;padding:26px 30px;width:min(620px,100%);border-radius:2px;transform:rotate(-.6deg);box-shadow:0 20px 60px #000}
 .feuille p{margin:0 0 .7em}.feuille p:last-child{margin:0}
 .feuille.plaque{font:400 clamp(26px,4.6vw,46px)/1.15 Limelight,serif;text-align:center;background:#d8d2b8;color:#173a3a;border:8px solid #173a3a;transform:none}
@@ -171,9 +179,17 @@ kbd{font:600 15px/1 Barlow,sans-serif;display:inline-block;background:var(--ecum
 #manche i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(230,239,226,.6)}
 #b-agir{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));width:min(210px,46vw);min-height:78px;border:0;border-radius:6px;background:var(--laiton);color:#1d1204;text-shadow:none;font-weight:600;font-size:18px;line-height:1.15;padding:10px 14px;touch-action:none;user-select:none;-webkit-user-select:none}
 #b-agir:active{background:#e6bd74}#b-agir:disabled{background:rgba(12,58,56,.8);color:var(--doux)}
-#hud.doigt #invite,#hud.doigt #b-lever kbd,#hud.doigt #b-souffler kbd,.ligne[hidden]{display:none}
-#orgue{position:absolute;left:22px;top:262px;width:262px;font-weight:600;background:rgba(3,26,25,.62);border-radius:6px;padding:7px 8px 8px}#orgue .ligne{margin:0}#orgue .ligne>*{white-space:nowrap}#orgue .ligne b{font-size:16px;color:var(--ecume)}#orgue.bas .ligne b{color:var(--corail)}#orgue.bas .barre i{background:var(--corail)}
-#b-souffler{width:100%;min-height:54px;margin-top:4px;border:0;border-radius:4px;background:var(--laiton);color:#1d1204;text-shadow:none;font-weight:600;font-size:17px;padding:8px 12px;touch-action:none;user-select:none;-webkit-user-select:none}#b-souffler:active{background:#e6bd74}#b-souffler kbd{margin-left:6px}
+#hud.doigt #invite,#hud.doigt #b-lever kbd,.ligne[hidden]{display:none}
+/* L'orgue : une jauge en camembert, un gros bouton à garder enfoncé */
+#orgue{position:absolute;left:22px;top:256px;width:374px;display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:6px 14px}
+#orgue svg{width:104px;height:104px;grid-row:1/3;stroke:var(--laiton);stroke-width:2.4;filter:drop-shadow(0 2px 6px #000)}#orgue .fond{fill:rgba(3,26,25,.86);stroke:none}#orgue .bague{stroke-width:5}
+#orgue #b-orgue{stroke:var(--ecume);stroke-width:38;stroke-linecap:butt}#orgue.bas #b-orgue{stroke:var(--corail)}#orgue.bas .bague{stroke:var(--corail);animation:presse 1s infinite}
+@keyframes presse{50%{opacity:.35}}
+#b-souffler{width:100%;padding:11px 16px 13px;border:3px solid var(--ecume);border-radius:4px;background:#17363c;color:var(--ecume);text-align:left;text-shadow:none;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto}
+#b-souffler b{display:block;font:400 31px/1.05 Limelight,serif}#b-souffler span{font-weight:600;font-size:19px;line-height:1.15;white-space:nowrap}
+#b-souffler:hover{background:#1f4850}#orgue.tenu #b-souffler{background:var(--laiton);color:#1d1204;border-color:#fff3d2}
+#h-orgue{margin:0;justify-self:center;font-weight:600;font-size:16px;line-height:1.2;padding:3px 11px 4px;border-radius:4px;background:rgba(3,26,25,.78)}#orgue.bas #h-orgue{color:#ff9a82}
+#hud.eteint #plan{display:none}
 #lieu{position:absolute;left:0;right:0;top:17%;text-align:center;margin:0;font:400 clamp(26px,3.6vw,44px)/1.1 Limelight,serif;opacity:0;transition:opacity .5s}#lieu.vu{opacity:.92}
 #dehors{position:absolute;right:22px;bottom:26px;width:190px;font-weight:600}#dehors p{margin:0 0 4px}#dehors .barre i{background:var(--ecume)}#dehors .barre i.vide{background:var(--corail)}#d-accu{color:var(--laiton)}
 #hud.moni #dehors{display:none}#hud.doigt #dehors{right:auto;left:22px;bottom:auto;top:260px}#hud.doigt #dehors kbd{display:none}
@@ -214,7 +230,7 @@ kbd{font:600 15px/1 Barlow,sans-serif;display:inline-block;background:var(--ecum
   :root{--plan:min(340px,52vw,calc((100vh - 146px)*1.18))}
   .jauge{top:14px}#j-mer{left:12px;width:150px}#j-bat{top:8px;right:62px;width:218px;gap:4px 8px;padding:7px 10px 6px}.cadran{gap:7px}.cadran svg{width:24px;height:43px}.cadran p span,.cadran p i,.pied,.gene{font-size:13px}.cadran b{font-size:18px}.pied{grid-column:auto}.pied+.pied{margin-top:0}.pied .long{display:none}.pips{gap:3px}.pips i{width:9px;height:7px}#b-pause{top:8px;right:8px}
   .nuit{font-size:19px}.reste{font-size:14px}.ligne b{font-size:16px}.ligne.petit{font-size:13px}
-  .cam{left:12px;top:112px;font-size:15px}#orgue{left:12px;top:172px;width:200px}#b-souffler{font-size:15px;min-height:50px}#plan{right:8px;bottom:8px}#radio{bottom:8px;font-size:15px;padding:8px 12px}
+  .cam{left:12px;top:112px;font-size:15px}#orgue{left:12px;top:166px;width:236px;grid-template-columns:66px minmax(0,1fr);gap:3px 9px}#orgue svg{width:66px;height:66px}#b-souffler{padding:6px 10px 8px;border-width:2px}#b-souffler b{font-size:23px}#b-souffler span{font-size:15px}#h-orgue{font-size:14px;padding-inline:5px;white-space:nowrap}#plan{right:8px;bottom:8px}#radio{bottom:8px;font-size:15px;padding:8px 12px}
   #hud.moni #radio{left:8px;bottom:70px;width:calc(100% - var(--plan) - 26px)}#sonar{left:8px;bottom:70px;width:calc(100% - var(--plan) - 26px);max-height:calc(100% - 240px)}
   #b-lever{left:8px;bottom:8px}#equipe{left:12px;top:112px;font-size:14px}#dehors{right:12px;bottom:12px;width:150px;font-size:14px}#hud.doigt #dehors{right:auto;left:12px;bottom:auto;top:196px}#b-courir,#b-torche{min-height:44px;font-size:15px}#b-torche{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 138px)}
   #accueil{left:12px;bottom:12px;padding:12px 16px;font-size:15px;line-height:1.35}#accueil h2{font-size:21px;margin-bottom:4px}#accueil .touches{font-size:14px}
@@ -222,28 +238,29 @@ kbd{font:600 15px/1 Barlow,sans-serif;display:inline-block;background:var(--ecum
   #hud.doigt #accueil{top:112px;bottom:auto;width:min(400px,calc(100% - 240px))}
   .ecran{gap:12px;justify-content:safe center}.coop{background:rgba(3,24,23,.93)}
 }
-@media (max-height:450px) and (orientation:landscape){#hud.moni #alerte{top:auto;bottom:80px;left:224px;right:calc(var(--plan) + 18px);font-size:16px;line-height:1.3;background:#031a19;border-radius:6px;padding:8px 12px;pointer-events:none}}
+@media (max-height:450px) and (orientation:landscape){#tue{gap:14px;padding-block:22px}#d-fiche{line-height:1.35}#hud.moni #alerte{top:auto;bottom:80px;left:262px;right:calc(var(--plan) + 18px);font-size:16px;line-height:1.3;background:#031a19;border-radius:6px;padding:8px 12px;pointer-events:none}}
 @media (max-width:700px) and (orientation:portrait){
+  #d-fiche{width:100%}#tue .par b{display:block;margin:.12em 0 0}#d-photo{width:100%;height:56%;top:auto;bottom:0;-webkit-mask-image:linear-gradient(0deg,#000 30%,transparent 96%);mask-image:linear-gradient(0deg,#000 30%,transparent 96%)}
   :root{--plan:calc(100% - 16px)}
   .carnet{grid-template-columns:minmax(0,1fr)}.credits div{columns:1}
   #hud.doigt #radio,#radio{left:8px;transform:none;top:176px;bottom:auto;width:calc(100% - 16px);grid-template-columns:minmax(0,1fr) auto}#radio p{grid-column:1/-1;grid-row:2}
   #hud.doigt #accueil,#accueil{left:8px;top:176px;bottom:auto;width:calc(100% - 16px)}
   #j-bat{top:62px;right:8px}#hud.doigt #dehors{top:362px}
-  .cam{top:176px}#orgue{left:8px;top:auto;bottom:calc(84px + 84vw);width:min(250px,calc(100% - 16px))}#equipe{top:176px}
+  .cam{top:176px}#orgue{left:8px;top:auto;bottom:calc(80px + 84vw);width:min(250px,calc(100% - 16px))}#hud.eteint #orgue{bottom:120px;width:calc(100% - 16px);grid-template-columns:104px minmax(0,1fr)}#hud.eteint #orgue svg{width:104px;height:104px}#equipe{top:176px}
   #plan{bottom:72px}#hud.moni #radio{left:8px;top:auto;width:calc(100% - 16px);bottom:calc(180px + 84vw)}#sonar{width:calc(100% - 16px);bottom:auto;top:170px;max-height:calc(100% - 270px - 84vw)}
   /* au moniteur, un message ne doit cacher ni l'orgue ni son bouton : il se pose sur le haut du plan, sur fond plein */
   #hud.moni #alerte{top:auto;bottom:calc(14px + 80vw);left:8px;right:8px;font-size:16px;line-height:1.3;background:#031a19;border-radius:6px;padding:8px 12px;pointer-events:none;z-index:4}
-  #hud.moni:has(#orgue:not([hidden])) .cam{left:auto;right:12px;max-width:112px;text-align:right}
+  #hud.moni:not(.eteint):has(#orgue:not([hidden])) .cam{left:auto;right:12px;max-width:112px;text-align:right}
   .marees,.duo,.codes{grid-template-columns:minmax(0,1fr)}.vestiaire{justify-content:flex-end;background:linear-gradient(0deg,rgba(3,24,23,.97) 58%,rgba(3,24,23,.25) 72%,transparent)}.vestiaire h2{position:absolute;top:18px;left:18px}.moi .champ{flex-wrap:wrap}
   .palmares td,.palmares th{padding-inline:5px}.menu{background:linear-gradient(0deg,rgba(3,24,23,.92),rgba(3,24,23,.4))}
 }
 @media (min-width:640px){#e-mort .choix,#e-gagne .choix{flex-direction:row;justify-content:center;width:auto}#e-mort .choix button,#e-gagne .choix button{min-width:230px;text-align:center}#e-mort .choix button:hover,#e-gagne .choix button:hover{transform:none}}
-@media (min-width:640px) and (max-height:780px){#e-mort,#e-gagne{padding-block:20px;gap:12px}#e-mort h2,#e-gagne h2{font-size:38px}#e-gagne .feuille{padding:16px 24px;font-size:17px;width:min(860px,100%)}#e-mort .conseil{padding:9px 18px;max-width:860px}.points{width:min(880px,100%);gap:3px}.points .total b{font-size:44px}.points dl{font-size:16px;grid-template-columns:repeat(3,minmax(0,1fr))}.points .cumul{max-width:none}}
+@media (min-width:640px) and (max-height:780px){#e-mort,#e-gagne{padding-block:20px;gap:12px}#e-mort h2,#e-gagne h2{font-size:38px}#e-gagne .feuille{padding:16px 24px;font-size:17px;width:min(860px,100%)}.points{width:min(880px,100%);gap:3px}.points .total b{font-size:44px}.points dl{font-size:16px;grid-template-columns:repeat(3,minmax(0,1fr))}.points .cumul{max-width:none}}
 @media (max-height:1010px){.menu .choix{display:grid;grid-template-columns:1fr 1fr;width:min(620px,100%)}}
 @media (max-height:760px){.menu h1{font-size:clamp(40px,7vw,84px)}}
 @media (max-height:560px){h1{font-size:clamp(34px,7vw,54px)}}
 @media (max-width:700px),(max-height:450px){#e-mort .choix,#e-gagne .choix{position:sticky;bottom:-12px;width:100%;padding-block:10px 14px;background:linear-gradient(0deg,#020a0b 80%,transparent)}}
-@media (prefers-reduced-motion:reduce){.flot,.cadran .corps,.gene b::before{animation:none!important}.choix button,#alerte,#viseur{transition:none}}
+@media (prefers-reduced-motion:reduce){.flot,.cadran .corps,.gene b::before,#orgue .bague{animation:none!important}.choix button,#alerte,#viseur{transition:none}}
 @media (max-height:560px){.gardiens{grid-template-columns:repeat(3,minmax(0,1fr))}.gardiens button{min-height:50px;font-size:16px;padding:5px 4px}.gardiens button small{font-size:13px}#ve-mot{min-height:0;font-size:15px}.coop.vestiaire{background:linear-gradient(90deg,rgba(3,24,23,.93) 50%,rgba(3,24,23,.4) 64%,transparent 74%);padding-block:10px;gap:7px;justify-content:flex-start}.vestiaire h2{font-size:28px}.vestiaire .gardiens{gap:6px}.vestiaire .gardiens button{min-height:44px;border-bottom-width:4px}.vestiaire .champ input,.vestiaire .choix button{min-height:44px;padding-block:4px}.points .total b{font-size:38px}.points dl{font-size:15px}}
 @media (max-height:450px){.ecran{padding-block:12px;gap:8px}h1{font-size:44px}#e-connexion h1{display:none}#e-connexion .compte{width:min(760px,100%);gap:6px;padding:12px 18px}#e-connexion .compte p{font-size:16px;line-height:1.3}.menu h1{max-width:none;font-size:44px}.menu .choix{grid-template-columns:repeat(3,minmax(0,1fr));width:min(700px,100%)}.menu .accroche{font-size:16px;max-width:60ch}#hud.doigt #accueil,#hud.doigt #radio{top:96px;font-size:14px;padding:9px 12px}}
 
@@ -276,7 +293,11 @@ kbd{font:600 15px/1 Barlow,sans-serif;display:inline-block;background:var(--ecum
 
   <div id="moniteur" hidden>
     <div class="cam"><b id="m-nom"></b><span id="m-etat">En direct</span></div>
-    <div id="orgue" hidden><div class="ligne petit"><span>Orgue de marée</span><b id="h-orgue">Joue</b></div><div class="barre"><i id="b-orgue"></i></div><button type="button" id="b-souffler">Souffler dans l’orgue <kbd>Espace</kbd></button></div>
+    <div id="orgue" hidden>
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fond" cx="50" cy="50" r="42"/><circle id="b-orgue" cx="50" cy="50" r="19" pathLength="1" transform="rotate(-90 50 50)"/><path d="M50 4v7M96 50h-7M50 96v-7M4 50h7"/><circle class="bague" cx="50" cy="50" r="45"/></svg>
+      <button type="button" id="b-souffler"><b>Remplir</b> <span>l’orgue de marée</span></button>
+      <p id="h-orgue" role="status">cliquer et garder enfoncé</p>
+    </div>
     <canvas id="sonar" width="720" height="460" hidden></canvas>
     <svg id="plan" viewBox="0 -40 340 286" role="group" aria-label="Plan de l’océanarium"></svg>
   </div>
@@ -302,7 +323,7 @@ kbd{font:600 15px/1 Barlow,sans-serif;display:inline-block;background:var(--ecum
   <div id="mart" hidden aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="fond" cx="60" cy="60" r="50"/><circle class="part" cx="60" cy="60" r="50" pathLength="1"/></svg><kbd>E</kbd><p>Martelez</p></div>
   <p id="invite" hidden><kbd></kbd><span></span><i></i></p>
   <button type="button" id="b-lever" hidden>Se lever du moniteur <kbd>E</kbd></button>
-  <p id="terre" hidden>À terre. <span></span></p>
+  <p id="terre" hidden>À terre<b id="t-par"></b>. <span></span></p>
   <div id="manche" hidden><i></i></div>
   <button type="button" id="b-agir" hidden></button>
   <button type="button" id="b-courir" hidden>Courir</button>
@@ -415,7 +436,13 @@ kbd{font:600 15px/1 Barlow,sans-serif;display:inline-block;background:var(--ecum
   </section>
 
   <section id="e-mort" class="ecran noir" hidden>
-    <h2 id="d-titre"></h2><p id="d-texte"></p><p class="conseil" id="d-conseil"></p>
+    <div id="tue">
+      <canvas id="d-photo" width="640" height="400" aria-hidden="true"></canvas><canvas id="d-neige" width="300" height="170" aria-hidden="true"></canvas>
+      <p class="par">Tué par : <b id="d-par"></b></p>
+      <p id="d-fiche"></p>
+      <button type="button" id="d-suite" class="fort">Continuer</button>
+    </div>
+    <h2 id="d-titre"></h2><p id="d-texte"></p>
     <div class="points" id="d-points" hidden></div>
     <p class="patience" hidden>L’hôte relance la veille quand il est prêt.</p>
     <div class="choix"><button type="button" id="d-encore" class="fort">Reprendre cette marée</button><button type="button" id="d-menu">Menu</button></div>
@@ -572,7 +599,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const SIGNAL = { chute: 13, attente: [58, 50, 45, 41, 36, 31] };
 
   // Générateur du hall : il s'essouffle, puis cale. Tant qu'on ne va pas le relancer à la
-  // main, plus de lampe, de projecteurs, de moniteur ni d'ordinateur. L'écoutille, la
+  // main, plus de lampe, de projecteurs, de caméras ni d'ordinateur. L'écoutille, la
   // pompe et la vapeur, elles, tiennent sur la batterie, qui se vide plus vite ; en
   // repartant, il lui en rend un peu.
   const GENE = { tenue: (n) => borne(152 - n * 4.6, 56, 152), alerte: 10, reprise: 0.9, regain: 13 };
@@ -580,6 +607,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   // le moniteur, sur la caméra du bassin. S'il se tait, Octave se réveille et vient. Il
   // n'entre par aucune porte : seul l'orgue peut le rappeler, tant qu'il est en chemin.
   // Tout y va vite : il se vide en moins d'une minute, et se remplit en deux secondes.
+  // Sa commande a sa propre pile : générateur calé, l'écran est noir mais elle répond encore,
+  // un peu plus lentement (main), sans rien prendre à la batterie.
   const ORGUE = { vide: (n) => borne(56 - n * 1.6, 24, 56), plein: 2, main: 3.2, faible: 0.34, rappel: 0.3 };
   const OCTAVE = { trajet: (n) => borne(25 - n * 0.5, 15, 25), etapes: [['bassin', 0.32], ['vitre', 0.64], ['bonde', 1.01]] };
 
@@ -718,9 +747,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function asseoir(s, id, oui) {
     const j = joueur(s, id);
     if (!j || s.fin) return false;
-    if (oui && (!courant(s) || !j.debout || j.lieu !== 'cabine' || s.joueurs.some((q) => q !== j && q.moniteur))) return false;
+    if (oui && (s.panne || (s.gene.cale && !(s.niveaux.octave > 0)) || !j.debout || j.lieu !== 'cabine' || s.joueurs.some((q) => q !== j && q.moniteur))) return false;
     j.moniteur = !!oui;
     j.souffle = false;
+    if (oui && s.gene.cale) s.cam = 'bassin'; // écran noir : il ne reste que l'orgue
     if (oui) { j.projo = null; j.vapeur = false; j.aide = null; }
     suivre(s);
     return true;
@@ -811,7 +841,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     let c = CONSO.base;
     if (eclairee(s)) c += CONSO.lampe;
     if (s.gene.cale) c += CONSO.secours;
-    if (s.orgue.souffle && !s.gene.cale) c += CONSO.souffle; // le soufflet à main ne coûte que des bras
+    if (s.orgue.souffle && !s.gene.cale) c += CONSO.souffle; // générateur calé, l'orgue vit sur sa pile
     if (s.moniteur) c += CONSO.moniteur;
     if (s.ecoutille) c += CONSO.ecoutille;
     if (s.projG) c += CONSO.projecteur;
@@ -955,7 +985,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       s.oeuvres[nom] = 0;
       for (const j of s.joueurs) if (j.oeuvre === nom) j.oeuvre = null;
       if (nom === 'tube') { if (!s.vive.course) Object.assign(s.vive, { i: 0, tic: TICS.vive * 2.5 }); }
-      else if (nom === 'gene') { ev.push({ type: 'oeuvre', nom, cale: s.gene.cale }); if (s.gene.cale || s.gene.k < 0.5) s.faits.relances++; if (s.gene.cale) s.batterie = Math.min(100, s.batterie + GENE.regain); s.gene = { k: 1, cale: false, tenue: tenue(s, s.rnd) }; for (const j of s.joueurs) j.souffle = false; if (s.lison.lieu === 'seuil') s.lison.colere = 0; continue; }
+      else if (nom === 'gene') { ev.push({ type: 'oeuvre', nom, cale: s.gene.cale }); if (s.gene.cale || s.gene.k < 0.5) s.faits.relances++; if (s.gene.cale) s.batterie = Math.min(100, s.batterie + GENE.regain); s.gene = { k: 1, cale: false, tenue: tenue(s, s.rnd) }; suivre(s); if (s.lison.lieu === 'seuil') s.lison.colere = 0; continue; }
       else s[nom] = o.effet;
       ev.push({ type: 'oeuvre', nom });
     }
@@ -1139,9 +1169,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   // Tant que l'orgue joue, Octave dort, enroulé autour des tuyaux.
   function orgue(s, dt, ev) {
     const o = s.orgue, q = s.octave, n = niveau(s, 'octave');
-    // sans courant, plus de compresseur : on souffle à la main, debout dans la cabine
+    // une seule commande, au moniteur ; image brouillée ou écran noir, elle répond toujours
     const main = s.gene.cale;
-    o.souffle = o.k < 1 && (main ? dedans(s).some((j) => j.souffle && !j.moniteur && !j.cache) : regarde(s, 'bassin') && s.joueurs.some((j) => j.moniteur && j.souffle));
+    o.souffle = o.k < 1 && !s.panne && (main || s.cam === 'bassin') && s.joueurs.some((j) => j.debout && j.moniteur && j.souffle);
     if (!n) return;
     const avant = o.k;
     o.k = o.souffle ? Math.min(1, o.k + dt / (main ? ORGUE.main : ORGUE.plein)) : Math.max(0, o.k - dt / ORGUE.vide(n));
@@ -1463,7 +1493,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if ('vapeur' in o) j.vapeur = !!(ici && !s.panne && o.vapeur && !s.bloquee);
     if ('aide' in o) { const v = joueur(s, o.aide); j.aide = libre && v && !v.debout && v !== j && v.lieu === j.lieu ? v.id : null; }
     if ('oeuvre' in o) j.oeuvre = libre && o.oeuvre !== 'gene' && !s.panne && Object.prototype.hasOwnProperty.call(OEUVRES, o.oeuvre) && OEUVRES[o.oeuvre].lieu === j.lieu && utile(s, o.oeuvre) ? o.oeuvre : null;
-    if ('souffle' in o) j.souffle = !!(o.souffle && j.debout && !s.fin && !s.panne && (s.gene.cale ? ici : j.moniteur && s.cam === 'bassin'));
+    if ('souffle' in o) j.souffle = !!(o.souffle && j.debout && !s.fin && !s.panne && j.moniteur && (s.gene.cale || s.cam === 'bassin'));
     suivre(s);
     return true;
   }
@@ -1536,7 +1566,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     cabine: {
       portes: [{ de: 'babord', vers: 'atelier', x: -X1, z: ZP, n: [1, 0] }, { de: 'tribord', vers: 'tunnel', x: X1, z: ZP, n: [-1, 0] }],
       murs: [
-        [-1.9, -2.2, 1.9, -1.4], [-3.05, 2.75, -1.6, 3.6], [-0.4, 2.8, 1.5, 3.6], [1.5, 2.9, 2.72, 3.6], [2.8, 3.2, 3.4, 3.6], [1.98, -2.2, 2.92, -1.72], [-2.7, -2.2, -2.14, -1.68], // râtelier des accumulateurs, puis soufflet de l'orgue
+        [-1.9, -2.2, 1.9, -1.4], [-3.05, 2.75, -1.6, 3.6], [-0.4, 2.8, 1.5, 3.6], [1.5, 2.9, 2.72, 3.6], [2.8, 3.2, 3.4, 3.6], [1.98, -2.2, 2.92, -1.72], // râtelier des accumulateurs
         [-9, -6, 9, ZA], [-9, ZB, 9, 7], // murs avant et arrière
         ...[-1, 1].flatMap((c) => [ // cloisons percées des écoutilles, puis parois et fond des coursives
           [c < 0 ? -3.7 : 3.34, -6, c < 0 ? -3.34 : 3.7, ZP - 0.62], [c < 0 ? -3.7 : 3.34, ZP + 0.62, c < 0 ? -3.34 : 3.7, 7],
@@ -1764,7 +1794,7 @@ window.Textes = {
       [22, 'Lison suit la lumière. Quand son ampoule brille à tribord, coupez la lampe au tableau, et que personne ne reste au moniteur.'],
       [33, 'Restez dans le noir jusqu’à ce qu’elle se taise. C’est long, et la moindre lueur la fait tout recommencer.'],
       [46, 'Vous entendez l’orgue, sous l’eau ? C’est lui qui endort Octave, le poulpe du Grand Bassin. Il marche à l’air comprimé, et il fuit de partout.'],
-      [58, 'Sur la caméra du bassin, maintenez le souffle : deux secondes suffisent. Mais il se vide presque aussi vite, revenez-y souvent. Octave passe par la bonde du plancher, et aucune porte ne ferme une bonde.'],
+      [58, 'Au moniteur, sur la caméra du bassin, gardez le bouton de l’orgue enfoncé : deux secondes suffisent. Mais il se vide presque aussi vite, revenez-y souvent. Octave passe par la bonde du plancher, et aucune porte ne ferme une bonde.'],
     ],
     [
       [3, 'J’ai compté les masques de la boutique. Il en manque quinze. Coquette est de sortie.'],
@@ -1792,16 +1822,17 @@ window.Textes = {
   ],
   finale: ['Bassin n° 5', 'Le Gardien — espèce unique, depuis 1987. Actif à marée haute. Merci de ne pas taper sur la vitre.'],
   finGrande: ['Dernière page. La mer s’est retirée si loin que l’on voyait le chemin jusqu’à la côte.', 'J’ai ouvert l’écoutille. Anselme m’attendait. Il m’a tendu le volant de la vanne, et il a retiré son casque.', 'Cette fois, c’est moi qui ai fermé derrière nous.'],
+  // La fin d'une veille : [titre, phrase]
   morts: {
-    anselme: ['Anselme est entré', 'Il a trouvé l’écoutille ouverte. Il l’a refermée derrière lui.', 'Des pas lourds à bâbord ? Tenez le projecteur, à droite de la porte : ébloui, il fait demi-tour en deux secondes. Sinon, tournez le volant. S’il se penche déjà, faites vite.'],
-    odile: ['Odile est entrée', 'Elle cherchait une fuite à colmater. Elle vous a trouvé.', 'Des pas lourds à bâbord ? Tenez le projecteur, à droite de la porte : ébloui, il fait demi-tour en deux secondes. Sinon, tournez le volant. S’il se penche déjà, faites vite.'],
-    firmin: ['Firmin est entré', 'Il a ouvert ses hublots pour mieux vous voir. Tous à la fois.', 'Des pas lourds à bâbord ? Tenez le projecteur, à droite de la porte : ébloui, il fait demi-tour en deux secondes. Sinon, tournez le volant. S’il se penche déjà, faites vite.'],
-    vive: ['La Vive est arrivée', 'Elle n’a pas ralenti en passant la porte.', 'Surveillez l’eau de son tube dans la galerie. Au premier cri, courez au volant : il reste quelques secondes.'],
-    lison: ['Lison a trouvé la lumière', 'Son ampoule s’est éteinte. La vôtre aussi.', 'Dès qu’elle chante à tribord : lampe coupée, personne au moniteur, et patience.'],
-    coquette: ['Coquette a choisi un visage', 'Il lui en manquait un. Il lui va très bien.', 'Ça gratte au plafond ? Tenez la vanne de vapeur ouverte jusqu’à ce qu’elle lâche la grille.'],
-    gelee: ['Dame Gelée vous garde', 'C’était si beau que vous avez oublié de respirer.', 'Quand elle est au hublot, tournez-lui le dos ou asseyez-vous au moniteur.'],
-    octave: ['Octave ne dort plus', 'Huit bras, trois cœurs, et pas un os. La bonde lui suffisait.', 'Écoutez l’orgue : s’il ralentit et chante faux, regonflez-le depuis la caméra du bassin. Sans générateur, prenez le soufflet à main. Tant qu’Octave n’est pas dans la bonde, un orgue bien plein le renvoie dormir.'],
-    mer: ['La mer est entrée', 'À Kermor, elle finit toujours par reprendre sa place.', 'Pompez avant 60 % d’eau et gardez de la batterie : sans courant, la vitre cède.'],
+    anselme: ['Anselme est entré', 'Il a trouvé l’écoutille ouverte. Il l’a refermée derrière lui.'],
+    odile: ['Odile est entrée', 'Elle cherchait une fuite à colmater. Elle vous a trouvé.'],
+    firmin: ['Firmin est entré', 'Il a ouvert ses hublots pour mieux vous voir. Tous à la fois.'],
+    vive: ['La Vive est arrivée', 'Elle n’a pas ralenti en passant la porte.'],
+    lison: ['Lison a trouvé la lumière', 'Son ampoule s’est éteinte. La vôtre aussi.'],
+    coquette: ['Coquette a choisi un visage', 'Il lui en manquait un. Il lui va très bien.'],
+    gelee: ['Dame Gelée vous garde', 'C’était si beau que vous avez oublié de respirer.'],
+    octave: ['Octave ne dort plus', 'Huit bras, trois cœurs, et pas un os. La bonde lui suffisait.'],
+    mer: ['La mer est entrée', 'À Kermor, elle finit toujours par reprendre sa place.'],
   },
   // Pris hors de la cabine : [titre, phrase]
   dehors: {
@@ -1811,7 +1842,19 @@ window.Textes = {
     vive: ['La Vive est passée', 'Vous étiez sur son chemin.'],
     lison: ['Lison aime les lampes', 'La vôtre se balançait si joliment.'],
     coquette: ['Coquette vous a essayé', 'Elle garde toujours les plus beaux pour l’atelier.'],
-    conseil: 'Dehors, éteignez la torche quand quelque chose approche. Repéré ? Courez, passez une porte, ou cachez-vous dans un casier avant qu’il ne soit sur vous.',
+  },
+  // « Tué par » : [nom, ce qu'il fait et comment l'éviter, la même chose s'il vous a pris dehors]
+  fiches: {
+    anselme: ['Anselme', 'Anselme fait sa ronde et entre par bâbord quand l’écoutille est ouverte. Au bruit de ses pas, gardez le projecteur sur lui jusqu’à ce qu’il recule, ou fermez l’écoutille avant qu’il ne se penche.'],
+    odile: ['Odile', 'Odile cherche les fuites et entre par bâbord quand l’écoutille est ouverte. Au bruit de ses pas, gardez le projecteur sur elle jusqu’à ce qu’elle recule, ou fermez l’écoutille avant qu’elle ne se penche.'],
+    firmin: ['Firmin', 'Firmin, le plus grand des scaphandriers, entre par bâbord quand l’écoutille est ouverte. Au bruit de ses pas, gardez le projecteur sur lui jusqu’à ce qu’il recule, ou fermez l’écoutille avant qu’il ne se penche.'],
+    vive: ['La Vive', 'La Vive attend dans le tube du bout de la galerie. Quand il s’est vidé, elle crie et court d’une traite jusqu’à bâbord. Fermez l’écoutille dès le cri : aucune lumière ne l’arrête.', 'La Vive court d’une traite de la galerie à la cabine et emporte ceux qu’elle croise. Si elle crie pendant que vous êtes dehors, écartez-vous de la galerie, du hall, de l’atelier et de bâbord.'],
+    lison: ['Lison', 'Lison suit la lumière et s’arrête à tribord, où la porte ne ferme plus. Dès que vous l’entendez chanter, coupez la lampe, levez-vous du moniteur et attendez qu’elle reparte.'],
+    coquette: ['Coquette', 'Coquette rampe dans les conduits et s’accroche à la grille du plafond. Quand ça gratte, gardez la vanne de vapeur ouverte jusqu’à ce qu’elle lâche.'],
+    gelee: ['Dame Gelée', 'Dame Gelée se colle au hublot et hypnotise ceux qui la regardent. Tournez-lui le dos, ou asseyez-vous au moniteur, jusqu’à ce qu’elle redescende.'],
+    octave: ['Octave', 'Octave dort tant que l’orgue de marée joue. S’il se tait, le poulpe passe par la bonde du plancher. Au moniteur, gardez le bouton de l’orgue enfoncé pour le remplir, même quand le générateur a calé.'],
+    mer: ['La mer', 'La mer monte toute la nuit et finit par faire céder la vitre. Lancez la pompe avant 60 % d’eau, et ne laissez jamais la batterie se vider.'],
+    dehors: ' vous a pris hors de la cabine. Dehors, éteignez la torche quand quelque chose approche. Si l’on vous a vu, courez, passez une porte, ou cachez-vous dans un casier.',
   },
   // Pages perdues, une par salle à visiter.
   trouvailles: {
@@ -1827,10 +1870,10 @@ window.Textes = {
     [1, 'Les scaphandriers', 'Anselme, Odile et Firmin. Jamais deux fois de suite le même, parfois deux à la fois. Ils errent au hasard, puis viennent à bâbord. À la porte, ils attendent, puis se penchent : c’est votre dernier délai. La pompe les attire, une caméra braquée les ralentit. Le projecteur bâbord les cloue sur place, puis les chasse, porte ouverte ou fermée ; lâché trop tôt, il ne sert à rien.', 'Tenir le projecteur deux secondes, ou fermer l’écoutille jusqu’à ce que tous les pas s’éloignent.'],
     [1, 'La Vive', 'Un poisson-lézard dans la combinaison de Barnabé. Elle attend dans le tube du bout de la galerie. Son eau baisse cran par cran ; à sec, le tube s’ouvre, elle crie et court d’une traite jusqu’à bâbord. La regarder la fige presque. Aucune lumière ne l’arrête. Si elle s’écrase sur la porte, elle fait entrer de l’eau.', 'Au cri, fermer l’écoutille sans attendre.'],
     [1, 'Le signal', 'De temps en temps, l’image des caméras noircit. L’ordinateur du fond bipe. Tant qu’il fait noir, regarder une caméra ne retient plus personne.', 'Marteler R devant l’ordinateur. S’arrêter, c’est reculer.'],
-    [1, 'Le générateur', 'Il gronde dans l’angle du hall et alimente tout l’océanarium. Il s’essouffle peu à peu ; la lumière tremble quand il va caler. Une fois calé : plus de lampe, plus de projecteurs, plus de caméras ni d’ordinateur. La batterie de secours ne tient que l’écoutille, la pompe et la vapeur. L’orgue de marée, lui, se gonfle encore au soufflet à main, dans la cabine. Et sans lumière, Lison finit toujours par repartir.', 'Aller au hall et marteler la manivelle jusqu’à ce qu’il reparte : plus on va vite, plus chaque coup compte. Refaire le plein avant qu’il ne cale va aussi vite.'],
+    [1, 'Le générateur', 'Il gronde dans l’angle du hall et alimente tout l’océanarium. Il s’essouffle peu à peu ; la lumière tremble quand il va caler. Une fois calé : plus de lampe, plus de projecteurs, plus de caméras ni d’ordinateur. La batterie de secours ne tient que l’écoutille, la pompe et la vapeur. Au moniteur, l’écran est noir, mais la commande de l’orgue de marée répond encore : elle a sa propre pile. Et sans lumière, Lison finit toujours par repartir.', 'Aller au hall et marteler la manivelle jusqu’à ce qu’il reparte : plus on va vite, plus chaque coup compte. Refaire le plein avant qu’il ne cale va aussi vite.'],
     [1, 'Les étoiles de mer', 'Elles rampent sur l’objectif des caméras et s’y collent, une demi-minute environ. Le plan montre une petite étoile sur les caméras bouchées. Tant que la vue est bouchée, filmer un pensionnaire ne le ralentit plus.', 'Au moniteur, marteler X ou cliquer vite sur l’étoile : ses bras lâchent un à un, et se recollent si l’on s’arrête. Ou attendre qu’elle parte.'],
     [2, 'Lison', 'Baudroie du manège. Vient de la grotte, se perd parfois dans le hall, puis s’arrête à tribord, où la porte ne ferme plus. Elle suit toute lumière, moniteur compris, et chaque lueur remet sa patience à zéro.', 'Lampe coupée, personne au moniteur.'],
-    [2, 'Octave', 'Le poulpe du Grand Bassin. L’orgue de marée le berce ; l’orgue fuit. Quand il se tait, Octave se déroule, traverse le bassin, passe devant le hublot et cherche la bonde du plancher. On entend l’orgue de partout ou presque : lent et faux, il est presque vide.', 'Souffler dans l’orgue depuis la caméra du bassin : deux secondes le remplissent, moins d’une minute le vide. Sans générateur : tenir le soufflet à main, à gauche du pupitre. Regonfler l’orgue le rendort même en route.'],
+    [2, 'Octave', 'Le poulpe du Grand Bassin. L’orgue de marée le berce ; l’orgue fuit. Quand il se tait, Octave se déroule, traverse le bassin, passe devant le hublot et cherche la bonde du plancher. On entend l’orgue de partout ou presque : lent et faux, il est presque vide.', 'Au moniteur, caméra du bassin, garder le bouton de l’orgue enfoncé : deux secondes le remplissent, moins d’une minute le vide. Sans générateur, s’asseoir au moniteur éteint : le bouton marche encore. Remplir l’orgue le rendort même en route.'],
     [3, 'Coquette', 'Crabe décorateur, collectionne les visages. Part de l’atelier, puis rampe au hasard des conduits ; seul le sonar l’y voit. Elle s’accroche à la grille, au-dessus du pupitre.', 'Tenir la vanne de vapeur jusqu’à ce qu’elle lâche.'],
     [4, 'Dame Gelée', 'Méduse du Grand Bassin. Monte et redescend, se colle au hublot, hypnotise. Chaque regard la retient.', 'Ne pas la regarder.'],
     [1, 'Sortir', 'Toutes les salles se visitent, par bâbord ou par tribord. On y trouve des accumulateurs à rapporter au râtelier (18 % de batterie), des pages perdues, et trois commandes : la vanne qui remplit le tube de La Vive (galerie), le clapet qui ferme les conduits à Coquette (atelier), le manège qui rappelle Lison (grotte). Mais ce qui rôde vous voit de loin si votre torche est allumée, vous entend courir, et vous suit par les portes. Une cabine vide se fait saccager.', 'Regarder les caméras avant de sortir. Torche éteinte près d’eux, casier en dernier recours.'],
@@ -4319,16 +4362,9 @@ window.Textes = {
       s.cadrans.pression = (() => { const q = new THREE.Group(), avant = g.children.length, f = cadran('VAPEUR', VX - 0.34, 1.62, 3.52, 0.1, '#c2452c'), o = g.children[avant]; o.rotation.set(0, PI, 0); g.add(q); return f; })();
       // tableau électrique : la lampe
       met('tableau', 2.3, 1.5, -1.97, 0.0); s.manette = new THREE.Group(); s.manette.position.set(2.57, 1.42, -1.9); g.add(s.manette); boite(0.07, 0.24, 0.07, fonte, 0, 0, 0, s.manette); const mn = new THREE.Group(); mn.position.z = 0.04; s.manette.add(mn); s.manette.bras = mn; segment(V(0, 0, 0), V(0, 0.15, 0.02), 0.013, 0.012, laiton, mn, 8); maille(new THREE.SphereGeometry(0.026, 14, 10), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.4 }), 0, 0.16, 0.02, mn);
-      // le soufflet à main de l'orgue : deux sacs de cuir sous un balancier, pour les nuits sans courant
+      // le cadran de l'orgue : la pression d'air, à gauche du pupitre
       {
-        const q = new THREE.Group(), bois = T('bois', 0.6, 0.3), cuir = T('peinture', 0.5, 0.5, { color: 0x6e3f26, roughness: 0.82, metalness: 0.02 }); q.position.set(-2.42, 0, -1.9); g.add(q);
-        boite(0.54, 0.06, 0.36, fonte, 0, 0.03, 0, q); boite(0.5, 0.05, 0.32, bois, 0, 0.085, 0, q); cyl(0.028, 0.036, 0.78, laiton, 0, 0.5, 0, q, 16); boite(0.07, 0.09, 0.12, fonte, 0, 0.88, 0, q);
-        const pli = []; for (let i = 0; i <= 12; i++) pli.push(new THREE.Vector2(i % 2 ? 0.112 : 0.082, i * 0.034)); const geo = new THREE.LatheGeometry(pli, 28);
-        const sacs = [-1, 1].map((c) => { const o = new THREE.Group(); o.position.set(c * 0.155, 0.11, 0); q.add(o); maille(geo, cuir, 0, 0, 0, o); cyl(0.106, 0.106, 0.024, bois, 0, 0.42, 0, o, 28); return o; });
-        const tiges = [-1, 1].map((c) => { const o = new THREE.Group(); q.add(o); cyl(0.009, 0.009, 0.5, laiton, c * 0.155, 0.66, 0, o, 8); return o; });
-        const bras = new THREE.Group(); bras.position.y = 0.9; q.add(bras); boite(0.66, 0.035, 0.05, fonte, 0, 0, 0, bras); for (const c of [-1, 1]) { const p = cyl(0.02, 0.02, 0.3, bois, c * 0.32, 0.01, 0, bras, 14); p.rotation.x = PI / 2; for (const z of [-0.155, 0.155]) maille(new THREE.SphereGeometry(0.024, 12, 8), laiton, c * 0.32, 0.01, z, bras); }
-        s.soufflet = { bras, sacs, tiges };
-        tuyau(g, [[-2.42, 0.1, -2.02], [-2.42, 0.1, -2.13], [-2.42, 1.2, -2.13]], 0.03, T('cuivre', 1, 2, { metalness: 0.7 })); tuyau(g, [[-2.42, 1.46, -2.13], [-2.42, 2.36, -2.13], [-1.5, 2.36, -2.13], [-1.5, 2.36, -2.3]], 0.03, T('cuivre', 1, 3, { metalness: 0.7 }));
+        tuyau(g, [[-2.42, 0, -2.13], [-2.42, 1.2, -2.13]], 0.03, T('cuivre', 1, 2, { metalness: 0.7 })); tuyau(g, [[-2.42, 1.46, -2.13], [-2.42, 2.36, -2.13], [-1.5, 2.36, -2.13], [-1.5, 2.36, -2.3]], 0.03, T('cuivre', 1, 3, { metalness: 0.7 }));
         s.cadrans.air = (() => { const avant = g.children.length, f = cadran('AIR', -2.42, 1.33, -2.08, 0.115, '#c2452c'); g.children[avant].rotation.set(0, 0, 0); return f; })();
       }
       // projecteurs de coursive
@@ -4372,7 +4408,7 @@ window.Textes = {
       const pr = plan(0.72, 0.24, plaque('H.S.', 'ne ferme plus', 0.72, 0.24), L - 0.01, 2.36, ZP, 0, -PI / 2, g); pr.castShadow = false;
       const pb = plan(0.72, 0.24, plaque('Bâbord', '', 0.72, 0.24), -L + 0.01, 2.36, ZP, 0, PI / 2, g); pb.castShadow = false;
       const notice = (t, u, x, y, z, ry) => { const q = plan(0.46, 0.17, plaque(t, u, 0.46, 0.17), x, y, z, 0, ry, g); q.castShadow = false; };
-      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Orgue', 'souffler à la main', -2.42, 1.66, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
+      notice('Pompe', '', -1.72, 1.42, ZB - 0.02, PI); notice('Vapeur', 'tenir ouvert', VX - 0.02, 2.02, ZB - 0.02, PI); notice('Lampe', '', 2.35, 1.93, ZA + 0.02, 0); notice('Orgue', 'pression d’air', -2.42, 1.66, ZA + 0.02, 0); notice('Signal caméras', 'marteler R', 0.98, 1.62, ZB - 0.02, PI); notice('Prise de quart', 'sonner une fois', -0.08, 1.62, ZB - 0.02, PI);
       afficher(g, 'octave', 0.52, 0.74, L - 0.008, 1.5, 2.95, -PI / 2, { penche: -0.02, coin: [1, 1] });
 
       // râtelier où l'on branche les accumulateurs rapportés du dehors
@@ -4393,7 +4429,6 @@ window.Textes = {
       objet('ecoutille', [-L + 0.14, 1.12, ZP], 0, { porte: true, large: 0.85, portee: 1.7 });
       objet('projG', [-L + 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [-L + 0.42, 1.62, -1.56], tenir: true, large: 0.48 });
       objet('projD', [L - 0.24, 1.62, -1.6], 0.1, { tourne: [0, PI / 2, 0], anneau: [L - 0.42, 1.62, -1.56], tenir: true, large: 0.36 });
-      objet('soufflet', [-2.42, 0.92, -1.86], 0, { tenir: true, large: 0.42 });
       objet('rateau', [2.45, 0.62, -1.9], 0, { large: 0.45 });
       objet('ecoutille', [-3.62, 1.36, 0.62], 0, { large: 0.4 });
       objet('lampe', [2.5, 1.48, -1.92], 0.09, { anneau: [2.57, 1.48, -1.8], large: 0.36 });
@@ -4903,8 +4938,6 @@ window.Textes = {
     colle: (k, pan) => { for (let i = 0; i < 9; i++) { const f = 260 + Math.random() * 300; note('sine', f, f * 0.6, 0.05, 0.09 * k, { pan, echo: 0.2, dans: i * 0.05 + Math.random() * 0.04 }); } souffle('bandpass', 900, 380, 1.4, 0.4, 0.3 * k, { pan, att: 0.05 }); },
     decolle: (k, pan) => { for (let i = 0; i < 6; i++) { const f = 420 + Math.random() * 520; note('sine', f, f * 2.3, 0.035, 0.2 * k, { pan, echo: 0.15, dans: i * 0.022 + Math.random() * 0.02 }); } souffle('bandpass', 1500, 2600, 1.6, 0.09, 0.5 * k, { pan }); note('sine', 150, 70, 0.1, 0.3 * k, { pan }); },
     lache: (k, pan) => { sons.decolle(k, pan); souffle('bandpass', 1300, 260, 1.1, 0.5, 0.6 * k, { pan, dans: 0.06, att: 0.03 }); for (let i = 0; i < 8; i++) { const f = 300 + Math.random() * 500; note('sine', f, f * 2, 0.04, 0.12 * k, { pan, echo: 0.3, dans: 0.05 + i * 0.03 }); } },
-    // le soufflet à main : le cuir chasse l'air, puis se regonfle
-    soufflet: (k, pan) => { const o = { pan, echo: 0.3 }; souffle('bandpass', 260, 880, 1.1, 0.26, 1.3 * k, Object.assign({ att: 0.07 }, o)); souffle('bandpass', 980, 400, 1.4, 0.2, 0.7 * k, Object.assign({ dans: 0.28, att: 0.05 }, o)); note('triangle', 150 + Math.random() * 40, 92, 0.12, 0.2 * k, o); metal(205 + Math.random() * 20, 0.2, 0.1 * k, Object.assign({ dans: 0.25 }, o)); },
     // le compresseur pousse l'air vers le bassin
     soufflerie: (k, pan) => { souffle('bandpass', 260, 900, 1.2, 0.8, 0.95 * k, { pan, echo: 0.4, att: 0.2 }); souffle('highpass', 1800, 3600, 0.6, 0.5, 0.12 * k, { pan, att: 0.1 }); for (let i = 0; i < 7; i++) { const f = 210 + Math.random() * 420; note('sine', f, f * 1.7, 0.08, 0.09 * k, { pan, echo: 0.8, dans: 0.15 + Math.random() * 0.6 }); } },
     // l'orgue se tait sur un soupir ; quelque chose de lourd se détache
@@ -5210,7 +5243,7 @@ window.Textes = {
   const K = window.Kermor, EQUIPE = K.EQUIPE, X = window.Textes, GA = window.Gardiens, CA = window.Carte, EL = window.EnLigne, $ = (i) => document.getElementById(i);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   const borne = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
-  const VERSION = 11; // deux jeux de versions différentes ne se relient pas
+  const VERSION = 12; // deux jeux de versions différentes ne se relient pas
 
   // --- sauvegarde ------------------------------------------------------------
   const memo = { nuit: 1, finie: false, grande: false, faites: [], volume: 80, sens: 100, qualite: 'auto', doux: matchMedia('(prefers-reduced-motion: reduce)').matches, maintien: false, radio: true, dernier: null, qui: 'yann', surnom: '', pages: [], xp: null, classement: [], enligne: null };
@@ -5440,7 +5473,7 @@ window.Textes = {
   }
 
   // --- état d'affichage --------------------------------------------------------
-  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, ebloui: 0, glace: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, courant: 1, F: 1, reprise: 0, octo: 0, octA: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, soufT: -9, orgVu: 1, heurt: 0, mani: 0, manette: 1, pompage: 0, course: 0 };
+  const vis = { yaw: 0, pit: 0, porte: 0, lampe: 1, projG: 0, projD: 0, neige: 0, secousse: 0, noir: 1, jet: 0, attaque: null, eau: 0.05, eclair: 0, gvit: 0, pasMax: 0.05, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, gp: V(-0.9, 5, -5.6), amb: 3, tube: 0, eauVive: 1, viveLa: 0, sol: 0, pas: 0, bal: 0, levier: 0, vapeur: 0, ebloui: 0, glace: 0, crue: 0.02, cloche: 0, assise: 0, image: 0, plan: 0.3, hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, courant: 1, F: 1, reprise: 0, octo: 0, octA: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, soufT: -9, orgVu: 1, heurt: 0, mani: 0, manette: 1, course: 0 };
   let temps = 0, dernier = 0;
   // le joueur devant cet écran
   const moi = { id: 0, x: 0, z: 1.3, tenu: null, vise: null, esp: 'cabine', lieu: 'cabine', torche: true, lecture: null };
@@ -5586,7 +5619,7 @@ window.Textes = {
   }
   // L'étoile sous le doigt ou la souris ; sans position, la première venue.
   function etoileEn(x, y) {
-    const e = etat(); if (!e || !assis() || e.signal.k <= 0.2) return null; const O = objectif(), l = e.etoiles.l.filter((q) => q.cam === e.cam && q.t > 0.2 && q.reste > -1.5); if (x === undefined) return l.sort((a, b) => b.coups - a.coups)[0] || null;
+    const e = etat(); if (!e || !assis() || e.gene.cale || e.signal.k <= 0.2) return null; const O = objectif(), l = e.etoiles.l.filter((q) => q.cam === e.cam && q.t > 0.2 && q.reste > -1.5); if (x === undefined) return l.sort((a, b) => b.coups - a.coups)[0] || null;
     let m = null, d = 1; for (const q of l) { const c = placeEtoile(q), v = Math.hypot(x - O.x - c.x * O.u, y - O.y + c.y * O.u) / (q.r * O.u * 0.86); if (v < d) { d = v; m = q; } } return m;
   }
   function decoller(q) { if (!q) return; machine = 'etoile'; cogner('etoile', q.id); }
@@ -5666,14 +5699,28 @@ window.Textes = {
     if (a.t > 1.25) finir();
   }
   function finir() {
-    const { par, survie, lieu } = vis.attaque; vis.attaque = null; vis.noir = 0; vis.sous = 0; vis.secousse = 0; vis.eclair = 0;
+    const { par, survie, lieu, vu } = vis.attaque; vis.attaque = null; vis.noir = 0; vis.sous = 0; vis.secousse = 0; vis.eclair = 0;
     for (const k in bet) if (bet[k].u) bet[k].u.k.value = 0;
     if (survie) { vis.sol = 1; if (ecran === 'jeu') montrer('jeu'); return; } // pris, mais les autres tiennent encore
-    perdu(par, lieu);
+    perdu(par, lieu, vu);
   }
-  function perdu(par, lieu) {
-    Son.silence(); const h = lieu && lieu !== 'cabine' && Object.prototype.hasOwnProperty.call(X.dehors, par) ? X.dehors[par] : null, m = h ? [h[0], h[1], X.dehors.conseil] : Object.prototype.hasOwnProperty.call(X.morts, par) ? X.morts[par] : X.morts.mer;
-    $('d-titre').textContent = m[0]; $('d-texte').textContent = m[1]; $('d-conseil').textContent = m[2]; roles(); montrer('mort'); decompte('d-points');
+  // la dernière chose que l'on a vue : l'image qui vient d'être rendue, recadrée
+  function photo() { const v = $('vue'), c = $('d-photo'), r = Math.min(v.width / c.width, v.height / c.height), l = c.width * r, h = c.height * r; vis.attaque.vu = true; c.getContext('2d').drawImage(v, (v.width - l) / 2, (v.height - h) / 2, l, h, 0, 0, c.width, c.height); }
+  // D'abord qui nous a eu, et comment l'éviter ; puis, sur « Continuer », les points.
+  function perdu(par, lieu, vu) {
+    const a = (o, k) => Object.prototype.hasOwnProperty.call(o, k), h = !!lieu && lieu !== 'cabine' && a(X.dehors, par), m = h ? X.dehors[par] : a(X.morts, par) ? X.morts[par] : X.morts.mer, f = a(X.morts, par) ? X.fiches[par] : X.fiches.mer;
+    Son.silence(); $('d-titre').textContent = m[0]; $('d-texte').textContent = m[1]; $('d-par').textContent = f[0]; $('d-fiche').textContent = h ? f[2] || f[0] + X.fiches.dehors : f[1]; $('d-photo').hidden = !vu;
+    $('e-mort').classList.add('carte'); $('d-points').hidden = true; roles(); montrer('mort'); carteT = performance.now(); grain();
+  }
+  let carteT = 0;
+  const carteVue = () => ecran === 'mort' && $('e-mort').classList.contains('carte');
+  // un temps mort au début : on martelait peut-être encore une touche
+  function suite() { if (!carteVue() || performance.now() - carteT < 700) return; $('e-mort').classList.remove('carte'); $('e-mort').scrollTop = 0; decompte('d-points'); if (clavier && !$('d-encore').hidden) $('d-encore').focus({ preventScroll: true }); }
+  // L'eau brouille l'image : des filets couchés, corail sur noir. Immobile si l'on a demandé de la douceur.
+  function grain() {
+    if (!carteVue()) return; const c = $('d-neige'), g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
+    for (let i = 0; i < 420; i++) { const y = (Math.random() * H) | 0, l = 6 + Math.random() * Math.random() * 90, x = Math.random() * (W + 60) - 60, v = Math.random(); g.fillStyle = v > 0.94 ? `rgba(120,190,176,${0.05 + Math.random() * 0.1})` : `rgba(${150 + v * 80},${34 + v * 40},${24 + v * 30},${0.05 + Math.random() * Math.random() * 0.34})`; g.fillRect(x, y, l, 1); }
+    if (!memo.doux && !matchMedia('(prefers-reduced-motion:reduce)').matches) setTimeout(grain, 70);
   }
 
   function cadrer(nom, t, dt, pied) {
@@ -5741,10 +5788,9 @@ window.Textes = {
     // les autres commandes bougent avec ce qu'elles commandent
     vis.levier += ((e && e.pompe ? 1 : 0) - vis.levier) * a; s.levier.rotation.x = mix(-0.45, 0.75, vis.levier); s.voyantPompe.emissiveIntensity = e && e.pompe ? 4 : 0.1; s.pompe.position.y = e && e.pompe ? Math.sin(t * 60) * 0.0022 : 0;
     vis.manette += ((!e || e.lampe ? 1 : 0) - vis.manette) * Math.min(1, dt * 14); s.manette.bras.rotation.x = mix(2.5, 0.4, vis.manette); // la manette suit l'interrupteur, pas l'ampoule
-    { const q = s.soufflet, oui = !!(e && e.gene.cale && e.orgue.souffle); vis.pompage += ((oui ? 1 : 0) - vis.pompage) * a; vis.course += dt * 11 * vis.pompage; const x = Math.sin(vis.course) * vis.pompage; q.bras.rotation.z = 0.05 + x * 0.34; q.sacs[0].scale.y = 0.72 + x * 0.3; q.sacs[1].scale.y = 0.72 - x * 0.3; q.tiges[0].position.y = x * 0.1; q.tiges[1].position.y = -x * 0.1; }
     vis.vapeur += ((e && e.vapeur ? 1 : 0) - vis.vapeur) * a; s.volantVapeur.rotation.y = vis.vapeur * 2.6;
     vis.cloche = Math.max(0, vis.cloche - dt * 0.45); s.cloche.rotation.z = Math.sin(t * 9) * 0.11 * vis.cloche;
-    vis.assise += ((e && e.moniteur ? 1 : 0) - vis.assise) * Math.min(1, dt * 6); s.tabouret.position.set(mix(0.95, CHAISE[0], vis.assise), 0, mix(-0.75, CHAISE[1], vis.assise));
+    vis.assise += ((e && e.joueurs.some((q) => q.moniteur) ? 1 : 0) - vis.assise) * Math.min(1, dt * 6); s.tabouret.position.set(mix(0.95, CHAISE[0], vis.assise), 0, mix(-0.75, CHAISE[1], vis.assise));
     s.phos.opacity = e ? (e.attente ? 0.35 + 0.25 * Math.sin(t * 3) : mix(0.42, 0.05, L)) : 0;
     if (!vis.attaque) {
       vis.projG += ((e && e.projG ? 1 : 0) - vis.projG) * a; vis.projD += ((e && e.projD ? 1 : 0) - vis.projD) * a;
@@ -5881,7 +5927,7 @@ window.Textes = {
       { const h = 0.02 + (e ? e.eau : 0) * 0.012, d = h - vis.crue; vis.crue += Math.abs(d) > 0.3 ? d : d * Math.min(1, dt * 1.6); if (moi.esp !== 'cabine' && !vis.attaque) vis.eau = vis.crue; }
       animerPortes(nom, dt); const po = pied && !vis.attaque ? percee() : null; if (po) voirAutreSalle(po, dt);
       dresser(nom, pied, dt); mains(pied, temps, dt); objectifs(cam && !sonar ? e.cam : null, temps, dt);
-      const u = mats.fin.uniforms, sig = cam ? e.signal.k : 1;
+      const u = mats.fin.uniforms, sig = cam ? (e.gene.cale ? 0 : e.signal.k) : 1;
       vis.neige = Math.max(cam ? 0.03 + (e.eau > 60 ? 0.16 : 0) + (1 - sig) * 0.22 : 0, vis.neige - dt * 2.6);
       vis.noir += (1 - vis.noir) * Math.min(1, dt * 1.6);
       // buée et gouttes : caméras exposées, cabine noyée, vapeur lâchée
@@ -5894,6 +5940,7 @@ window.Textes = {
       // le signal qui meurt : l'image s'éteint, la neige reste un peu
       u.nuit.value = vis.noir * (sonar ? 0.06 : 1) * Math.pow(sig, 1.5) * mix(1, 0.55, vis.sol); u.sous.value = vis.sous || 0; u.eclair.value = vis.eclair;
       rendre(temps, po);
+      if (vis.attaque && !vis.attaque.vu && vis.attaque.t > (vis.attaque.par === 'mer' ? 1.7 : 0.8)) photo();
       if (sonar) dessinerSonar(temps);
       $('sonar').style.opacity = sig;
     }
@@ -5915,7 +5962,7 @@ window.Textes = {
     partie = Object.assign({ radio: p.niveaux || !memo.radio ? [] : (X.radio[p.nuit - 1] || []).slice(), aube: false, ambiance: 4, bip: 0 }, p); act.remettre(); fermerPage();
     const rang = Math.max(0, partie.etat.joueurs.findIndex((j) => j.id === moi.id));
     Object.assign(moi, { x: [0.1, -1.1, 1.3, -0.4][rang], z: [1.2, 1.5, 1.6, 2.1][rang], tenu: null, vise: null, esp: 'cabine', lieu: 'cabine', torche: true }); $('fente').hidden = true;
-    Object.assign(vis, { hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, court: false, yaw: 0, pit: 0, porte: 0, lampe: 1, neige: 0, noir: 0, attaque: null, sous: 0, eau: 0.05, gvit: 0, eclair: 0, jet: 0, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, tube: 0, eauVive: 1, viveLa: 0, sol: 0, bal: 0, pas: 0, courant: 1, F: 1, reprise: 0, octo: 0, octA: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, soufT: -9, orgVu: 1, heurt: 0, mani: 0, manette: 1, pompage: 0, course: 0 }); $('accueil').classList.remove('court'); for (const q in D.salles.galerie.vitrines) D.salles.galerie.vitrines[q].position.y = 1.42; vis.gp.copy(D.salles.bassin.places[0]);
+    Object.assign(vis, { hors: 0, souffle: 1, epuise: false, haut: 0, rateau: 0, volet: 0, court: false, yaw: 0, pit: 0, porte: 0, lampe: 1, neige: 0, noir: 0, attaque: null, sous: 0, eau: 0.05, gvit: 0, eclair: 0, jet: 0, grille: 0, coup: 0, finale: null, vue: 0, gout: 0, buee: 0, penche: {}, tube: 0, eauVive: 1, viveLa: 0, sol: 0, bal: 0, pas: 0, courant: 1, F: 1, reprise: 0, octo: 0, octA: 0, orgT: 0, orgI: 0, tuyau: -1, frappe: -9, soufT: -9, orgVu: 1, heurt: 0, mani: 0, manette: 1, course: 0 }); $('accueil').classList.remove('court'); for (const q in D.salles.galerie.vitrines) D.salles.galerie.vitrines[q].position.y = 1.42; vis.gp.copy(D.salles.bassin.places[0]);
     D.salles.cabine.rouler(0); D.fissures(0); D.salles.cabine.jour.value = 0; cacherRadio(); retenir(); baptiser(); for (const q in gard) gard[q].neuf();
     partie.id = Math.random(); Son.pause(false); Son.silence();
     if (direct) { lancer(); return; }
@@ -5953,7 +6000,7 @@ window.Textes = {
     for (const l of ['seuil', 'tri', 'grille', 'pompe', 'vapeur', 'hublot', 'lampe', 'signal']) o[l] = oreille(l);
     Son.niveau('mer', dehors ? 0.05 : noye ? 0.16 : 0.32 + 0.24 * K.maree(e), 0.3); Son.niveau('large', dehors ? 0.75 : 0, 0.25); Son.niveau('sousmarin', noye ? 0.6 : 0, 0.2);
     Son.niveau('clapot', cab ? 0.1 + borne(e.eau, 0, 100) * 0.0055 : 0.05, 0.3); Son.niveau('vent', e.panne ? 0.42 : cam === 'conduits' ? 0.4 : 0.13, 0.8);
-    Son.niveau('lampe', K.eclairee(e) && cab && moi.esp === 'cabine' ? 0.16 : 0); Son.niveau('neige', cab ? (e.moniteur && moi.esp === 'cabine' ? 0.05 * oreille('moniteur').k : 0) : 0.1 + vis.neige * 0.6); Son.niveau('fuite', e.vapeur ? (moi.esp === 'cabine' ? 0.35 : 0) + 0.35 * o.vapeur.k : 0, 0.05, o.vapeur.pan);
+    Son.niveau('lampe', K.eclairee(e) && cab && moi.esp === 'cabine' ? 0.16 : 0); Son.niveau('neige', cab ? (e.moniteur && moi.esp === 'cabine' ? 0.05 * oreille('moniteur').k : 0) : (e.gene.cale ? 0.02 : 0.1) + vis.neige * 0.6); Son.niveau('fuite', e.vapeur ? (moi.esp === 'cabine' ? 0.35 : 0) + 0.35 * o.vapeur.k : 0, 0.05, o.vapeur.pan);
     Son.niveau('pompe', e.pompe ? (moi.esp === 'cabine' ? 0.2 : 0.02) + 0.4 * o.pompe.k : 0, 0.15, o.pompe.pan); Son.niveau('projo', (e.projG || e.projD) && moi.esp === 'cabine' ? 0.5 + 0.4 * vis.ebloui : 0, 0.15, oreille(e.projG ? 'porte' : 'seuil').pan); Son.niveau('gratte', K.ou(e, 'coquette') === 'grille' ? (e.vapeur ? 0.8 : 0.5) * (moi.esp === 'cabine' ? 1 : 0.1) : 0, 0.15, o.grille.pan);
     { const l = act.acteurs.lison, pres = dehorsMoi() && e.niveaux.lison > 0 && CA.espace(l.salle) === moi.esp ? oreille([l.x, l.z], moi.esp) : null; Son.niveau('chant', pres ? 0.12 + 0.4 * pres.k : seuil ? 0.3 * (moi.esp === 'cabine' ? 1 : 0.2) + 0.25 * o.seuil.k : tri ? 0.09 : 0, 0.4, pres ? pres.pan : seuil ? o.seuil.pan : o.tri.pan); } Son.niveau('gelee', e.gelee.i >= 3 ? 0.35 + (j ? j.emprise : 0) * 0.8 : 0, 0.5, o.hublot.pan);
     { const ici = moi.esp === 'hall' && cab, q = ici ? oreille([4.7, 4.5], 'hall') : null, c = !cab && e.cam === 'hall'; Son.niveau('groupe', e.gene.cale ? 0 : (ici ? 0.08 + 0.55 * q.k : c ? 0.2 : { atelier: 0.05, galerie: 0.05, tunnel: 0.05, puits: 0.06 }[moi.esp] || 0) * (vis.F < 0.6 ? 0.35 : 1), 0.06, ici ? q.pan : 0); }
@@ -5963,7 +6010,6 @@ window.Textes = {
     let peur = 0; if (dehorsMoi() && j && j.debout) { if ([...e.equipe, e.lison, e.coquette].some((q) => q.traque === moi.id)) peur = 1; else for (const n in act.acteurs) { const a = act.acteurs[n]; if (!a.dort && a.mode !== 'absent' && CA.espace(a.salle) === moi.esp && (n !== 'coquette' || e.niveaux.coquette > 0) && (n !== 'lison' || e.niveaux.lison > 0)) peur = Math.max(peur, borne(1 - Math.hypot(a.x - moi.x, a.z - moi.z) / 7, 0, 0.8)); } }
     Son.niveau('coeur', Math.max(peur, j ? j.emprise : 0, entrant ? 1 : 0, co ? K.avance(e) : 0, seuil ? e.lison.colere / 6 : 0, moi.lieu === 'cabine' ? K.approche(e) * 0.95 : 0, e.eau > 75 ? 0.6 : 0, e.panne ? 0.8 : 0, j && !j.debout ? 0.7 : 0) * 0.8, 0.3); Son.niveau('menu', 0);
     // l'ordinateur appelle tant que le signal n'est pas rétabli
-    if (e.orgue.souffle && e.gene.cale) { if ((vis.coupSoufflet -= dt) <= 0) { vis.coupSoufflet = 0.57; const q = oreille([-2.42, -1.84]); Son.jouer('soufflet', moi.esp === 'cabine' ? 0.5 + 0.5 * q.k : 0.1, q.pan); } } else vis.coupSoufflet = 0;
     if (e.signal.panne && K.courant(e) && (partie.bip -= dt) <= 0) { partie.bip = e.signal.k > 0 ? 3.4 : 2; Son.jouer('bip', e.signal.k > 0 ? 2 : 3, o.signal.pan); }
     vis.sol += ((j && !j.debout ? 1 : 0) - vis.sol) * Math.min(1, dt * (j && !j.debout ? 8 : 3));
     majHud(e, j);
@@ -5992,7 +6038,7 @@ window.Textes = {
     if (a.lampe !== b.lampe) bruit('levier', 'lampe', 1); if (a.pompe !== b.pompe) bruit('levier', 'pompe', 1); if (b.vapeur && !a.vapeur) bruit('vapeur', 'vapeur', 1);
     if (b.tours > a.tours + 0.01) { const o = oreille([4.7, 4.5], 'hall'); Son.jouer('toux', [moi.esp === 'hall' ? 0.45 + 0.55 * o.k : 0.12, b.tours], o.pan); }
     if (b.relance > a.relance + 0.01) { const o = oreille('signal'); Son.jouer('tape', [moi.esp === 'cabine' ? 0.5 + 0.5 * o.k : 0.08, b.relance], o.pan); }
-    if (b.souffle && !a.souffle && !e.gene.cale) Son.jouer('soufflerie', assis() && moi.tenu === 'souffle' ? 1 : 0.4, 0);
+    if (b.souffle && !a.souffle) Son.jouer('soufflerie', assis() && moi.tenu === 'souffle' ? 1 : 0.4, 0);
     if ((b.projG && !a.projG) || (b.projD && !a.projD)) Son.jouer('clic');
     if (a.assis !== b.assis) { Son.jouer('ecran'); vis.neige = 0.8; majMoniteur(); if (!b.assis && ecran === 'jeu' && moi.lieu === 'cabine') { moi.x = CHAISE[0]; moi.z = CHAISE[1] + 0.12; capturer(); } }
     else if (b.assis && a.cam !== b.cam) { vis.neige = 0.75; Son.jouer('canal'); majMoniteur(); }
@@ -6027,9 +6073,9 @@ window.Textes = {
       case 'oeuvreFinie': alerte(ev.nom === 'clapet' ? 'Le clapet des conduits s’est rouvert' : 'Le manège s’est arrêté'); break;
       case 'geneFaiblit': Son.jouer('gresille', 0.5, 0); alerte('Le générateur s’essouffle, dans le hall'); break;
       case 'geneCale': { const o = oreille([4.7, 4.5], 'hall'); Son.jouer('calage', 0.35 + 0.65 * o.k, o.pan); if (moi.tenu === 'souffle' || moi.tenu === 'projG' || moi.tenu === 'projD') relacher(); alerte('Le générateur a calé : allez le relancer, au fond du hall'); cacherRadio(); majMoniteur(); break; }
-      case 'orgueFaible': alerte(e.gene.cale ? 'L’orgue s’essouffle : soufflet à main, à gauche du pupitre' : 'L’orgue s’essouffle : soufflez depuis la caméra du bassin'); break;
+      case 'orgueFaible': alerte(e.gene.cale ? 'L’orgue s’essouffle : au moniteur, sa commande marche encore' : 'L’orgue s’essouffle : remplissez-le au moniteur, caméra du bassin'); break;
       case 'etoileColle': if (assis() && e.cam === ev.cam) Son.jouer('colle', 0.8, 0); break;
-      case 'octaveEveil': Son.jouer('eveil', assis() && e.cam === 'bassin' ? 1 : 0.55, oreille('hublot').pan); vu('bassin'); alerte('L’orgue s’est tu : Octave est en route. ' + (e.gene.cale ? 'Vite, le soufflet à main de la cabine' : 'Regonflez-le vite')); break;
+      case 'octaveEveil': Son.jouer('eveil', assis() && e.cam === 'bassin' ? 1 : 0.55, oreille('hublot').pan); vu('bassin'); alerte('L’orgue s’est tu : Octave est en route. ' + (e.gene.cale ? 'Vite, au moniteur : le bouton marche encore' : 'Remplissez-le vite, au moniteur')); break;
       case 'octavePasse': vu('bassin'); if (moi.esp === 'cabine') { if (ev.lieu === 'vitre') Son.jouer('vitre', 1, oreille('hublot').pan); else { Son.jouer('claque', 0.5, oreille('bonde').pan); tremble(0.2); } } break;
       case 'octaveRendort': Son.jouer('baleine', 0.7, oreille('hublot').pan); vu('bassin'); alerte('L’orgue rejoue : Octave retourne dormir'); break;
       case 'prise': if (ev.id === moi.id) { Son.jouer('levier'); alerte('Rapportez-le au râtelier, sous le tableau électrique'); } break;
@@ -6073,6 +6119,7 @@ window.Textes = {
     Son.jouer('attaque', ev.par); if (ev.par === 'mer') Son.jouer('fissure');
     relacher(); fermerPage(); $('fente').hidden = true; vis.attaque = { par: ev.par, t: 0, survie: !!ev.survie, lieu: ev.lieu }; vis.neige = 0; if (ev.par === 'gelee') vis.gvit = 0; cacherRadio(); majMoniteur(); $('hud').hidden = true;
     if (l) Object.assign(l, { debout: false, moniteur: false });
+    if (ev.survie) $('t-par').textContent = ', pris par ' + (X.fiches[ev.par] || X.fiches.mer)[0];
     if (ecran !== 'jeu') { vis.attaque = null; if (ev.survie) vis.sol = 1; else perdu(ev.par, ev.lieu); }
   }
 
@@ -6219,7 +6266,7 @@ window.Textes = {
     ecrire(el['h-eau'], Math.round(e.eau) + ' %'); el['b-eau'].style.transform = `translateY(${(60 - 0.56 * borne(e.eau, 0, 100)).toFixed(2)}px)`;
     ecrire(el['h-mouv'], e.eau > 60 && jau.sens >= 0 ? 'câbles noyés' : jau.sens > 0 ? 'monte' : jau.sens < 0 ? 'baisse' : 'stable'); el['c-eau'].classList.toggle('bas', e.eau > 60); el['c-eau'].dataset.sens = jau.sens;
     const g = e.gene, mou = !g.cale && g.k * g.tenue < K.GENE.alerte; ecrire(el['h-gene'], g.cale ? 'calé' : mou ? 'faiblit' : 'tourne'); el['l-gene'].hidden = !(e.niveaux.gene > 0); el['l-gene'].className = g.cale ? 'gene cale' : mou ? 'gene mou' : 'gene';
-    { const o = e.orgue, bas = o.k <= K.ORGUE.faible; el['l-orgue'].hidden = !(g.cale && e.niveaux.octave > 0 && !e.panne); ecrire(el['h-air'], o.k <= 0 ? 'muet' : Math.ceil(o.k * 100) + ' %'); el['l-orgue'].className = o.k <= 0 ? 'gene cale' : bas ? 'gene mou' : 'gene'; }
+    { const o = e.orgue, bas = o.k <= K.ORGUE.faible; el['l-orgue'].hidden = !(g.cale && e.niveaux.octave > 0 && !e.panne) || assis(); ecrire(el['h-air'], o.k <= 0 ? 'muet' : Math.ceil(o.k * 100) + ' %'); el['l-orgue'].className = o.k <= 0 ? 'gene cale' : bas ? 'gene mou' : 'gene'; }
   }
   function majHud(e, j) {
     const p = borne(e.t / e.duree, 0, 1), mn = Math.ceil(((1 - p) * 372) / 4) * 4;
@@ -6227,9 +6274,16 @@ window.Textes = {
     fait.style.strokeDasharray = p + ' 2'; point.setAttribute('cx', p * 200); point.setAttribute('cy', 6 + (1 - K.maree(e)) * 42);
     jauges(e);
     if (j && j.moniteur) for (const [c, g] of planEt) { const oui = e.etoiles.l.some((q) => q.cam === c && q.t > 0 && q.reste > 0) ? 'inline' : 'none'; if (g.style.display !== oui) g.style.display = oui; }
-    if (j && j.moniteur) { const oui = e.niveaux.octave > 0, ici = oui && e.cam === 'bassin'; vis.orgVu += (e.orgue.k - vis.orgVu) * (Math.abs(e.orgue.k - vis.orgVu) > 0.5 ? 1 : 0.25); $('orgue').hidden = !ici; el['plan-orgue'].style.display = oui ? '' : 'none'; el['plan-orgue'].style.strokeDasharray = e.orgue.k + ' 2'; el['plan-orgue'].classList.toggle('bas', e.orgue.k <= K.ORGUE.faible); if (ici) { el['b-orgue'].style.transform = `scaleX(${vis.orgVu})`; $('orgue').classList.toggle('bas', e.orgue.k <= K.ORGUE.faible); ecrire(el['h-orgue'], e.signal.k <= 0.2 ? 'Pas d’image' : e.orgue.souffle ? 'L’air entre' : e.octave.reste > 0 ? 'Octave est sorti !' : e.orgue.k >= 0.995 ? 'Plein' : e.orgue.k <= K.ORGUE.faible ? 'Presque vide' : 'Joue'); } }
+    if (j && j.moniteur) {
+      if (vis.eteint !== e.gene.cale) majMoniteur();
+      const o = e.orgue, oui = e.niveaux.octave > 0, bas = o.k <= K.ORGUE.faible, tient = moi.tenu === 'souffle';
+      vis.orgVu += (o.k - vis.orgVu) * (Math.abs(o.k - vis.orgVu) > 0.5 ? 1 : 0.25); $('orgue').hidden = !(oui && (e.gene.cale || e.cam === 'bassin'));
+      el['plan-orgue'].style.display = oui ? '' : 'none'; el['plan-orgue'].style.strokeDasharray = o.k + ' 2'; el['plan-orgue'].classList.toggle('bas', bas);
+      el['b-orgue'].style.strokeDasharray = vis.orgVu + ' 2'; $('orgue').classList.toggle('bas', bas); $('orgue').classList.toggle('tenu', tient);
+      ecrire(el['h-orgue'], o.k >= 0.995 ? 'plein' : e.octave.reste > 0 ? 'Octave est sorti !' : $('hud').classList.contains('doigt') ? 'toucher et garder appuyé' : 'cliquer et garder enfoncé');
+    }
     const n = K.appareils(e); pips.forEach((q, i) => (q.className = i < n ? 'on' : ''));
-    if (j && j.moniteur) ecrire(el['m-etat'], !e.signal.panne ? (e.cam === 'conduits' ? 'Écho actif' : e.etoiles.l.some((q) => q.cam === e.cam && q.t > 1.4 && q.reste > 0) ? ($('hud').classList.contains('doigt') ? 'Vue bouchée : tapotez l’étoile' : 'Vue bouchée : martelez X, ou cliquez sur l’étoile') : 'En direct') : e.signal.k > 0 ? 'Signal faible : ' + Math.round(e.signal.k * 100) + ' %' : 'Signal perdu : martelez R sur l’ordinateur, au fond');
+    if (j && j.moniteur) ecrire(el['m-etat'], e.gene.cale ? 'Sans générateur, seul l’orgue répond' : !e.signal.panne ? (e.cam === 'conduits' ? 'Écho actif' : e.etoiles.l.some((q) => q.cam === e.cam && q.t > 1.4 && q.reste > 0) ? ($('hud').classList.contains('doigt') ? 'Vue bouchée : tapotez l’étoile' : 'Vue bouchée : martelez X, ou cliquez sur l’étoile') : 'En direct') : e.signal.k > 0 ? 'Signal faible : ' + Math.round(e.signal.k * 100) + ' %' : 'Signal perdu : martelez R sur l’ordinateur, au fond');
     const terre = !!(j && !j.debout) && !vis.attaque; $('terre').hidden = !terre;
     if (terre) ecrire($('terre').lastElementChild, j.releve > 0 ? 'On vous relève : ' + Math.round(j.releve * 100) + ' %' : 'Un autre gardien peut vous relever en restant près de vous.');
     if (S.role) {
@@ -6248,10 +6302,10 @@ window.Textes = {
   // Passer du poste de surveillance à la cabine, et retour.
   function majMoniteur() {
     const e = etat(); if (!e) return; const a = assis();
-    $('moniteur').hidden = $('b-lever').hidden = !a; $('hud').classList.toggle('moni', a); $('vue').classList.toggle('noir', a && e.cam === 'conduits');
-    $('m-nom').textContent = K.SALLES[e.cam]; $('sonar').hidden = e.cam !== 'conduits';
+    $('moniteur').hidden = $('b-lever').hidden = !a; $('hud').classList.toggle('moni', a); vis.eteint = a && e.gene.cale; $('hud').classList.toggle('eteint', vis.eteint); $('vue').classList.toggle('noir', a && e.cam === 'conduits');
+    $('m-nom').textContent = vis.eteint ? 'Écran éteint' : K.SALLES[e.cam]; $('sonar').hidden = e.cam !== 'conduits';
     document.querySelectorAll('#plan .s').forEach((g) => { g.classList.toggle('on', g.dataset.s === e.cam); g.setAttribute('aria-pressed', g.dataset.s === e.cam); });
-    if (a) { relacher(); lacherSouris(); mesurerPlan(); }
+    if (a) { if (moi.tenu !== 'souffle') relacher(); lacherSouris(); mesurerPlan(); } // l'image qui change ne fait pas lâcher le bouton de l'orgue
   }
   const mesurerPlan = () => { const l = $('plan').getBoundingClientRect().width; if (l) vis.plan = l / innerWidth; };
   addEventListener('resize', mesurerPlan);
@@ -6318,6 +6372,8 @@ window.Textes = {
       case 'oeuvre': if (e.panne) return ['Plus de courant']; if (o.nom === 'gene') return e.gene.cale ? ['Relancer le générateur', 'marteau', false, e.oeuvres.gene, 'E', 'gene'] : K.utile(e, 'gene') ? ['Refaire le plein du générateur', 'marteau', false, e.oeuvres.gene, 'E', 'gene'] : ['Le générateur tourne rond']; return o.nom === 'tube' ? (e.vive.course > 0 ? ['Le tube est ouvert'] : ['Remplir le tube de La Vive', 'oeuvre', true, e.oeuvres.tube]) : o.nom === 'clapet' ? (e.clapet > 0 ? ['Conduits fermés, encore ' + Math.ceil(e.clapet) + ' s'] : ['Fermer le clapet des conduits', 'oeuvre', true, e.oeuvres.clapet]) : e.manege > 0 ? ['Le manège tourne, encore ' + Math.ceil(e.manege) + ' s'] : ['Relancer le manège pour rappeler Lison', 'oeuvre', true, e.oeuvres.manege];
     }
     if (o.id !== 'rateau' && e.panne) return ['Plus de courant'];
+    if (o.id === 'moniteur' && e.joueurs.some((q) => q.moniteur)) return ['Le poste est occupé'];
+    if (o.id === 'moniteur' && e.gene.cale && e.niveaux.octave > 0) return ['Écran éteint : remplir l’orgue', 'moniteur'];
     if (e.gene.cale && ['projG', 'projD', 'moniteur', 'signal'].includes(o.id)) return ['Sans courant : relancez le générateur, dans le hall'];
     switch (o.id) {
       case 'rateau': return !j.accu ? ['Râtelier : rapportez ici un accumulateur'] : e.panne ? ['Trop tard : plus de courant'] : ['Brancher l’accumulateur (+' + K.ACCU.gain + ' %)', 'brancher'];
@@ -6325,10 +6381,9 @@ window.Textes = {
       case 'projG': return ['Éblouir les scaphandriers, à bâbord', 'projG', true];
       case 'projD': return ['Éclairer la coursive tribord', 'projD', true];
       case 'lampe': return [e.gene.cale ? (e.lampe ? 'Interrupteur sur arrêt (sans courant)' : 'Interrupteur sur marche (sans courant)') : e.lampe ? 'Couper la lampe' : 'Rallumer la lampe', 'lampe'];
-      case 'soufflet': return !(e.niveaux.octave > 0) ? ['Soufflet de l’orgue : inutile cette nuit'] : !e.gene.cale ? ['Soufflet à main : seulement sans générateur'] : e.orgue.k >= 0.995 ? ['L’orgue est plein'] : ['Souffler dans l’orgue', 'soufflet', true, e.orgue.k];
       case 'pompe': return e.pompe ? ['Couper la pompe', 'pompe'] : e.eau <= 1 ? ['Pompe : la cabine est sèche'] : ['Lancer la pompe', 'pompe'];
       case 'vapeur': return e.bloquee ? ['La pression remonte…', null, false, e.pression / 100] : ['Lâcher la vapeur', 'vapeur', true, e.pression / 100];
-      case 'moniteur': return e.moniteur ? ['Le poste est occupé'] : ['S’asseoir au moniteur', 'moniteur'];
+      case 'moniteur': return ['S’asseoir au moniteur', 'moniteur'];
       case 'signal': return e.signal.panne ? ['Rétablir les caméras', 'marteau', false, e.signal.r, 'R', 'signal'] : ['Signal des caméras : correct'];
       case 'cloche': return e.attente ? ['Sonner la cloche et prendre la veille', 'cloche'] : ['La veille est commencée'];
     }
@@ -6366,7 +6421,7 @@ window.Textes = {
       ecrire(ag, p[0]); ag.disabled = !p[1];
     }
     // ce que l'on tient se lâche si l'on s'éloigne ou si l'on regarde ailleurs trop loin
-    if (moi.tenu === 'souffle') { if (!assis() || !e || e.cam !== 'bassin' || e.orgue.k >= 1 || e.gene.cale || fini1(j)) relacher(); else if (e.signal.k <= 0.2) { relacher(); sansSignal(); } } else if (moi.tenu) { const o = moi.tenu === 'aide' ? e && K.joueur(e, moi.aide) : moi.objet; const x = o && (o.p ? o.p.x : o.x), z = o && (o.p ? o.p.z : o.z); if (!o || !j || !j.debout || (moi.tenu === 'aide' && o.debout) || Math.hypot(x - moi.x, z - moi.z) > 2.1 || (moi.tenu === 'vapeur' && e.bloquee) || (moi.tenu === 'soufflet' && (!e.gene.cale || e.panne || e.orgue.k >= 1 || fini1(j))) || (moi.tenu === 'oeuvre' && (e.panne || moi.objet.nom !== (CA.SALLES[moi.esp].oeuvre || {}).id))) relacher(); }
+    if (moi.tenu === 'souffle') { if (!assis() || !e || e.panne || !(e.gene.cale || e.cam === 'bassin') || e.orgue.k >= 1 || fini1(j)) relacher(); } else if (moi.tenu) { const o = moi.tenu === 'aide' ? e && K.joueur(e, moi.aide) : moi.objet; const x = o && (o.p ? o.p.x : o.x), z = o && (o.p ? o.p.z : o.z); if (!o || !j || !j.debout || (moi.tenu === 'aide' && o.debout) || Math.hypot(x - moi.x, z - moi.z) > 2.1 || (moi.tenu === 'vapeur' && e.bloquee) || (moi.tenu === 'oeuvre' && (e.panne || moi.objet.nom !== (CA.SALLES[moi.esp].oeuvre || {}).id))) relacher(); }
   }
   function appuyer() {
     const e = etat(); if (ecran !== 'jeu' || !e || e.fin || vis.attaque || appui) return;
@@ -6381,7 +6436,7 @@ window.Textes = {
     else if (g === 'cacher') { if (faire('cacher', true)) { Object.assign(moi, { x: o.c.x, z: o.c.z, abri: o.c }); viser(o.c.cap, 0); vis.noir = 0.1; Son.jouer('charniere', 0.5, 0); $('fente').hidden = false; } else Son.jouer('refus'); }
     else if (g === 'sortir') quitterCachette(true); else if (g === 'page') lirePage(moi.esp); else if (g === 'fermer') fermerPage();
     else if (g === 'aide') { moi.tenu = 'aide'; moi.aide = o.qui; faire('tenir', { aide: o.qui, projo: null, vapeur: false, oeuvre: null }); }
-    else { vis.soufT = temps; moi.tenu = g; moi.objet = o; faire('tenir', { oeuvre: g === 'oeuvre' ? o.nom : null, projo: g === 'projG' ? 'g' : g === 'projD' ? 'd' : null, vapeur: g === 'vapeur', aide: null, souffle: g === 'soufflet' }); }
+    else { moi.tenu = g; moi.objet = o; faire('tenir', { oeuvre: g === 'oeuvre' ? o.nom : null, projo: g === 'projG' ? 'g' : g === 'projD' ? 'd' : null, vapeur: g === 'vapeur', aide: null, souffle: false }); }
   }
   // --- marteler : la manivelle, l'ordinateur, les étoiles de mer ---
   // Un appui, un coup. Avec l'option « maintenir », on garde la touche et les coups partent
@@ -6405,11 +6460,10 @@ window.Textes = {
     ecrire(m.children[1], cle); ecrire(m.children[2], quoi === 'phare' ? 'Gardez la lumière sur ' + (plusieurs ? 'eux' : 'lui') : vif ? 'Plein élan !' : doigts ? (memo.maintien ? 'Gardez le doigt appuyé' : 'Touchez vite, plusieurs fois') : memo.maintien ? 'Maintenez' : 'Martelez');
   }
   function relacher() { appui = false; machine = null; if (!moi.tenu) return; moi.tenu = null; if (etat() && fiche()) faire('tenir', { projo: null, vapeur: false, aide: null, oeuvre: null, souffle: false }); }
-  // Au moniteur, sur la caméra du bassin : le compresseur souffle dans l'orgue tant qu'on appuie.
-  // L'hôte a lâché pour nous (l'orgue est plein) : on ne tient plus rien.
+  // L'orgue se remplit d'une seule façon : au moniteur, en gardant son bouton enfoncé.
+  // Quand l'hôte a lâché pour nous (l'orgue est plein), on ne tient plus rien.
   const fini1 = (j) => !!j && !j.souffle && (S.fige.tenir || 0) < temps && temps - vis.soufT > (S.role === 'invite' ? 1.5 : 0.25); // un invité laisse à sa demande le temps d’arriver
-  const sansSignal = () => { Son.jouer('refus'); alerte('Caméra trop faible pour souffler : rétablissez l’ordinateur, au fond'); };
-  function souffler() { const e = etat(); if (moi.tenu || !e || !assis() || e.cam !== 'bassin' || !(e.niveaux.octave > 0) || e.orgue.k >= 0.995) return; if (e.signal.k <= 0.2) { sansSignal(); return; } vis.soufT = temps; moi.tenu = 'souffle'; faire('tenir', { souffle: true }); }
+  function souffler() { const e = etat(); if (moi.tenu || !e || e.fin || !assis() || !(e.gene.cale || e.cam === 'bassin') || !(e.niveaux.octave > 0) || e.orgue.k >= 0.995) return; vis.soufT = temps; moi.tenu = 'souffle'; faire('tenir', { souffle: true }); }
   function quitterCachette(moiMeme) { if (moiMeme) faire('cacher', false); $('fente').hidden = true; const c = moi.abri; moi.abri = null; if (c && c.devant) { moi.x = c.devant[0]; moi.z = c.devant[1]; } Son.jouer('charniere', 0.4, 0); }
   // Les pages du carnet perdu : une par salle, gardées d'une partie à l'autre.
   function lirePage(l) { const q = X.trouvailles[l]; if (!q) return; if (!memo.pages.includes(l)) { memo.pages.push(l); garder(); } moi.lecture = l; const f = $('lecture'); f.hidden = false; f.classList.toggle('cote', $('hud').classList.contains('doigt')); f.textContent = ''; for (const t of q) { const p = document.createElement('p'); p.textContent = t; f.append(p); } const n = document.createElement('small'); n.textContent = 'Page ' + memo.pages.length + ' sur ' + Object.keys(X.trouvailles).length; f.append(n); Son.jouer('papier'); }
@@ -6506,7 +6560,7 @@ window.Textes = {
   { const b = $('b-agir'); b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); Son.demarrer(); appuyer(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, relacher); b.addEventListener('contextmenu', (ev) => ev.preventDefault()); }
   { const b = $('b-courir'); b.addEventListener('click', () => { doigtCourt = !doigtCourt && !vis.epuise; arretCourse = temps + 3; }); $('b-torche').addEventListener('click', basculerTorche); }
   vue.addEventListener('contextmenu', (ev) => ev.preventDefault());
-  { const b = $('b-souffler'); b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); Son.demarrer(); souffler(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, relacher); b.addEventListener('contextmenu', (ev) => ev.preventDefault()); }
+  { const b = $('b-souffler'); b.addEventListener('pointerdown', (ev) => { if (ev.button) return; ev.preventDefault(); Son.demarrer(); try { b.setPointerCapture(ev.pointerId); } catch (_) { /* le doigt est déjà parti */ } souffler(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, relacher); b.addEventListener('contextmenu', (ev) => ev.preventDefault()); }
   $('b-lever').addEventListener('click', () => { if (assis()) faire('asseoir', false); });
 
   // Touches physiques : ZQSD sur un clavier français, WASD ailleurs.
@@ -6517,6 +6571,7 @@ window.Textes = {
     const k = ev.key.toLowerCase(); if (ecran === 'jeu' || ecran === 'intro') Son.demarrer();
     if (k === 'escape') { if (ev.repeat) return; if (ecran === 'jeu') { if (assis()) faire('asseoir', false); else pause(); } else if (ecran === 'pause') reprendre(true); else if (ecran === 'carnet' || ecran === 'options') montrer(retour); else if (ecran === 'libre' || ecran === 'marees') retourMenu(); else if (ecran === 'coop') quitterSalon(); else if (ecran === 'vestiaire') quitterVestiaire(); else if (ecran === 'palmares') montrer('menu'); return; }
     if (saisie(ev)) return;
+    if (carteVue() && (k === ' ' || k === 'enter')) { ev.preventDefault(); if (!ev.repeat) suite(); return; }
     if (ecran === 'intro' && (k === ' ' || k === 'enter')) { ev.preventDefault(); lancer(); return; }
     if (ecran !== 'jeu' || !partie) return;
     if (!capture && !ev.repeat && echecs < 4) capturer(); // la première touche de jeu reprend la souris
@@ -6524,7 +6579,7 @@ window.Textes = {
     if (assis()) {
       if (ev.repeat) return;
       if (k === 'x') { ev.preventDefault(); decoller(etoileEn()); }
-      else if (k === ' ') { ev.preventDefault(); if (etat().niveaux.octave > 0) { if (etat().cam === 'bassin') souffler(); else { Son.jouer('refus'); alerte('L’orgue se gonfle depuis la caméra du bassin'); } } }
+      else if (k === ' ') ev.preventDefault(); // ni se lever ni appuyer sur un bouton par mégarde
       else if (k === 'e') { ev.preventDefault(); if (ev.target && ev.target.blur) ev.target.blur(); faire('asseoir', false); }
       else if (k === 'arrowright' || k === 'arrowdown') { ev.preventDefault(); camSuivante(1); } else if (k === 'arrowleft' || k === 'arrowup') { ev.preventDefault(); camSuivante(-1); }
       return;
@@ -6714,7 +6769,7 @@ window.Textes = {
   function carnet(d) {
     retour = d; const c = $('carnet'); c.textContent = '';
     for (const [, nom, txt, conseil] of X.carnet) { const a = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p'), q = document.createElement('p'); h.textContent = nom; p.textContent = txt; q.textContent = conseil; a.append(h, p, q); c.append(a); }
-    const a = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p'); h.textContent = 'Commandes'; p.textContent = 'ZQSD (WASD) ou flèches haut et bas : marcher. Souris ou flèches gauche et droite : regarder. Maj : courir. F : torche, hors de la cabine ou générateur calé. E ou clic : utiliser l’objet visé, à maintenir pour les projecteurs, la vapeur, les commandes des salles et relever quelqu’un. R : la touche de l’ordinateur. Au moniteur : clic sur le plan ou flèches pour changer de caméra, E pour se lever, Espace maintenue pour souffler dans l’orgue (caméra du bassin), X ou clics répétés pour décoller une étoile de mer. Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder.'; a.append(h, p); p.style.cssText = 'color:inherit;font-weight:400'; c.append(a);
+    const a = document.createElement('article'), h = document.createElement('h3'), p = document.createElement('p'); h.textContent = 'Commandes'; p.textContent = 'ZQSD (WASD) ou flèches haut et bas : marcher. Souris ou flèches gauche et droite : regarder. Maj : courir. F : torche, hors de la cabine ou générateur calé. E ou clic : utiliser l’objet visé, à maintenir pour les projecteurs, la vapeur, les commandes des salles et relever quelqu’un. R : la touche de l’ordinateur. Au moniteur : clic sur le plan ou flèches pour changer de caméra, E pour se lever, bouton de l’orgue à garder enfoncé (caméra du bassin), X ou clics répétés pour décoller une étoile de mer. Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder.'; a.append(h, p); p.style.cssText = 'color:inherit;font-weight:400'; c.append(a);
     { const b = document.createElement('article'), t = document.createElement('h3'), l = Object.keys(X.trouvailles); t.textContent = 'Pages retrouvées : ' + memo.pages.length + ' sur ' + l.length; b.append(t); for (const k of l) { const q = document.createElement('p'); q.className = 'trouvee'; q.textContent = memo.pages.includes(k) ? X.trouvailles[k].join(' ') : 'Il en manque une ' + OU[k] + '.'; b.append(q); } c.append(b); }
     const k = $('credits'); if (!k.firstChild) {
       const ligne = (t, u, r) => { const x = document.createElement('p'); if (u) { const l = document.createElement('a'); l.href = u; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.textContent = t; x.append(l, r); } else x.textContent = t; k.append(x); };
@@ -6735,7 +6790,7 @@ window.Textes = {
   $('cx-form').addEventListener('submit', (ev) => { ev.preventDefault(); valider(); }); if (EL.adresse && memo.enligne) envoyer().catch(() => 0); $('ve-nom').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') quitterVestiaire(); }); $('co-manuel').addEventListener('toggle', () => $('co-manuel').open && preparerManuel());
   clic('co-m-copier', () => { const t = $('co-m-sort'); t.select(); const ok = () => dire('Code copié. Collez-le dans un message.'); try { navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); }); } catch (e) { document.execCommand('copy'); ok(); } });
   clic('m-carnet', () => carnet('menu')); clic('m-options', () => options('menu')); clic('p-reprendre', () => reprendre()); clic('p-carnet', () => carnet('pause')); clic('p-options', () => options('pause')); clic('p-menu', retourMenu);
-  clic('d-encore', () => commencer(partie.nuit, partie.niveaux, true)); clic('d-menu', retourMenu); clic('g-suite', () => commencer(partie.nuit + 1)); clic('g-menu', retourMenu); clic('b-pause', pause); clic('l-menu', () => (S.role ? ouvrirSalon() : menu())); clic('r-couper', () => { if (partie) partie.radio = []; cacherRadio(); });
+  clic('d-suite', suite); clic('d-encore', () => commencer(partie.nuit, partie.niveaux, true)); clic('d-menu', retourMenu); clic('g-suite', () => commencer(partie.nuit + 1)); clic('g-menu', retourMenu); clic('b-pause', pause); clic('l-menu', () => (S.role ? ouvrirSalon() : menu())); clic('r-couper', () => { if (partie) partie.radio = []; cacherRadio(); });
   document.querySelectorAll('.retour').forEach((b) => b.addEventListener('click', () => { if (retour === 'pause' && !partie) retourMenu(); else montrer(retour); }));
   $('e-intro').addEventListener('click', () => { if (ecran === 'intro') { lancer(); capturer(); } });
   $('o-volume').addEventListener('input', (e) => { memo.volume = +e.target.value; Son.volume(memo.volume / 100); garder(); }); $('o-sens').addEventListener('input', (e) => { memo.sens = +e.target.value; garder(); });

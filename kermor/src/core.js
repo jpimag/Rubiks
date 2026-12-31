@@ -98,7 +98,7 @@
   const SIGNAL = { chute: 13, attente: [58, 50, 45, 41, 36, 31] };
 
   // Générateur du hall : il s'essouffle, puis cale. Tant qu'on ne va pas le relancer à la
-  // main, plus de lampe, de projecteurs, de moniteur ni d'ordinateur. L'écoutille, la
+  // main, plus de lampe, de projecteurs, de caméras ni d'ordinateur. L'écoutille, la
   // pompe et la vapeur, elles, tiennent sur la batterie, qui se vide plus vite ; en
   // repartant, il lui en rend un peu.
   const GENE = { tenue: (n) => borne(152 - n * 4.6, 56, 152), alerte: 10, reprise: 0.9, regain: 13 };
@@ -106,6 +106,8 @@
   // le moniteur, sur la caméra du bassin. S'il se tait, Octave se réveille et vient. Il
   // n'entre par aucune porte : seul l'orgue peut le rappeler, tant qu'il est en chemin.
   // Tout y va vite : il se vide en moins d'une minute, et se remplit en deux secondes.
+  // Sa commande a sa propre pile : générateur calé, l'écran est noir mais elle répond encore,
+  // un peu plus lentement (main), sans rien prendre à la batterie.
   const ORGUE = { vide: (n) => borne(56 - n * 1.6, 24, 56), plein: 2, main: 3.2, faible: 0.34, rappel: 0.3 };
   const OCTAVE = { trajet: (n) => borne(25 - n * 0.5, 15, 25), etapes: [['bassin', 0.32], ['vitre', 0.64], ['bonde', 1.01]] };
 
@@ -244,9 +246,10 @@
   function asseoir(s, id, oui) {
     const j = joueur(s, id);
     if (!j || s.fin) return false;
-    if (oui && (!courant(s) || !j.debout || j.lieu !== 'cabine' || s.joueurs.some((q) => q !== j && q.moniteur))) return false;
+    if (oui && (s.panne || (s.gene.cale && !(s.niveaux.octave > 0)) || !j.debout || j.lieu !== 'cabine' || s.joueurs.some((q) => q !== j && q.moniteur))) return false;
     j.moniteur = !!oui;
     j.souffle = false;
+    if (oui && s.gene.cale) s.cam = 'bassin'; // écran noir : il ne reste que l'orgue
     if (oui) { j.projo = null; j.vapeur = false; j.aide = null; }
     suivre(s);
     return true;
@@ -337,7 +340,7 @@
     let c = CONSO.base;
     if (eclairee(s)) c += CONSO.lampe;
     if (s.gene.cale) c += CONSO.secours;
-    if (s.orgue.souffle && !s.gene.cale) c += CONSO.souffle; // le soufflet à main ne coûte que des bras
+    if (s.orgue.souffle && !s.gene.cale) c += CONSO.souffle; // générateur calé, l'orgue vit sur sa pile
     if (s.moniteur) c += CONSO.moniteur;
     if (s.ecoutille) c += CONSO.ecoutille;
     if (s.projG) c += CONSO.projecteur;
@@ -481,7 +484,7 @@
       s.oeuvres[nom] = 0;
       for (const j of s.joueurs) if (j.oeuvre === nom) j.oeuvre = null;
       if (nom === 'tube') { if (!s.vive.course) Object.assign(s.vive, { i: 0, tic: TICS.vive * 2.5 }); }
-      else if (nom === 'gene') { ev.push({ type: 'oeuvre', nom, cale: s.gene.cale }); if (s.gene.cale || s.gene.k < 0.5) s.faits.relances++; if (s.gene.cale) s.batterie = Math.min(100, s.batterie + GENE.regain); s.gene = { k: 1, cale: false, tenue: tenue(s, s.rnd) }; for (const j of s.joueurs) j.souffle = false; if (s.lison.lieu === 'seuil') s.lison.colere = 0; continue; }
+      else if (nom === 'gene') { ev.push({ type: 'oeuvre', nom, cale: s.gene.cale }); if (s.gene.cale || s.gene.k < 0.5) s.faits.relances++; if (s.gene.cale) s.batterie = Math.min(100, s.batterie + GENE.regain); s.gene = { k: 1, cale: false, tenue: tenue(s, s.rnd) }; suivre(s); if (s.lison.lieu === 'seuil') s.lison.colere = 0; continue; }
       else s[nom] = o.effet;
       ev.push({ type: 'oeuvre', nom });
     }
@@ -665,9 +668,9 @@
   // Tant que l'orgue joue, Octave dort, enroulé autour des tuyaux.
   function orgue(s, dt, ev) {
     const o = s.orgue, q = s.octave, n = niveau(s, 'octave');
-    // sans courant, plus de compresseur : on souffle à la main, debout dans la cabine
+    // une seule commande, au moniteur ; image brouillée ou écran noir, elle répond toujours
     const main = s.gene.cale;
-    o.souffle = o.k < 1 && (main ? dedans(s).some((j) => j.souffle && !j.moniteur && !j.cache) : regarde(s, 'bassin') && s.joueurs.some((j) => j.moniteur && j.souffle));
+    o.souffle = o.k < 1 && !s.panne && (main || s.cam === 'bassin') && s.joueurs.some((j) => j.debout && j.moniteur && j.souffle);
     if (!n) return;
     const avant = o.k;
     o.k = o.souffle ? Math.min(1, o.k + dt / (main ? ORGUE.main : ORGUE.plein)) : Math.max(0, o.k - dt / ORGUE.vide(n));
@@ -989,7 +992,7 @@
     if ('vapeur' in o) j.vapeur = !!(ici && !s.panne && o.vapeur && !s.bloquee);
     if ('aide' in o) { const v = joueur(s, o.aide); j.aide = libre && v && !v.debout && v !== j && v.lieu === j.lieu ? v.id : null; }
     if ('oeuvre' in o) j.oeuvre = libre && o.oeuvre !== 'gene' && !s.panne && Object.prototype.hasOwnProperty.call(OEUVRES, o.oeuvre) && OEUVRES[o.oeuvre].lieu === j.lieu && utile(s, o.oeuvre) ? o.oeuvre : null;
-    if ('souffle' in o) j.souffle = !!(o.souffle && j.debout && !s.fin && !s.panne && (s.gene.cale ? ici : j.moniteur && s.cam === 'bassin'));
+    if ('souffle' in o) j.souffle = !!(o.souffle && j.debout && !s.fin && !s.panne && j.moniteur && (s.gene.cale || s.cam === 'bassin'));
     suivre(s);
     return true;
   }

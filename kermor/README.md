@@ -68,7 +68,11 @@ Il est dans l'angle du hall et s'essouffle tout seul (de une à deux minutes et 
 
 ## L'orgue de marée
 
-Un vieil orgue à air comprimé joue une berceuse au fond du Grand Bassin, et Octave dort dessus. L'orgue fuit : il se vide en moins d'une minute. Depuis la caméra du bassin, maintenir **Espace** (ou le bouton) le remplit en deux secondes. Presque vide, il ralentit et chante faux : on l'entend depuis la cabine. S'il se tait, Octave traverse le bassin, passe devant le hublot, puis glisse ses bras par la bonde. Regonfler l'orgue le renvoie dormir : on le voit rentrer à la nage. Il faut que l'image tienne : si le signal des caméras est tombé trop bas, il faut d'abord rétablir l'ordinateur. Plein, l'orgue se coupe tout seul, même si on garde la touche. Quand le générateur a calé, le compresseur s'arrête : on souffle à la main, en tenant **E** devant le soufflet, à gauche du pupitre (un peu plus de trois secondes, sans batterie).
+Un vieil orgue à air comprimé joue une berceuse au fond du Grand Bassin, et Octave dort dessus. L'orgue fuit : il se vide en moins d'une minute. Au moniteur, sur la caméra du bassin, une jauge ronde montre l'air qui reste ; garder le bouton **Remplir** enfoncé le remplit en deux secondes. C'est la seule façon de le faire. Presque vide, il ralentit et chante faux : on l'entend depuis la cabine. S'il se tait, Octave traverse le bassin, passe devant le hublot, puis glisse ses bras par la bonde. Regonfler l'orgue le renvoie dormir : on le voit rentrer à la nage. La commande marche même si l'image est brouillée. Plein, l'orgue se coupe tout seul. Quand le générateur a calé, l'écran est noir, mais on peut encore s'asseoir : il ne reste que la jauge et son bouton, un peu plus lent (trois secondes), qui ne prend rien à la batterie.
+
+## Perdre
+
+Quand la veille s'arrête, un premier écran dit par qui (« Tué par : Odile »), montre la dernière image que l'on a vue, et explique ce que fait ce pensionnaire et comment l'éviter ; le conseil change si l'on a été pris dehors. « Continuer » mène ensuite aux points.
 
 ## Les étoiles de mer
 
@@ -97,7 +101,7 @@ Dehors, on est vu, surtout torche allumée, et entendu, surtout en courant. Un p
 
 Tout se fait sur les objets : volant de l'écoutille, tableau de la lampe, levier de la pompe, vanne de vapeur, projecteurs, moniteur, ordinateur, cloche.
 
-ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur, le soufflet de l'orgue et relever quelqu'un · Maj : courir · F : torche (hors de la cabine, ou partout quand le générateur a calé) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, Espace maintenue pour souffler dans l'orgue, X pour décoller une étoile de mer, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
+ZQSD (WASD) ou flèches haut et bas : marcher · souris ou flèches gauche et droite : regarder · E ou clic : utiliser l'objet visé, à maintenir pour les projecteurs, la vapeur et relever quelqu'un · Maj : courir · F : torche (hors de la cabine, ou partout quand le générateur a calé) · R : la touche de l'ordinateur · au moniteur, clic sur le plan ou flèches, bouton de l'orgue à garder enfoncé, X pour décoller une étoile de mer, E pour se lever · Échap : pause. Sur téléphone : pouce gauche pour marcher, pouce droit pour regarder, un bouton devant chaque objet, et deux autres pour courir et pour la torche.
 
 ## À plusieurs
 
